@@ -1,4 +1,4 @@
 [tools]
 java = "temurin-21.0.10+7.0.LTS"
-node = "26.13.1"
+node = "26.14.0"
 yarn = "4.19.0"
