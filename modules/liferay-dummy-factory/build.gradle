@@ -3,7 +3,7 @@ apply plugin: 'jacoco'
 dependencies {
 	compileOnly group: "com.liferay.portal", name: "release.dxp.api"
 
-	compileInclude group: "net.datafaker", name: "datafaker", version: "2.7.0"
+	compileInclude group: "net.datafaker", name: "datafaker", version: "3.0.0"
 
 	testImplementation group: "com.liferay.portal", name: "release.dxp.api"
 	testImplementation platform(group: "org.junit", name: "junit-bom", version: "6.1.3")
