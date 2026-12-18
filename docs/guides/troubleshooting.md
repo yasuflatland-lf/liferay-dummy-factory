@@ -34,7 +34,7 @@ curl -u test@liferay.com:Test12345 \
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Bundle not `Active` although it compiles | It imports `javax.servlet` | Keep `Import-Package: !javax.servlet,!javax.servlet.http,*` in `bnd.bnd` ([why](../reference/liferay-dxp-api.md#bndbnd-must-exclude-javaxservlet)) |
+| Bundle not `Active` although it compiles | It imports `javax.servlet` | Keep `Import-Package: !javax.servlet,!javax.servlet.http,!com.google.errorprone.annotations,*` in `bnd.bnd` ([why](../reference/liferay-dxp-api.md#bndbnd-must-exclude-javaxservlet)) |
 | Bundle resolution fails after editing a JSP | Taglib URI changed to `jakarta.tags.portlet` | Keep `http://xmlns.jcp.org/portlet_3_0` |
 | Portlet missing from the Control Panel, PanelApp `UNSATISFIED REFERENCE` | Portlet registered under the wrong namespace / not picked up by the portlet tracker | Check `scr:info` on the PanelApp and portlet, and `services jakarta.portlet.Portlet` |
 | `compileJava` suddenly fails with no local change | `release.dxp.api` floated to a newer release | Remove any `version: "default"` ([why](../reference/liferay-dxp-api.md#releasedxpapi-never-pin-version-default)) |

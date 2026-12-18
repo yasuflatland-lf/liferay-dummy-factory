@@ -23,8 +23,10 @@ Do not add individual API artifacts next to it (journal, DDM, message boards, �
 DXP 2026 does not export `javax.servlet` or `javax.servlet.http`. A bundle importing them compiles but stays UNSATISFIED. `bnd.bnd` must keep:
 
 ```
-Import-Package: !javax.servlet,!javax.servlet.http,*
+Import-Package: !javax.servlet,!javax.servlet.http,!com.google.errorprone.annotations,*
 ```
+
+`com.google.errorprone.annotations` is excluded too: the embedded `datafaker` pulls in classes that reference those compile-time-only annotations, so bnd adds an `Import-Package` for a package DXP does not export, and the bundle stays UNSATISFIED (`Unresolved requirement: Import-Package: com.google.errorprone.annotations`).
 
 ### Portlet API namespace
 
@@ -144,20 +146,20 @@ Before writing verification or cleanup for a new entity, check both: does a remo
 
 ### Known endpoint behaviour
 
-| Endpoint | Behaviour | Do this instead |
-|---|---|---|
-| `group/get-group` | `name` is locale XML (`<?xml …><root …><Name …>site</Name></root>`) | Assert on `nameCurrentValue` or `descriptiveName` |
-| `group/delete-group` | 404 — not exposed | No JSONWS cleanup for groups; give per-run unique names |
-| `assetentry/get-entry` | Omits derived collections such as `tagNames` (reading it NPEs) | `classname/fetch-class-name-id?value=<class>` then `assettag/get-tags?classNameId=<id>&classPK=<pk>` |
-| `organization/add-organization` | Still exposed | Headless Admin User `POST /o/headless-admin-user/v1.0/organizations` is the recommended path |
+| Endpoint                        | Behaviour                                                           | Do this instead                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `group/get-group`               | `name` is locale XML (`<?xml …><root …><Name …>site</Name></root>`) | Assert on `nameCurrentValue` or `descriptiveName`                                                    |
+| `group/delete-group`            | 404 — not exposed                                                   | No JSONWS cleanup for groups; give per-run unique names                                              |
+| `assetentry/get-entry`          | Omits derived collections such as `tagNames` (reading it NPEs)      | `classname/fetch-class-name-id?value=<class>` then `assettag/get-tags?classNameId=<id>&classPK=<pk>` |
+| `organization/add-organization` | Still exposed                                                       | Headless Admin User `POST /o/headless-admin-user/v1.0/organizations` is the recommended path         |
 
 ## Headless REST (`/o/headless-*`)
 
 - **`?search=` goes through Elasticsearch** and lags behind writes (seconds, longer under load). For post-create assertions fetch `?pageSize=100` and filter client-side. The `message-board-sections` listing without `search` is database-backed.
 - **Message-board naming differs between layers;** ids are shared, so create with one and verify with the other:
 
-| Java API | Headless API |
-|---|---|
+| Java API     | Headless API            |
+| ------------ | ----------------------- |
 | `MBCategory` | `message-board-section` |
-| `MBThread` | `message-board-thread` |
-| `MBMessage` | `message-board-message` |
+| `MBThread`   | `message-board-thread`  |
+| `MBMessage`  | `message-board-message` |

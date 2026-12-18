@@ -6,7 +6,7 @@ Scope: the OSGi bundle — `bnd.bnd`, `build.gradle`, `package.json`, the esbuil
 
 Facts and reasons: [`docs/reference/liferay-dxp-api.md`](../../docs/reference/liferay-dxp-api.md#dependencies-and-packaging).
 
-- `bnd.bnd` keeps `Import-Package: !javax.servlet,!javax.servlet.http,*`.
+- `bnd.bnd` keeps `Import-Package: !javax.servlet,!javax.servlet.http,!com.google.errorprone.annotations,*`.
 - `release.dxp.api` has **no** version (never `"default"`), and no per-API artifacts beside it.
 
 ## Frontend toolchain
