@@ -23,10 +23,10 @@ Do not add individual API artifacts next to it (journal, DDM, message boards, â€
 DXP 2026 does not export `javax.servlet` or `javax.servlet.http`. A bundle importing them compiles but stays UNSATISFIED. `bnd.bnd` must keep:
 
 ```
-Import-Package: !javax.servlet,!javax.servlet.http,!com.google.errorprone.annotations,*
+Import-Package: !javax.servlet,!javax.servlet.http,!com.google.errorprone.annotations,!org.jspecify.annotations,*
 ```
 
-`com.google.errorprone.annotations` is excluded too: the embedded `datafaker` pulls in classes that reference those compile-time-only annotations, so bnd adds an `Import-Package` for a package DXP does not export, and the bundle stays UNSATISFIED (`Unresolved requirement: Import-Package: com.google.errorprone.annotations`).
+`com.google.errorprone.annotations` and `org.jspecify.annotations` are excluded too: the embedded `datafaker` jar references those annotation-only packages, so bnd adds an `Import-Package` for packages DXP does not export, and the bundle stays UNSATISFIED (`Unresolved requirement: Import-Package: com.google.errorprone.annotations`).
 
 ### Portlet API namespace
 
