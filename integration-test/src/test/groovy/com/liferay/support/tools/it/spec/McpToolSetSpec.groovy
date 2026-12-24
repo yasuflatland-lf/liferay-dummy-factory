@@ -1,14 +1,10 @@
 package com.liferay.support.tools.it.spec
 
+import com.liferay.support.tools.it.util.LdfResourceClient
 import com.liferay.support.tools.it.util.PlaywrightLifecycle
 
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
-
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.time.Duration
 
 import spock.lang.Shared
 
@@ -50,8 +46,12 @@ class McpToolSetSpec extends BaseLiferaySpec {
 			"JSONWS returned a different setup user: ${user}"
 		assert (user.userId as Long) == nonAdminUserId
 
-		_clearPendingPasswordReset(nonAdminUserId)
-		nonAdminAuthorization = 'Basic ' + "${email}:${password}".getBytes('UTF-8').encodeBase64().toString()
+		// Until its first browser login, Basic Auth runs this user as Guest.
+		String currentPassword = new LdfResourceClient(liferay.baseUrl, email, password).withCloseable {
+			it.login()
+		}
+		nonAdminAuthorization = 'Basic ' +
+			"${email}:${currentPassword}".getBytes('UTF-8').encodeBase64().toString()
 
 		Map account = _rawRequest(
 			'GET', '/o/headless-admin-user/v1.0/my-user-account', nonAdminAuthorization, null)
@@ -421,27 +421,6 @@ class McpToolSetSpec extends BaseLiferaySpec {
 
 		then:
 		assert response.status == 401 : "wrong password was not rejected: ${response}"
-	}
-
-	/** A user with a pending password reset runs as Guest; patching the account without a password clears it. */
-	private void _clearPendingPasswordReset(long userId) {
-		// HttpURLConnection does not support PATCH.
-		HttpResponse<String> response = HttpClient.newHttpClient().send(
-			HttpRequest.newBuilder(
-				URI.create(absoluteUrl("/o/headless-admin-user/v1.0/user-accounts/${userId}"))
-			).timeout(
-				Duration.ofSeconds(60)
-			).header(
-				'Authorization', basicAuthHeader()
-			).header(
-				'Content-Type', 'application/json'
-			).method(
-				'PATCH', HttpRequest.BodyPublishers.ofString('{}')
-			).build(),
-			HttpResponse.BodyHandlers.ofString())
-
-		assert response.statusCode() == 200 :
-			"clearing the pending password reset failed: ${response.statusCode()} ${response.body()}"
 	}
 
 	private Map _rawRequest(
