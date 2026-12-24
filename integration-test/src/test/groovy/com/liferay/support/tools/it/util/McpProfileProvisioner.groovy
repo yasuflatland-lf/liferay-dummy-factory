@@ -41,10 +41,10 @@ class McpProfileProvisioner {
 			throw new IllegalStateException("No tools discovered for ${TOOL_SET_NAME}: ${page}")
 		}
 
-		_request('PUT',
-			"/o/mcp/server-profiles/by-external-reference-code/${PROFILE_ERC}",
-			[name: PROFILE_NAME, description: _DESCRIPTION,
-				tools: tools.collect { "${TOOL_SET_NAME} ${it}" }.join('\n')])
+		// Liferay rejects an active profile without tools, so the profile is activated last.
+		_putProfile('inactive')
+		_syncProfileTools(tools as Set)
+		_putProfile('active')
 
 		Map listing = _mcpPost("/o/mcp/${PROFILE_NAME}", [
 			jsonrpc: '2.0', id: 1, method: 'tools/list', params: [:]
@@ -75,6 +75,40 @@ class McpProfileProvisioner {
 		catch (Exception e) {
 			System.err.println(e.message)
 			System.exit(1)
+		}
+	}
+
+	private void _putProfile(String status) {
+		_request('PUT',
+			"/o/mcp/server-profiles/by-external-reference-code/${PROFILE_ERC}",
+			[name: PROFILE_NAME, description: _DESCRIPTION, profileStatus: [key: status]])
+	}
+
+	private void _syncProfileTools(Set<String> tools) {
+		String filter = URLEncoder.encode(
+			"${_PROFILE_RELATIONSHIP_FIELD} eq '${PROFILE_ERC}'", 'UTF-8')
+		Map page = new JsonSlurper().parseText(_request(
+			'GET', "${_PROFILE_TOOLS_PATH}?filter=${filter}&pageSize=500").body as String) as Map
+		List<Map> pinnedTools = page.items as List<Map>
+
+		if (pinnedTools.size() != (page.totalCount as int)) {
+			throw new IllegalStateException(
+				"Read ${pinnedTools.size()} of ${page.totalCount} pinned tools; raise the page size")
+		}
+
+		def (List<Map> currentTools, List<Map> staleTools) = pinnedTools.split {
+			(it.toolSetName == TOOL_SET_NAME) && tools.contains(it.toolName)
+		}
+
+		staleTools.each {
+			_request('DELETE',
+				"${_PROFILE_TOOLS_PATH}/by-external-reference-code/${it.externalReferenceCode}")
+		}
+
+		(tools - (currentTools*.toolName as Set)).each {
+			_request('POST', _PROFILE_TOOLS_PATH,
+				[(_PROFILE_RELATIONSHIP_FIELD): PROFILE_ERC, toolName: it,
+					toolSetName: TOOL_SET_NAME])
 		}
 	}
 
@@ -139,6 +173,9 @@ class McpProfileProvisioner {
 
 	private static final String _DESCRIPTION =
 		'Liferay Dummy Factory data-creation tools. Managed by ./gradlew :integration-test:setupMcpProfile; manual edits are overwritten.'
+	private static final String _PROFILE_RELATIONSHIP_FIELD =
+		'r_mcpServerProfileToTools_l_mcpServerProfileERC'
+	private static final String _PROFILE_TOOLS_PATH = '/o/mcp/server-profile-tools'
 
 	private final String _baseUrl
 	private final String _authorizationHeader
