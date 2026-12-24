@@ -1,5 +1,6 @@
 package com.liferay.support.tools.it.spec
 
+import com.liferay.support.tools.it.util.LdfResourceClient
 import com.liferay.support.tools.it.util.PlaywrightLifecycle
 
 import groovy.json.JsonOutput
@@ -44,7 +45,19 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		assert (user.emailAddress as String)?.equalsIgnoreCase("${baseName}1@liferay.com") :
 			"JSONWS returned a different setup user: ${user}"
 		assert (user.userId as Long) == nonAdminUserId
-		nonAdminAuthorization = 'Basic ' + "${email}:${password}".getBytes('UTF-8').encodeBase64().toString()
+
+		// Until its first browser login, Basic Auth runs this user as Guest.
+		String currentPassword = new LdfResourceClient(liferay.baseUrl, email, password).withCloseable {
+			it.login()
+		}
+		nonAdminAuthorization = 'Basic ' +
+			"${email}:${currentPassword}".getBytes('UTF-8').encodeBase64().toString()
+
+		Map account = _rawRequest(
+			'GET', '/o/headless-admin-user/v1.0/my-user-account', nonAdminAuthorization, null)
+		assert account.status == 200 : "non-admin user cannot sign in: ${account}"
+		assert ((new JsonSlurper().parseText(account.body as String) as Map).id as Long) ==
+			nonAdminUserId : "signed in as a different user: ${account}"
 	}
 
 	def cleanupSpec() {

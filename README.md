@@ -24,7 +24,8 @@ Pick the JAR that matches your Liferay version and drop it into `${LIFERAY_HOME}
 
 | Liferay | Download |
 |---|---|
-| DXP 2026.Q3.6 | [`master/latest`](https://github.com/yasuflatland-lf/liferay-dummy-factory/tree/master/latest) |
+| DXP 2026.Q4.4 | [`master/latest`](https://github.com/yasuflatland-lf/liferay-dummy-factory/tree/master/latest) |
+| DXP 2026.Q3.6 | [`2026.Q3.6/latest`](https://github.com/yasuflatland-lf/liferay-dummy-factory/tree/2026.Q3.6/latest) |
 | DXP 2026.Q1.9 LTS | [`2026.Q1.9-LTS/latest`](https://github.com/yasuflatland-lf/liferay-dummy-factory/tree/2026.Q1.9-LTS/latest) |
 | DXP 2026.Q1.3 LTS | [`2026.Q1.3-LTS.1/latest`](https://github.com/yasuflatland-lf/liferay-dummy-factory/tree/2026.Q1.3-LTS.1/latest) |
 | DXP 2025.Q1.14 LTS | [`2025.Q1.14-LTS/latest`](https://github.com/yasuflatland-lf/liferay-dummy-factory/tree/2025.Q1.14-LTS/latest) |
