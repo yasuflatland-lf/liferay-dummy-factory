@@ -144,6 +144,7 @@ It also rejects email-like names, purely numeric names and reserved words (e.g. 
 - The base path is `/api/jsonws/`. (`/portal/api/jsonws/` does not exist and returns 404.) `BaseLiferaySpec.jsonwsGet/Post` owns the base path; specs pass only the suffix, e.g. `'user/get-current-user'`.
 - Only remote `*Service` classes are exposed — never `*LocalService`.
 - Services listed in `json.service.invalid.class.names` are blacklisted. `CompanyServiceUtil` is one: every `/api/jsonws/company/*` call returns 404. For the current company id, read `companyId` from `user/get-current-user`.
+- Paths listed in `jsonws.web.service.paths.excludes` return 404 as well, although the remote service method exists. The portal default excludes `/user/update-password`.
 - Module services need a dot-prefixed context named after the bundle: `blogs.blogsentry/get-group-entries`, `journal.journalarticle/get-articles`, `ddm.ddmstructure/get-structures`. Without the prefix: 404.
 
 Before writing verification or cleanup for a new entity, check both: does a remote service method exist, and is it blacklisted?
