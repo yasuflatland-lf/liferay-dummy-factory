@@ -2,7 +2,9 @@ package com.liferay.support.tools.service.datalist;
 
 import com.liferay.message.boards.model.MBCategory;
 import com.liferay.message.boards.service.MBCategoryLocalService;
-import com.liferay.portal.kernel.dao.orm.QueryUtil;
+import com.liferay.portal.kernel.dao.orm.DynamicQuery;
+import com.liferay.portal.kernel.dao.orm.OrderFactoryUtil;
+import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
@@ -39,8 +41,7 @@ public class MBCategoriesDataListProvider implements DataListProvider {
 			categories = _mbCategoryLocalService.getCategories(groupId);
 		}
 		else {
-			categories = _mbCategoryLocalService.getCompanyCategories(
-				companyId, QueryUtil.ALL_POS, QueryUtil.ALL_POS);
+			categories = getCompanyCategories(companyId);
 		}
 
 		for (MBCategory category : categories) {
@@ -54,6 +55,16 @@ public class MBCategoriesDataListProvider implements DataListProvider {
 	@Override
 	public String[] getSupportedTypes() {
 		return new String[] {"mb-categories"};
+	}
+
+	List<MBCategory> getCompanyCategories(long companyId) {
+		DynamicQuery dynamicQuery = _mbCategoryLocalService.dynamicQuery();
+
+		dynamicQuery.add(RestrictionsFactoryUtil.eq("companyId", companyId));
+		dynamicQuery.addOrder(OrderFactoryUtil.asc("parentCategoryId"));
+		dynamicQuery.addOrder(OrderFactoryUtil.asc("name"));
+
+		return _mbCategoryLocalService.dynamicQuery(dynamicQuery);
 	}
 
 	@Reference

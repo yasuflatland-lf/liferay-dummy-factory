@@ -48,6 +48,7 @@ curl -u test@liferay.com:Test12345 \
 | Symptom | Cause | Fix |
 |---|---|---|
 | `DXP activation key not found` | No license variable | Set `LIFERAY_DXP_LICENSE_FILE` or `LIFERAY_DXP_LICENSE_BASE64` |
+| `Unable to get Tomcat version for product '…'` from `verifyProduct` | The Workspace plugin caches the release list in `~/.liferay/workspace/releases.json` for 7 days, so a newer DXP release is missing from it | Delete that file and rerun; the plugin downloads it again |
 | `startDockerContainer` fails with "port is already allocated" | Another process on 8080/11311/8000/6300 | `docker ps`, `lsof -i :8080`; stop it |
 | `startDockerContainer` fails with `Status 304:` and an empty body | The container is already running (often after a half-failed start) | `./gradlew stopDockerContainer` then retry; if the state is corrupt, `removeDockerContainer` |
 | `project ':modules:liferay-dummy-factory' not found` | Subproject not in `settings.gradle` | Workspace plugin requires explicit `include` lines |

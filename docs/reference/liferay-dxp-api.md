@@ -117,6 +117,10 @@ addCategory(String externalReferenceCode, long userId, long parentCategoryId,
 
 `externalReferenceCode=null`, `parentCategoryId=0L` for a top-level category.
 
+### `MBCategoryLocalService.getCompanyCategories` — removed (2026.Q4+)
+
+From 2026.Q4 `getCompanyCategories` and `getCompanyCategoriesCount` no longer exist ([LPD-111401](https://liferay.atlassian.net/browse/LPD-111401) removed the unused Message Boards service methods). To list every category of a company, run a `dynamicQuery` restricted to `companyId`. A dynamic query does not apply the model's default order, so add it explicitly: `parentCategoryId`, then `name`. Used by `MBCategoriesDataListProvider`.
+
 ### `MBThreadLocalService.getThreads` — `categoryId` is an exact match
 
 `categoryId=0L` returns only root-level threads, not every thread in the group. To list all threads, union the root call with one call per `MBCategoryLocalService.getCategories(groupId)` entry.
