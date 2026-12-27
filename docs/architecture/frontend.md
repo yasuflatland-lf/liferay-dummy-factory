@@ -48,6 +48,8 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 | `visibleWhen: {field, value}` | existence | Field is removed from the DOM unless the control matches | structure id only when `createContentsType === '2'` |
 | `disabledWhen: {field, value}` | interactivity | Field stays but is disabled when the control matches | `fakerEnable` and `body` disable each other |
 
+When a field's value changes, `useFormState` clears the values and errors of all fields that depend on it through `dependsOn`, directly or indirectly. If a dependent has a `defaultValue`, the hook resets its value to `String(defaultValue)`. Setting the same value again leaves dependents untouched.
+
 Do not combine `visibleWhen` and `disabledWhen` on the same trigger: if a field is meaningless in a state, hide it; if it is meaningful but locked, disable it.
 
 Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.target.checked))`, so `formData.fakerEnable` is `'true'`/`'false'`. `isFieldDisabled` compares with `String(...)` on both sides, so configs may write `value: true`; any new comparator must survive the same round-trip.
