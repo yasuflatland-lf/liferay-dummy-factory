@@ -6,6 +6,7 @@ import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
+import com.liferay.support.tools.service.CompanyScopedIds;
 import com.liferay.support.tools.service.DataListProvider;
 
 import java.util.List;
@@ -37,6 +38,8 @@ public class VocabulariesDataListProvider implements DataListProvider {
 			return jsonArray;
 		}
 
+		_companyScopedIds.group(companyId, "groupId", groupId);
+
 		List<AssetVocabulary> vocabularies =
 			_assetVocabularyLocalService.getGroupVocabularies(groupId);
 
@@ -57,5 +60,8 @@ public class VocabulariesDataListProvider implements DataListProvider {
 
 	@Reference
 	private AssetVocabularyLocalService _assetVocabularyLocalService;
+
+	@Reference
+	private CompanyScopedIds _companyScopedIds;
 
 }

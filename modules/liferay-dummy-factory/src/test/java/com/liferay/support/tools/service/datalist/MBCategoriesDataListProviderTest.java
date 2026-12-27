@@ -9,12 +9,15 @@ import com.liferay.portal.kernel.dao.orm.OrderFactory;
 import com.liferay.portal.kernel.dao.orm.OrderFactoryUtil;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactory;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
+import com.liferay.portal.kernel.json.JSONArray;
+import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class MBCategoriesDataListProviderTest {
+public class MBCategoriesDataListProviderTest extends DataListProviderTestSupport {
 
 	@BeforeEach
 	public void setUp() {
@@ -75,6 +78,67 @@ public class MBCategoriesDataListProviderTest {
 				"eq companyId 10", "add", "asc parentCategoryId", "addOrder",
 				"asc name", "addOrder", "dynamicQuery"),
 			_calls);
+	}
+
+	@Test
+	public void ownGroupListsCategories() throws Exception {
+		MBCategoriesDataListProvider provider =
+			new MBCategoriesDataListProvider();
+
+		inject(
+			provider, "_mbCategoryLocalService",
+			proxy(
+				MBCategoryLocalService.class,
+				(proxy, method, args) -> {
+					assertEquals("getCategories", method.getName());
+					assertArrayEquals(new Object[] {20L}, args);
+
+					return List.of(_category());
+				}));
+
+		JSONArray options = groupOptions(provider, 20);
+
+		assertEquals(1, options.length());
+		assertOption(options, 0, "News", "30");
+	}
+
+	@Test
+	public void foreignGroupIsRejectedBeforeCategoryQuery() throws Exception {
+		MBCategoriesDataListProvider provider =
+			new MBCategoriesDataListProvider();
+
+		inject(
+			provider, "_mbCategoryLocalService",
+			proxy(MBCategoryLocalService.class, UNEXPECTED));
+
+		assertForeignGroupRejected(provider);
+	}
+
+	@Test
+	public void zeroGroupListsCompanyCategoriesWithoutGroupLookup()
+		throws Exception {
+
+		MBCategoriesDataListProvider provider =
+			new MBCategoriesDataListProvider();
+
+		inject(
+			provider, "_mbCategoryLocalService",
+			_mbCategoryLocalService(List.of(_category())));
+
+		JSONArray options = groupOptions(provider, 0);
+
+		assertEquals(1, options.length());
+		assertOption(options, 0, "News", "30");
+		assertEquals(
+			List.of(
+				"eq companyId 10", "add", "asc parentCategoryId", "addOrder",
+				"asc name", "addOrder", "dynamicQuery"),
+			_calls);
+	}
+
+	private MBCategory _category() {
+		return TestModelProxyUtil.proxy(
+			MBCategory.class, Map.of("getName", "News", "getCategoryId", 30L));
 	}
 
 	private MBCategoryLocalService _mbCategoryLocalService(
