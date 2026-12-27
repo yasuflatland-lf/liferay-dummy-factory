@@ -11,6 +11,7 @@ import {
 	getWorkflowJsonSamples,
 	loadWorkflowJsonSample,
 	planWorkflowJson,
+	resultToneFor,
 } from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace';
 import {_resetSchemaForTest} from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonSchema';
 
@@ -223,6 +224,41 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		expect(result.success).toBe(false);
 		expect(result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
+	});
+});
+
+describe('resultToneFor', () => {
+	it.each([
+		['plan', {execution: {status: 'SUCCEEDED'}, errors: []}, 'success'],
+		[
+			'plan',
+			{execution: {status: 'SUCCEEDED'}, errors: ['warning']},
+			'warning',
+		],
+		['plan', {execution: {status: 'FAILED'}, errors: []}, 'success'],
+		[
+			'plan',
+			{execution: {status: 'FAILED'}, errors: ['warning']},
+			'warning',
+		],
+		['plan', {errors: []}, 'success'],
+		['plan', {errors: ['warning']}, 'warning'],
+		['execute', {execution: {status: 'SUCCEEDED'}, errors: []}, 'success'],
+		[
+			'execute',
+			{execution: {status: 'SUCCEEDED'}, errors: ['warning']},
+			'warning',
+		],
+		['execute', {execution: {status: 'FAILED'}, errors: []}, 'danger'],
+		[
+			'execute',
+			{execution: {status: 'FAILED'}, errors: ['warning']},
+			'danger',
+		],
+		['execute', {errors: []}, 'success'],
+		['execute', {errors: ['warning']}, 'warning'],
+	] as const)('for %s with %j returns %s', (action, data, expected) => {
+		expect(resultToneFor(action, data)).toBe(expected);
 	});
 });
 

@@ -419,6 +419,80 @@ describe('WorkflowJsonEditor layout', () => {
 		});
 	});
 
+	it('shows a failed execution as a danger alert with the step error on HTTP 200', async () => {
+		const stepError = {code: 'STEP_FAILED', message: 'Noop step failed'};
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockImplementation((url: string) => {
+				if (url === '/o/ldf-workflow/schema') {
+					return Promise.resolve({
+						json: () => Promise.resolve({schema: VALID_SCHEMA}),
+						ok: true,
+					});
+				}
+
+				expect(url).toBe('/o/ldf-workflow/execute');
+
+				return Promise.resolve(
+					new Response(
+						JSON.stringify({
+							execution: {
+								workflowId: 't',
+								status: 'FAILED',
+								steps: [
+									{
+										stepId: 'a',
+										operation: 'noop',
+										status: 'FAILED',
+										result: null,
+										error: stepError,
+									},
+								],
+								failedStepId: 'a',
+							},
+							errors: [],
+						}),
+						{status: 200}
+					)
+				);
+			})
+		);
+
+		render(
+			<WorkflowJsonEditor
+				{...defaultProps}
+				value='{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
+			/>
+		);
+
+		const execute = screen.getByTestId(
+			'workflow-json-execute'
+		) as HTMLButtonElement;
+
+		await waitFor(() => {
+			expect(execute.disabled).toBe(false);
+		});
+
+		fireEvent.click(execute);
+
+		const panel = await screen.findByTestId('workflow-json-result-panel');
+
+		expect(
+			screen.getByTestId('workflow-json-result-summary').textContent
+		).toContain(stepError.message);
+		expect(panel.classList).toContain('alert-danger');
+		expect(panel.classList).not.toContain('alert-success');
+		expect(
+			screen.getByTestId('workflow-json-result-title').textContent
+		).toBe(
+			i18n('workflow-json-action-failed').replace(
+				'{0}',
+				i18n('execute-json')
+			)
+		);
+	});
+
 	it('reports a 403 authorization message in the danger result summary', async () => {
 		vi.stubGlobal(
 			'fetch',
