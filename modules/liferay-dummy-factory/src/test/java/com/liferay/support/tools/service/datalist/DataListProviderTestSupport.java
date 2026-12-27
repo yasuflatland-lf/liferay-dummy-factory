@@ -9,12 +9,12 @@ import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.support.tools.service.CompanyScopedIds;
 import com.liferay.support.tools.service.DataListProvider;
+import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +31,8 @@ abstract class DataListProviderTestSupport {
 
 	@BeforeEach
 	void setUpJsonAndLocale() {
-		// ParamUtil initializes PropsUtil, which requires a Liferay home.
+		// ParamUtil initializes PropsUtil, which reads the Liferay home and
+		// overwrites these system properties.
 		for (String key : List.of(
 				"default.liferay.home", "liferay.home", "ehcache.disk.store.dir")) {
 
@@ -48,8 +49,8 @@ abstract class DataListProviderTestSupport {
 			proxy(
 				JSONFactory.class,
 				(proxy, method, args) -> switch (method.getName()) {
-					case "createJSONArray" -> _jsonArray();
-					case "createJSONObject" -> _jsonObject();
+					case "createJSONArray" -> TestJsonObjects.array();
+					case "createJSONObject" -> TestJsonObjects.object();
 					default -> throw new AssertionError(method);
 				}));
 	}
@@ -143,46 +144,6 @@ abstract class DataListProviderTestSupport {
 	static final InvocationHandler UNEXPECTED = (proxy, method, args) -> {
 		throw new AssertionError("Unexpected service call " + method);
 	};
-
-	private static JSONArray _jsonArray() {
-		List<JSONObject> options = new ArrayList<>();
-
-		return proxy(
-			JSONArray.class,
-			(proxy, method, args) -> {
-				switch (method.getName()) {
-					case "put":
-						options.add((JSONObject)args[0]);
-
-						return proxy;
-					case "length":
-						return options.size();
-					case "getJSONObject":
-						return options.get((int)args[0]);
-					default:
-						throw new AssertionError(method);
-				}
-			});
-	}
-
-	private static JSONObject _jsonObject() {
-		Map<String, String> values = new HashMap<>();
-
-		return proxy(
-			JSONObject.class,
-			(proxy, method, args) -> {
-				switch (method.getName()) {
-					case "put":
-						values.put((String)args[0], (String)args[1]);
-
-						return proxy;
-					case "getString":
-						return values.get(args[0]);
-					default:
-						throw new AssertionError(method);
-				}
-			});
-	}
 
 	private JSONFactory _jsonFactory;
 	private Locale _locale;

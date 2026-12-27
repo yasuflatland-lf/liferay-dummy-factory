@@ -12,7 +12,6 @@ import com.liferay.support.tools.service.CompanyScopedIds;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -45,6 +44,7 @@ public class DDMTemplatesDataListProviderTest extends DataListProviderTestSuppor
 				DDMStructureLocalService.class,
 				(proxy, method, args) -> {
 					assertEquals("fetchDDMStructure", method.getName());
+
 					long structureId = (long)args[0];
 
 					assertTrue(structureId == 20 || structureId == 21);
