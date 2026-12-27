@@ -11,7 +11,7 @@ Explanations live in [`docs/architecture/frontend.md`](../../../../../docs/archi
 - Resource-URL calls use `credentials: 'include'`. Every `fetch` to `/o/<app>/…` also sends `headers: {'x-csrf-token': Liferay.authToken}` (or `?p_auth=`), and a Vitest test locks both.
 - For 2xx responses, the `parseResponse` failure check is `data.success === false || data.error`, and a failure keeps the full payload. The error field is `error`; non-2xx handling is in [`docs/architecture/frontend.md`](../../../../../docs/architecture/frontend.md).
 - Form field reactions use only `dependsOn`, `visibleWhen` or `disabledWhen` — one per constraint. Toggle values are the strings `'true'`/`'false'`.
-- The workflow editor never adds client-only required fields; the schema comes from `GET /o/ldf-workflow/schema`. Keep `types/index.ts` `WorkflowRequestPayload` in step with `WorkflowResource._schemaDocument()`.
+- The workflow editor never adds client-only required fields; the schema comes from `GET /o/ldf-workflow/schema`. Keep `types/workflow.ts` `WorkflowRequestPayload` in step with `WorkflowResource._schemaDocument()`.
 - `data-testid` values follow the generated contract; reusable components take an optional `testId` prop. Do not invent ids.
 
 ## JSP

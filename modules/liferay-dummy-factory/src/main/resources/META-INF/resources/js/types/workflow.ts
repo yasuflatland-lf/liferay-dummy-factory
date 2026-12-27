@@ -1,0 +1,40 @@
+export interface WorkflowValidationError {
+	code: string;
+	message: string;
+	path: string;
+}
+
+export interface WorkflowOnErrorPolicy {
+	policy: string;
+}
+
+export interface WorkflowParameter {
+	from?: string;
+	name: string;
+	value?: unknown;
+}
+
+export interface WorkflowStepInput {
+	id: string;
+	idempotencyKey: string;
+	onError?: WorkflowOnErrorPolicy;
+	operation: string;
+	params?: WorkflowParameter[];
+}
+
+export interface WorkflowRequestPayload {
+	input?: Record<string, unknown>;
+	schemaVersion: string;
+	steps: WorkflowStepInput[];
+	workflowId?: string;
+}
+
+export interface WorkflowPlanResponse {
+	errors: WorkflowValidationError[];
+	plan?: Record<string, unknown> | null;
+}
+
+export interface WorkflowExecuteResponse {
+	errors: WorkflowValidationError[];
+	execution?: Record<string, unknown> | null;
+}
