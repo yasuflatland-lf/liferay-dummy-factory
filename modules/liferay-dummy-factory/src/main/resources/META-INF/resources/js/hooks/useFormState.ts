@@ -20,6 +20,28 @@ type FormAction =
 	| {type: 'START_SUBMIT'}
 	| {type: 'END_SUBMIT'};
 
+function getDependents(
+	fields: FieldDefinition[],
+	parentName: string
+): FieldDefinition[] {
+	const names = new Set([parentName]);
+
+	// Iterating a Set also visits names added during the loop, which makes the
+	// lookup transitive and safe for cycles.
+
+	for (const current of names) {
+		for (const {dependsOn, name} of fields) {
+			if (dependsOn?.field === current) {
+				names.add(name);
+			}
+		}
+	}
+
+	names.delete(parentName);
+
+	return fields.filter(({name}) => names.has(name));
+}
+
 function formReducer(state: FormState, action: FormAction): FormState {
 	switch (action.type) {
 		case 'SET_VALUE': {
@@ -69,20 +91,7 @@ export function useFormState(fields: FieldDefinition[]) {
 
 	const setValue = useCallback(
 		(field: string, value: string) => {
-			const dependents: FieldDefinition[] = [];
-			const visited = new Set([field]);
-
-			for (const parent of visited) {
-				for (const candidate of fields) {
-					if (
-						candidate.dependsOn?.field === parent &&
-						!visited.has(candidate.name)
-					) {
-						visited.add(candidate.name);
-						dependents.push(candidate);
-					}
-				}
-			}
+			const dependents = getDependents(fields, field);
 
 			dispatch({dependents, field, type: 'SET_VALUE', value});
 		},
