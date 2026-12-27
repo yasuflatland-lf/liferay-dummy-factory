@@ -57,7 +57,7 @@ Portlet authorization is described under [Resource commands](../architecture/bac
 
 - `schemaVersion` and `steps` are required; `workflowId` and `input` are optional.
 - Each step requires `id`, `operation` and `idempotencyKey`; `onError` is optional.
-- Each parameter has exactly one of `value` (a literal JSON value) or `from` (a reference). Both together is a validation error.
+- Each parameter has exactly one of `value` (a literal JSON value) or `from` (a reference). Providing both triggers `STEP_PARAMETER_VALUE_AND_FROM`, and a blank or malformed `from` triggers `STEP_PARAMETER_FROM_INVALID`.
 
 ### Reference syntax
 

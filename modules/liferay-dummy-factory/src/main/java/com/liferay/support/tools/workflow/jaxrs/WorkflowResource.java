@@ -392,7 +392,7 @@ public class WorkflowResource {
 						Map.of(
 							"type", "string",
 							"pattern",
-							"^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)$")),
+							WorkflowReferenceParser.REFERENCE_PATTERN.pattern())),
 					"additionalProperties", false)));
 
 		Map<String, Object> schema = new LinkedHashMap<>();
@@ -586,8 +586,7 @@ public class WorkflowResource {
 			workflowParameters.add(
 				new WorkflowParameter(
 					workflowParameterDto.name(),
-					((workflowParameterDto.from() != null) &&
-					 !workflowParameterDto.from().isBlank()) ?
+					(workflowParameterDto.from() != null) ?
 						new WorkflowReferenceValue(
 							_workflowReferenceParser.parse(workflowParameterDto.from())) :
 						new WorkflowLiteralValue(workflowParameterDto.value())));
@@ -741,21 +740,38 @@ public class WorkflowResource {
 						"Parameter name is required."));
 				}
 
-				boolean hasFrom = (workflowParameterDto.from() != null) &&
-					!workflowParameterDto.from().isBlank();
+				String from = workflowParameterDto.from();
 
-				if (!hasFrom) {
+				if (from == null) {
+					continue;
+				}
+
+				String parameterPath = "/steps/" + i + "/params/" + j;
+
+				if (workflowParameterDto.value() != null) {
+					errors.add(
+						new WorkflowValidationErrorDto(
+							"STEP_PARAMETER_VALUE_AND_FROM", parameterPath,
+							"A parameter must have either value or from, not both."));
+				}
+
+				if (from.isBlank()) {
+					errors.add(
+						new WorkflowValidationErrorDto(
+							"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
+							"from must not be blank."));
+
 					continue;
 				}
 
 				try {
-					_workflowReferenceParser.parse(workflowParameterDto.from());
+					_workflowReferenceParser.parse(from);
 				}
 				catch (IllegalArgumentException illegalArgumentException) {
 					errors.add(
 						new WorkflowValidationErrorDto(
 							"STEP_PARAMETER_FROM_INVALID",
-							"/steps/" + i + "/params/" + j + "/from",
+							parameterPath + "/from",
 							illegalArgumentException.getMessage()));
 				}
 			}

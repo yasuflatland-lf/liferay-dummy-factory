@@ -2,119 +2,74 @@ package com.liferay.support.tools.workflow;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class WorkflowReferenceParser {
+
+	private static final String _REFERENCE_PREFIX =
+		"^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|" +
+		"steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)";
+
+	public static final Pattern REFERENCE_PATTERN = Pattern.compile(
+		_REFERENCE_PREFIX + "$");
+
+	private static final Pattern _REFERENCE_PREFIX_PATTERN = Pattern.compile(
+		_REFERENCE_PREFIX);
+	private static final Pattern _SEGMENT_PATTERN = Pattern.compile(
+		"\\.([^.\\[]+)|\\[([0-9]+)\\]");
 
 	public WorkflowReference parse(String expression) {
 		if ((expression == null) || expression.isBlank()) {
 			throw new IllegalArgumentException("reference expression is required");
 		}
 
-		if (expression.equals("input") || expression.startsWith("input.")) {
+		if (!REFERENCE_PATTERN.matcher(expression).matches()) {
+			Matcher prefix = _REFERENCE_PREFIX_PATTERN.matcher(expression);
 
-			return new WorkflowReference(
-				expression, WorkflowReferenceTarget.INPUT, null,
-				_segments(expression.substring("input".length())));
-		}
-
-		if (expression.startsWith("steps.")) {
-			String remaining = expression.substring("steps.".length());
-			int delimiter = _delimiter(remaining);
-			String stepId = (delimiter == -1) ? remaining :
-				remaining.substring(0, delimiter);
-
-			if (stepId.isBlank()) {
-				throw new IllegalArgumentException("stepId is required in reference");
-			}
-
-			String segmentExpression = (delimiter == -1) ? "" :
-				remaining.substring(delimiter);
-
-			if (segmentExpression.startsWith("[")) {
+			if (!prefix.lookingAt()) {
 				throw new IllegalArgumentException(
-					"reference cannot start with index after stepId");
-			}
-
-			return new WorkflowReference(
-				expression, WorkflowReferenceTarget.STEP_RESULT, stepId,
-				_segments(segmentExpression));
-		}
-
-		throw new IllegalArgumentException(
-			"reference must start with input or steps.");
-	}
-
-	private static int _delimiter(String value) {
-		int dotIndex = value.indexOf('.');
-		int bracketIndex = value.indexOf('[');
-
-		if (dotIndex == -1) {
-			return bracketIndex;
-		}
-
-		if (bracketIndex == -1) {
-			return dotIndex;
-		}
-
-		return Math.min(dotIndex, bracketIndex);
-	}
-
-	private static List<WorkflowReferenceSegment> _segments(String expression) {
-		List<WorkflowReferenceSegment> segments = new ArrayList<>();
-		int index = 0;
-
-		while (index < expression.length()) {
-			char current = expression.charAt(index);
-
-			if (current == '.') {
-				int start = index + 1;
-				int end = start;
-
-				while ((end < expression.length()) &&
-					   (expression.charAt(end) != '.') &&
-					   (expression.charAt(end) != '[')) {
-					end++;
-				}
-
-				if (start == end) {
-					throw new IllegalArgumentException(
-						"reference property is required");
-				}
-
-				segments.add(
-					new WorkflowReferencePropertySegment(
-						expression.substring(start, end)));
-				index = end;
-
-				continue;
-			}
-
-			if (current == '[') {
-				int closingBracket = expression.indexOf(']', index);
-
-				if (closingBracket == -1) {
-					throw new IllegalArgumentException("reference index is not closed");
-				}
-
-				String token = expression.substring(index + 1, closingBracket);
-
-				if (!token.matches("\\d+")) {
-					throw new IllegalArgumentException(
-						"reference index must be a non-negative integer");
-				}
-
-				segments.add(
-					new WorkflowReferenceIndexSegment(Integer.parseInt(token)));
-				index = closingBracket + 1;
-
-				continue;
+					"reference must start with input or steps.<stepId>: " +
+						expression);
 			}
 
 			throw new IllegalArgumentException(
-				"reference segment must start with . or [");
+				"invalid reference segment: " + expression.substring(prefix.end()));
 		}
 
-		return List.copyOf(segments);
+		Matcher matcher = _SEGMENT_PATTERN.matcher(expression);
+		WorkflowReferenceTarget target = WorkflowReferenceTarget.INPUT;
+		String stepId = null;
+
+		if (expression.startsWith("steps.")) {
+			target = WorkflowReferenceTarget.STEP_RESULT;
+			matcher.find();
+			stepId = matcher.group(1);
+		}
+
+		List<WorkflowReferenceSegment> segments = new ArrayList<>();
+
+		while (matcher.find()) {
+			if (matcher.group(1) != null) {
+				segments.add(
+					new WorkflowReferencePropertySegment(matcher.group(1)));
+			}
+			else {
+				segments.add(
+					new WorkflowReferenceIndexSegment(_index(matcher.group(2))));
+			}
+		}
+
+		return new WorkflowReference(expression, target, stepId, segments);
+	}
+
+	private static int _index(String token) {
+		try {
+			return Integer.parseInt(token);
+		}
+		catch (NumberFormatException numberFormatException) {
+			throw new IllegalArgumentException("reference index is too large");
+		}
 	}
 
 }
