@@ -2,6 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {
 	_resetSchemaForTest,
+	schemaError,
 	validateWorkflowJsonText,
 } from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonSchema';
 
@@ -210,6 +211,31 @@ describe('validateWorkflowJsonText', () => {
 			expect(result.errors[0].message).toBeTruthy();
 			expect(result.errors[0].path).toBe('/');
 		}
+	});
+
+	it('retries a failed schema load and caches the recovered validator', async () => {
+		const fetchMock = vi.mocked(fetch);
+
+		fetchMock.mockRejectedValueOnce(new Error('Network error'));
+
+		expect((await validateWorkflowJsonText(VALID_JSON)).kind).toBe(
+			'invalid'
+		);
+		expect(schemaError()).toBe('Network error');
+
+		const recovered = await validateWorkflowJsonText('{}');
+
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(schemaError()).toBeNull();
+		expect(recovered.kind).toBe('invalid');
+
+		if (recovered.kind === 'invalid') {
+			expect(recovered.errors[0].message).toContain('schemaVersion');
+		}
+
+		expect((await validateWorkflowJsonText(VALID_JSON)).kind).toBe('ok');
+		expect((await validateWorkflowJsonText('{}')).kind).toBe('invalid');
+		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 
 	it('fetches schema only once for multiple validation calls (singleton)', async () => {
