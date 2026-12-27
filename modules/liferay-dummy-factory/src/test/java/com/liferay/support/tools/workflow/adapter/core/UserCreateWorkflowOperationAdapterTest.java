@@ -26,7 +26,7 @@ class UserCreateWorkflowOperationAdapterTest {
 				new _StubUserCreateUseCase(
 					List.of(
 						new UserItemResult(
-							"user1@test.com", "user1", 101L,
+							"testuser-1@liferay.com", "testuser-1", 101L,
 							201L, "pub-uuid-1", "priv-uuid-1"))));
 
 		WorkflowStepResult result = adapter.execute(
@@ -42,8 +42,8 @@ class UserCreateWorkflowOperationAdapterTest {
 		assertEquals(
 			List.of(
 				Map.of(
-					"emailAddress", "user1@test.com",
-					"screenName", "user1",
+					"emailAddress", "testuser-1@liferay.com",
+					"screenName", "testuser-1",
 					"userId", 101L,
 					"groupId", 201L,
 					"publicLayoutSetPrototypeUuid", "pub-uuid-1",
@@ -59,7 +59,7 @@ class UserCreateWorkflowOperationAdapterTest {
 				new _StubUserCreateUseCase(
 					List.of(
 						new UserItemResult(
-							"user1@test.com", "user1", 101L,
+							"testuser-1@liferay.com", "testuser-1", 101L,
 							0L, null, null))));
 
 		WorkflowStepResult result = adapter.execute(
@@ -70,8 +70,8 @@ class UserCreateWorkflowOperationAdapterTest {
 		assertEquals(
 			List.of(
 				Map.of(
-					"emailAddress", "user1@test.com",
-					"screenName", "user1",
+					"emailAddress", "testuser-1@liferay.com",
+					"screenName", "testuser-1",
 					"userId", 101L)),
 			result.items());
 	}
@@ -83,7 +83,7 @@ class UserCreateWorkflowOperationAdapterTest {
 				new _StubUserCreateUseCase(
 					List.of(
 						new UserItemResult(
-							"user1@test.com", "user1", 101L,
+							"testuser-1@liferay.com", "testuser-1", 101L,
 							0L, null, null))));
 
 		WorkflowStepResult result = adapter.execute(

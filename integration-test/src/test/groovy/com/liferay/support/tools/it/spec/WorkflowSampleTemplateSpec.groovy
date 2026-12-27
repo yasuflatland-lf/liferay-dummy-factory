@@ -339,7 +339,7 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		and: 'role exists via JSONWS'
 		Map createdRole = jsonwsGet(
 			"role/get-role/company-id/${companyId}" +
-			"/name/${URLEncoder.encode(roleItem.name as String, 'UTF-8')}") as Map
+			"/name/${URLEncoder.encode(roleItem.name as String, 'UTF-8').replace('+', '%20')}") as Map
 		(createdRole.roleId as Long) == createdRoleId
 	}
 
@@ -637,7 +637,7 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		_hasBatchResponseShape(companyResult)
 		(companyResult.count as Number) == 1
 		(companyItem.companyId as Long) > 0
-		(companyItem.webId as String) == "sample-workflow-company${RUN_SUFFIX}"
+		(companyItem.webId as String) == "1-sample-workflow-company${RUN_SUFFIX}"
 
 		and:
 		_hasBatchResponseShape(userResult)

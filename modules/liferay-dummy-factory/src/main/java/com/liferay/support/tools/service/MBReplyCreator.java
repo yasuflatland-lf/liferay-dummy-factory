@@ -53,7 +53,7 @@ public class MBReplyCreator {
 			final int idx = i;
 
 			String subject =
-				"RE: " + BatchNaming.resolve(batchSpec.baseName(), count, idx);
+				"RE: " + NamingPolicy.DISPLAY.resolve(batchSpec.baseName(), i);
 
 			final String actualBody = spec.fakerEnable()
 				? _randomizeContentGenerator.generateRandomContents(

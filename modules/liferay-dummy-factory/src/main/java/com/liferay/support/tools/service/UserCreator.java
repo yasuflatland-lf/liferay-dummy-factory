@@ -126,7 +126,8 @@ public class UserCreator {
 			else {
 				firstName = baseName;
 				lastName = String.valueOf(idx + 1);
-				screenName = baseName.toLowerCase() + (idx + 1);
+				screenName = NamingPolicy.IDENTIFIER.resolve(
+					baseName.toLowerCase(), i);
 			}
 
 			final String emailAddress = emailDomain.toEmailAddress(screenName);

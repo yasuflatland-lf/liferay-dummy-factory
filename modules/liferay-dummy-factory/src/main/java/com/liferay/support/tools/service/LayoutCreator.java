@@ -37,7 +37,7 @@ public class LayoutCreator {
 		int skipped = 0;
 
 		for (int i = 0; i < count; i++) {
-			final String name = BatchNaming.resolve(baseName, count, i, " ");
+			final String name = NamingPolicy.DISPLAY.resolve(baseName, i);
 
 			try {
 				Layout layout = _invokeAddLayout(

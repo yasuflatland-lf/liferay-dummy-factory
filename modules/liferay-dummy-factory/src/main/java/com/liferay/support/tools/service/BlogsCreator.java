@@ -40,8 +40,8 @@ public class BlogsCreator {
 		Date displayDate = new Date();
 
 		for (int i = 0; i < count; i++) {
-			final String title = BatchNaming.resolve(
-				batch.baseName(), count, i, " ");
+			final String title = NamingPolicy.DISPLAY.resolve(
+				batch.baseName(), i);
 
 			try {
 				BlogsEntry entry = BatchTransaction.run(

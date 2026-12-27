@@ -328,7 +328,7 @@ class WorkflowHttpE2ESpec extends BaseLiferaySpec {
 		Map createdUser = jsonwsGet(
 			"user/get-user-by-id/user-id/${createdUserId}") as Map
 		createdUser.userId as Long == createdUserId
-		(createdUser.screenName as String) == "${USER_BASE_NAME.toLowerCase()}1"
+		(createdUser.screenName as String) == "${USER_BASE_NAME.toLowerCase()}-1"
 
 		and:
 		List siteGroups = jsonwsGet(

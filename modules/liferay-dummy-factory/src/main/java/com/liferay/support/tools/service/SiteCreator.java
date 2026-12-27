@@ -73,7 +73,7 @@ public class SiteCreator {
 		serviceContext.setUserId(userId);
 
 		for (int i = 0; i < count; i++) {
-			final String siteName = BatchNaming.resolve(baseName, count, i);
+			final String siteName = NamingPolicy.DISPLAY.resolve(baseName, i);
 
 			final Map<Locale, String> nameMap = Collections.singletonMap(
 				LocaleUtil.getDefault(), siteName);

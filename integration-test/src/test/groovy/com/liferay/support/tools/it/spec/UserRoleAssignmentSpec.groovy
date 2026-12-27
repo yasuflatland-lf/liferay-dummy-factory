@@ -131,7 +131,7 @@ class UserRoleAssignmentSpec extends BaseLiferaySpec {
 
 	def 'Created user is visible and belongs to test organization via JSONWS'() {
 		given:
-		String expectedScreenName = BASE_USER_NAME.toLowerCase() + '1'
+		String expectedScreenName = BASE_USER_NAME.toLowerCase() + '-1'
 
 		expect: 'portlet API response captured the created user id'
 		apiResponseBody.contains('"success":true')
@@ -158,7 +158,7 @@ class UserRoleAssignmentSpec extends BaseLiferaySpec {
 
 	def 'Test organization lists the created user as a member via JSONWS'() {
 		given:
-		String expectedScreenName = BASE_USER_NAME.toLowerCase() + '1'
+		String expectedScreenName = BASE_USER_NAME.toLowerCase() + '-1'
 
 		when: 'query organization users via JSONWS (DB-backed, no index lag)'
 		def users = jsonwsGet(

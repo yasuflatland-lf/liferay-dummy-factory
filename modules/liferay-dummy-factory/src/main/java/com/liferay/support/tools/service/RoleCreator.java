@@ -40,7 +40,7 @@ public class RoleCreator {
 			LocaleUtil.getDefault(), description);
 
 		for (int i = 0; i < count; i++) {
-			final String name = BatchNaming.resolve(baseName, count, i);
+			final String name = NamingPolicy.DISPLAY.resolve(baseName, i);
 
 			final Map<Locale, String> titleMap = Collections.singletonMap(
 				LocaleUtil.getDefault(), name);

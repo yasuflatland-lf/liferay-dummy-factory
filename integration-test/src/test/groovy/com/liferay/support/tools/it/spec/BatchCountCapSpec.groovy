@@ -53,7 +53,7 @@ class BatchCountCapSpec extends BaseLiferaySpec {
 
 		and:
 		_assertTestUserExists()
-		assert _capUserDoesNotExist() : "unexpected capuser1 after request: ${response}"
+		assert _capUserDoesNotExist() : "unexpected capuser-1 after request: ${response}"
 	}
 
 	def 'web content resource command rejects count times sites above 1000'() {
@@ -118,7 +118,7 @@ class BatchCountCapSpec extends BaseLiferaySpec {
 
 		and:
 		_assertTestUserExists()
-		assert _capUserDoesNotExist() : "unexpected capuser1 after workflow: ${response}"
+		assert _capUserDoesNotExist() : "unexpected capuser-1 after workflow: ${response}"
 	}
 
 	private int _articleCount(long groupId) {
@@ -137,7 +137,7 @@ class BatchCountCapSpec extends BaseLiferaySpec {
 	private boolean _capUserDoesNotExist() {
 		try {
 			jsonwsGet(
-				"user/get-user-by-screen-name?companyId=${companyId}&screenName=capuser1")
+				"user/get-user-by-screen-name?companyId=${companyId}&screenName=capuser-1")
 
 			return false
 		}

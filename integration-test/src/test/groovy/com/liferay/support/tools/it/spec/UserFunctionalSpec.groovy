@@ -106,7 +106,7 @@ class UserFunctionalSpec extends BaseLiferaySpec {
 		String prefix = BASE_USER_NAME.toLowerCase()
 
 		(1..USER_COUNT).every { i ->
-			apiResponseBody.contains("\"screenName\":\"${prefix}${i}\"")
+			apiResponseBody.contains("\"screenName\":\"${prefix}-${i}\"")
 		}
 
 		and: 'response uses items key (not legacy users key)'

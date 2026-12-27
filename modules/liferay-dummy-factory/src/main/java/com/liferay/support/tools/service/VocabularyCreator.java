@@ -32,8 +32,8 @@ public class VocabularyCreator {
 		List<AssetVocabulary> vocabularies = new ArrayList<>(count);
 
 		for (int i = 0; i < count; i++) {
-			String name = BatchNaming.resolve(
-				batchSpec.baseName(), count, i, " ");
+			String name = NamingPolicy.DISPLAY.resolve(
+				batchSpec.baseName(), i);
 
 			vocabularies.add(
 				BatchTransaction.run(

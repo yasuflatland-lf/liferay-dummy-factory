@@ -35,7 +35,7 @@ final class WorkflowFunctionDescriptors {
 						"count", "integer", true,
 						"Number of companies to create.", null),
 					parameter(
-						"webId", "string", true, "Company web id prefix.",
+						"webId", "string", true, "Base company web id.",
 						null),
 					parameter(
 						"virtualHostname", "string", true, "Virtual host name.",

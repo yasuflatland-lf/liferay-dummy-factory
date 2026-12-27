@@ -25,7 +25,7 @@ class SiteCreateUseCaseTest {
 
 	@Test
 	void createPopulatesUuidsWhenLayoutSetsPresent() throws Throwable {
-		Group mockGroup = _group(201L, "Test Site", false, 0L);
+		Group mockGroup = _group(201L, "Test Site 1", false, 0L);
 		LayoutSet mockPublicLayoutSet = TestModelProxyUtil.proxy(
 			LayoutSet.class,
 			Map.of("getLayoutSetPrototypeUuid", "pub-uuid-1"));
@@ -42,14 +42,14 @@ class SiteCreateUseCaseTest {
 		assertTrue(result.success());
 		SiteItemResult item = result.items().get(0);
 		assertEquals(201L, item.groupId());
-		assertEquals("Test Site", item.name());
+		assertEquals("Test Site 1", item.name());
 		assertEquals("pub-uuid-1", item.publicLayoutSetPrototypeUuid());
 		assertEquals("priv-uuid-1", item.privateLayoutSetPrototypeUuid());
 	}
 
 	@Test
 	void createReturnsNullUuidsWhenLayoutSetsAbsent() throws Throwable {
-		Group mockGroup = _group(201L, "Test Site", false, 0L);
+		Group mockGroup = _group(201L, "Test Site 1", false, 0L);
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),
@@ -66,7 +66,7 @@ class SiteCreateUseCaseTest {
 
 	@Test
 	void createNormalizesEmptyStringUuidToNull() throws Throwable {
-		Group mockGroup = _group(201L, "Test Site", false, 0L);
+		Group mockGroup = _group(201L, "Test Site 1", false, 0L);
 		LayoutSet mockPublicLayoutSet = TestModelProxyUtil.proxy(
 			LayoutSet.class, Map.of("getLayoutSetPrototypeUuid", ""));
 		LayoutSet mockPrivateLayoutSet = TestModelProxyUtil.proxy(
@@ -87,7 +87,7 @@ class SiteCreateUseCaseTest {
 
 	@Test
 	void createMapsInheritContentAndParentGroupId() throws Throwable {
-		Group mockGroup = _group(301L, "Child Site", true, 100L);
+		Group mockGroup = _group(301L, "Child Site 1", true, 100L);
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),
@@ -98,14 +98,14 @@ class SiteCreateUseCaseTest {
 		assertTrue(result.success());
 		SiteItemResult item = result.items().get(0);
 		assertEquals(301L, item.groupId());
-		assertEquals("Child Site", item.name());
+		assertEquals("Child Site 1", item.name());
 		assertTrue(item.inheritContent());
 		assertEquals(100L, item.parentGroupId());
 	}
 
 	@Test
 	void createHandlesLayoutSetFetchException() throws Throwable {
-		Group mockGroup = _group(201L, "Test Site", false, 0L);
+		Group mockGroup = _group(201L, "Test Site 1", false, 0L);
 
 		LayoutSetLocalService throwingService =
 			(LayoutSetLocalService)Proxy.newProxyInstance(
@@ -133,7 +133,7 @@ class SiteCreateUseCaseTest {
 
 	@Test
 	void createPropagatesFailureWhenCreatorFails() throws Throwable {
-		Group mockGroup = _group(201L, "Test Site", false, 0L);
+		Group mockGroup = _group(201L, "Test Site 1", false, 0L);
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),

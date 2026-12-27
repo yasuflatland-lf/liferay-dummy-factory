@@ -19,7 +19,7 @@ Every input falls into exactly one category, and each category has exactly one s
 
 | Input | Example | Strategy |
 |---|---|---|
-| User-supplied free text | `baseName` typed in a form | **Reject** at the resource command or Creator boundary with a clear error. Never rewrite it — a user who types `山田` must not silently get users named `1, 2, 3`. |
+| User-supplied free text | `baseName` typed in a form | **Reject** at the resource command or Creator boundary with a clear error. Never rewrite it — a user who types `山田` must not silently get users named `-1, -2, -3`. |
 | Externally generated data | Datafaker names, RNG output | **Sanitize** (e.g. `ScreenNameSanitizer`), because nobody can fix the input. |
 | A choice from a closed set handed to an external generator | `locale` dropdown passed to Datafaker | A deterministic **fallback** to the generator's default is acceptable; the user's intent is preserved at the category level. Not a licence to rewrite free text. |
 
@@ -76,6 +76,16 @@ Each `*Creator` wraps the per-entity work in `BatchTransaction.run(() -> { … }
 - `BatchTransaction` (in `utils`) owns the transaction configuration (`Propagation.REQUIRED`, rollback on `Exception`). Creators never declare their own `TransactionConfig` or call `TransactionInvokerUtil` directly, so cross-cutting changes happen in one place.
 - One transaction per entity means a failure in the middle of a batch does not roll back the entities already created.
 - `create(...)` declares `throws Throwable` because `BatchTransaction.run` does; resource commands catch `Throwable`. Rationale and trade-offs: [ADR-0001 §7](../adr/0001-integration-test-architecture.md#7-creator-services-declare-throws-throwable).
+
+### Generated names
+
+`NamingPolicy.resolve(baseName, index)` takes a zero-based index. The number `n` starts at 1, even when `count` is 1. Within a single policy, different base names never produce the same name because the number is always separated from the base. Previously, a two-item batch with base `a` and a one-item batch with base `a1` could both produce `a1`. Their first display names are now `a 1` and `a1 1`.
+
+| Policy | Format | Values |
+|---|---|---|
+| `DISPLAY` | `<baseName> <n>` | Site, page, organization, role, vocabulary, category and message board category names. Blog, document and non-dummy web content titles. Thread and reply subjects (replies add `RE: ` in front). |
+| `IDENTIFIER` | `<baseName>-<n>` | Non-Faker screen names use the lowercased base. The screen name also supplies the local part of the email address. |
+| `HOST_PREFIX` | `<n>-<baseName>` | Company web ID, virtual hostname and mail domain (`mx`). |
 
 ### Parameters: `BatchSpec` and `*BatchSpec`
 

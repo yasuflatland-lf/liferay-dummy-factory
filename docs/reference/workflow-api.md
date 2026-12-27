@@ -93,11 +93,11 @@ The workflow layer adds its own checks on each step result (`WorkflowStepResult`
 
 | Operation | Creates | Notes |
 |---|---|---|
-| `company.create` | virtual instances | |
+| `company.create` | virtual instances | See [generated names](../architecture/backend.md#generated-names) for `webId`, `virtualHostname` and `mx`. |
 | `organization.create` | organizations | Creates an organization site only when `site` is `true` |
 | `role.create` | roles | |
 | `site.create` | sites | A normal top-level site unless a parent or other site options are passed |
-| `user.create` | users | Unless `fakerEnable` is true, `baseName` (lowercased) must match `^[a-z0-9._-]+$` |
+| `user.create` | users | Unless `fakerEnable` is true, `baseName` (lowercased) must match `^[a-z0-9._-]+$`. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. |
 | `blogs.create` | blog entries | needs `groupId > 0` |
 | `document.create` | documents | needs `groupId > 0`; with no `uploadedFiles` it generates placeholder text files (`"Test document: <title>"`) |
 | `layout.create` | pages | needs `groupId > 0` |

@@ -30,7 +30,7 @@ class CompanyCreateWorkflowOperationAdapterTest {
 						com.liferay.support.tools.utils.ProgressCallback progress) {
 
 						List<Company> companies = List.of(
-							_company(101L, "company-1"));
+							_company(101L, "1-company"));
 
 						return BatchResult.failure(
 							count, companies, count - companies.size(),
@@ -53,7 +53,7 @@ class CompanyCreateWorkflowOperationAdapterTest {
 		assertEquals(
 			"Only 1 of 2 companies were created.", result.error());
 		assertEquals(
-			Map.of("companyId", 101L, "webId", "company-1"),
+			Map.of("companyId", 101L, "webId", "1-company"),
 			result.items().get(0));
 		assertEquals("company.create", adapter.operationName());
 	}

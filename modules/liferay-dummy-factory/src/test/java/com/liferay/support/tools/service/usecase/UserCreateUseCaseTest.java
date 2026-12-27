@@ -27,7 +27,7 @@ class UserCreateUseCaseTest {
 
 	@Test
 	void createReturnsGroupIdZeroWhenGenerateLayoutsFalse() throws Throwable {
-		User mockUser = _user("user@test.com", "user1", 101L);
+		User mockUser = _user("testuser-1@liferay.com", "testuser-1", 101L);
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
@@ -45,7 +45,7 @@ class UserCreateUseCaseTest {
 
 	@Test
 	void createReturnsGroupIdZeroWhenPersonalSiteIsNull() throws Throwable {
-		User mockUser = _user("user@test.com", "user1", 101L);
+		User mockUser = _user("testuser-1@liferay.com", "testuser-1", 101L);
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
@@ -72,7 +72,8 @@ class UserCreateUseCaseTest {
 			LayoutSet.class,
 			Map.of("getLayoutSetPrototypeUuid", "priv-uuid-1"));
 
-		User mockUser = _userWithGroup("user@test.com", "user1", 101L, mockGroup);
+		User mockUser = _userWithGroup(
+			"testuser-1@liferay.com", "testuser-1", 101L, mockGroup);
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
@@ -97,7 +98,8 @@ class UserCreateUseCaseTest {
 		LayoutSet mockPrivateLayoutSet = TestModelProxyUtil.proxy(
 			LayoutSet.class, Map.of("getLayoutSetPrototypeUuid", ""));
 
-		User mockUser = _userWithGroup("user@test.com", "user1", 101L, mockGroup);
+		User mockUser = _userWithGroup(
+			"testuser-1@liferay.com", "testuser-1", 101L, mockGroup);
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
@@ -118,7 +120,8 @@ class UserCreateUseCaseTest {
 		Group mockGroup = TestModelProxyUtil.proxy(
 			Group.class, Map.of("getGroupId", 201L));
 
-		User mockUser = _userWithGroup("user@test.com", "user1", 101L, mockGroup);
+		User mockUser = _userWithGroup(
+			"testuser-1@liferay.com", "testuser-1", 101L, mockGroup);
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(null, null),
@@ -139,7 +142,8 @@ class UserCreateUseCaseTest {
 		Group mockGroup = TestModelProxyUtil.proxy(
 			Group.class, Map.of("getGroupId", 201L));
 
-		User mockUser = _userWithGroup("user@test.com", "user1", 101L, mockGroup);
+		User mockUser = _userWithGroup(
+			"testuser-1@liferay.com", "testuser-1", 101L, mockGroup);
 
 		LayoutSetLocalService throwingService =
 			(LayoutSetLocalService)Proxy.newProxyInstance(
@@ -168,7 +172,7 @@ class UserCreateUseCaseTest {
 
 	@Test
 	void createPropagatesFailureWhenCreatorFails() throws Throwable {
-		User mockUser = _user("user@test.com", "user1", 101L);
+		User mockUser = _user("testuser-1@liferay.com", "testuser-1", 101L);
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),

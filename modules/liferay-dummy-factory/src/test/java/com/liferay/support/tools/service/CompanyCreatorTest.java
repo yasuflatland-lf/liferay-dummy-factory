@@ -30,6 +30,8 @@ import java.util.concurrent.Callable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CompanyCreatorTest {
 
@@ -55,8 +57,9 @@ class CompanyCreatorTest {
 		ServiceContextThreadLocal.remove();
 	}
 
-	@Test
-	void addCompanyRunsWithServiceContextWithoutRequestOrResponse()
+	@ParameterizedTest
+	@ValueSource(ints = {1, 2})
+	void addCompanyUsesNumberedHostsAndIsolatedServiceContext(int count)
 		throws Throwable {
 
 		ServiceContext original = new ServiceContext();
@@ -68,6 +71,12 @@ class CompanyCreatorTest {
 			_companyLocalService(
 				(proxy, method, args) -> {
 					if (method.getName().equals("addCompany")) {
+						int number = contexts.size() + 1;
+
+						assertEquals(number + "-webid", args[1]);
+						assertEquals(number + "-vhost.example.com", args[2]);
+						assertEquals(number + "-mx.example.com", args[3]);
+
 						contexts.add(ServiceContextThreadLocal.getServiceContext());
 
 						return TestModelProxyUtil.proxy(
@@ -80,12 +89,12 @@ class CompanyCreatorTest {
 		ProgressCallback progress = (current, total) -> {};
 
 		BatchResult<Company> result = creator.create(
-			2, "webid", "vhost.example.com", "mx.example.com", 0, true,
+			count, "webid", "vhost.example.com", "mx.example.com", 0, true,
 			progress);
 
 		assertTrue(result.success());
-		assertEquals(2, result.count());
-		assertEquals(2, contexts.size());
+		assertEquals(count, result.count());
+		assertEquals(count, contexts.size());
 
 		for (ServiceContext context : contexts) {
 			assertNotNull(context);

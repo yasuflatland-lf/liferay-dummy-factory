@@ -146,7 +146,7 @@ class WorkflowHttpE2ECompanySpec extends BaseLiferaySpec {
 		then:
 		(companyResult.count as Number) == 1
 		(companyItem.companyId as Long) > 0
-		(companyItem.webId as String) == COMPANY_WEB_ID
+		(companyItem.webId as String) == "1-${COMPANY_WEB_ID}"
 
 		and:
 		(userResult.count as Number) == 1
@@ -167,7 +167,7 @@ class WorkflowHttpE2ECompanySpec extends BaseLiferaySpec {
 		Map createdUser = jsonwsGet(
 			"user/get-user-by-id/user-id/${createdUserId}") as Map
 		createdUser.userId as Long == createdUserId
-		(createdUser.screenName as String) == "${COMPANY_USER_BASE_NAME.toLowerCase()}1"
+		(createdUser.screenName as String) == "${COMPANY_USER_BASE_NAME.toLowerCase()}-1"
 
 		and:
 		Map createdOrganization = jsonwsGet(
