@@ -7,8 +7,7 @@ The end-to-end checklist for a new kind of dummy data (here: a hypothetical `Wid
 - [ ] `WidgetCreator` as an OSGi `@Component`, with Liferay services injected through `@Reference`.
 - [ ] `public BatchResult<Widget> create(...) throws Throwable`.
 - [ ] Validate user input **before** the loop, outside any transaction ([input boundary policy](../architecture/backend.md#input-boundary-policy)).
-- [ ] Wrap each entity in `BatchTransaction.run(() -> …)`; never a local `TransactionConfig`.
-- [ ] Return `BatchResult.success(...)` / `BatchResult.failure(...)`; if you catch and continue, count `skipped` ([batch contract](../architecture/backend.md#batch-response-contract)).
+- [ ] Pass the entity factory to [`BatchRunner.run`](../architecture/backend.md#creators) and return its result.
 - [ ] More than ~5 parameters → a `WidgetBatchSpec` record composing `BatchSpec` ([`*BatchSpec`](../architecture/backend.md#parameters-batchspec-and-batchspec)).
 - [ ] Check every Liferay call against [liferay-dxp-api.md](../reference/liferay-dxp-api.md); record any new surprise there.
 

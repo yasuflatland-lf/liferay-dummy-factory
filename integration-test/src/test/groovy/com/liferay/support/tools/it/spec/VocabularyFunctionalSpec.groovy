@@ -7,6 +7,8 @@ import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.WaitForSelectorState
 
+import groovy.json.JsonOutput
+
 import spock.lang.Shared
 import spock.lang.Stepwise
 
@@ -181,6 +183,77 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 		createdVocabularyIds.addAll(
 			(response?.items as List)?.collect { it.vocabularyId as Long } ?: []
 		)
+	}
+
+	def 'Duplicate vocabulary stops the batch and reports the first creation'() {
+		given:
+		String path = "/o/headless-admin-taxonomy/v1.0/sites/${guestGroupId}" +
+			'/taxonomy-vocabularies'
+		def batchVocabularies = {
+			List matches = []
+			int page = 1
+			Map listing
+
+			do {
+				listing = headlessGet("${path}?pageSize=100&page=${page}")
+				matches.addAll(listing.items.findAll {
+					it.name in ['ITVocabStop 1', 'ITVocabStop 2', 'ITVocabStop 3']
+				})
+				page++
+			} while (page <= listing.lastPage)
+
+			return matches
+		}
+
+		assert batchVocabularies().isEmpty() : 'Batch names already in use'
+
+		Map duplicate = headlessPost(
+			path, JsonOutput.toJson([name: 'ITVocabStop 2']))
+
+		createdVocabularyIds << (duplicate.id as Long)
+
+		when:
+		Map response
+		List stored
+
+		try {
+			response = ldf.post('/ldf/vocabulary', [
+				count: 3, baseName: 'ITVocabStop', groupId: guestGroupId
+			])
+			response.items?.each { item ->
+				if (item.vocabularyId) {
+					createdVocabularyIds << (item.vocabularyId as Long)
+				}
+			}
+		}
+		finally {
+			// A stopped batch may have committed rows even if items is missing.
+			stored = batchVocabularies()
+			createdVocabularyIds.addAll(
+				stored.collect { it.id as Long } - createdVocabularyIds)
+		}
+
+		then:
+		response.containsKey('success')
+		response.containsKey('count')
+		response.containsKey('requested')
+		response.containsKey('skipped')
+		response.containsKey('items')
+		response.containsKey('error')
+		response.success == false
+		response.count == 1
+		response.requested == 3
+		response.skipped == 0
+		response.items.size() == 1
+		response.items[0].name == 'ITVocabStop 1'
+		response.error.startsWith("Created 1 of 3 vocabularies; 'ITVocabStop 2' failed: ")
+
+		and: 'the reported vocabulary exists and the third was never created'
+		stored.any {
+			it.name == 'ITVocabStop 1' &&
+				(it.id as Long) == (response.items[0].vocabularyId as Long)
+		}
+		!stored.any { it.name == 'ITVocabStop 3' }
 	}
 
 }

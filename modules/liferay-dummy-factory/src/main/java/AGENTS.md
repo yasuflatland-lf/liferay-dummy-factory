@@ -6,7 +6,7 @@ Explanations live in [`docs/architecture/backend.md`](../../../../../docs/archit
 
 ## Contracts (do not break)
 
-- **Creators** return `BatchResult<T>` via `BatchResult.success(...)` / `failure(...)`, declare `throws Throwable`, and wrap each entity in `BatchTransaction.run(...)`. No local `TransactionConfig`, no direct `TransactionInvokerUtil`.
+- **Creators** return `BatchResult<T>` via `BatchResult.success(...)` / `failure(...)`, declare `throws Throwable`, and wrap each entity in `BatchTransaction.run(...)`. No local `TransactionConfig`, no direct `TransactionInvokerUtil`. New Creators get all of this from [`BatchRunner.run`](../../../../../docs/architecture/backend.md#creators); do not write another loop.
 - **`success` is strict** (`count == requested`); `error` is set iff `success == false`; `requested`/`skipped` always present; the items key is `items`. A catch-and-continue loop must count `skipped`.
 - **Input boundary:** reject user input (never rewrite it), sanitize generated data (`ScreenNameSanitizer`), and throw validation errors before the first transaction.
 - **Resource commands** delegate to `PortletJsonCommandTemplate.serveJsonWithProgress` (except `DocumentUploadResourceCommand`), serialize with `ResourceCommandUtil.toJson`, validate ids with `validatePositiveId` (plain `< 0` only where `0` is a sentinel). The failure field name is `error` — nothing else.

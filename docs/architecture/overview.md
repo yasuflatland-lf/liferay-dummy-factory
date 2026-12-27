@@ -69,7 +69,7 @@ Because both paths call the same Creator and return the same item fields, a work
 1. `view.jsp` renders a `<portlet:resourceURL>` per command and passes the URL map to the React `App` as `actionResourceURLs`. It also injects the portlet's resource bundle into `Liferay.Language._cache` ([why](frontend.md#i18n-two-resolution-paths)).
 2. The user submits an entity form. `EntityForm` posts to the command's resource URL.
 3. The `*ResourceCommand` delegates to `PortletJsonCommandTemplate.serveJsonWithProgress`, parses and validates parameters, builds value objects (`BatchSpec`, `*BatchSpec`), and calls the Creator.
-4. The Creator loops over the batch, creating each entity in its own transaction (`BatchTransaction.run`), and returns a `BatchResult<T>`.
+4. The [Creator](backend.md#creators) runs the batch and returns a `BatchResult<T>`.
 5. `ResourceCommandUtil.toJson` turns the result into the wire contract; the UI's `parseResponse` renders it in `ResultAlert`. Long batches report progress through `/ldf/progress`.
 
 Details of steps 3–5: [`backend.md`](backend.md).
