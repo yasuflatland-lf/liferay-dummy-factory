@@ -1,4 +1,4 @@
-import {ENTITY_TYPES, EntityType} from './constants';
+import {ENTITY_TYPES, EntityType, MAX_COUNT} from './constants';
 import {EntityFormConfig, FieldDefinition} from '../types';
 
 function createCountField(label: string): FieldDefinition {
@@ -10,6 +10,11 @@ function createCountField(label: string): FieldDefinition {
 		validators: [
 			{message: 'please-enter-a-valid-number', type: 'digits'},
 			{message: 'value-must-be-greater-than-0', type: 'min', value: 1},
+			{
+				message: 'count-must-be-at-most-1000',
+				type: 'max',
+				value: MAX_COUNT,
+			},
 		],
 	};
 }
@@ -253,6 +258,11 @@ const PAGES_CONFIG: EntityFormConfig = {
 					message: 'value-must-be-greater-than-0',
 					type: 'min',
 					value: 1,
+				},
+				{
+					message: 'count-must-be-at-most-1000',
+					type: 'max',
+					value: MAX_COUNT,
 				},
 			],
 		},
@@ -775,6 +785,11 @@ const WCM_CONFIG: EntityFormConfig = {
 					message: 'value-must-be-greater-than-0',
 					type: 'min',
 					value: 1,
+				},
+				{
+					message: 'count-must-be-at-most-1000',
+					type: 'max',
+					value: MAX_COUNT,
 				},
 			],
 		},
