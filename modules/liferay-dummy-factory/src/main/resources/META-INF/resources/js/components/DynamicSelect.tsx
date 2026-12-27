@@ -25,6 +25,8 @@ function DynamicSelect({
 	testId,
 	value,
 }: DynamicSelectProps) {
+	const enabled = !field.dependsOn || Boolean(dependsOnValue);
+
 	const extraParams = field.dependsOn
 		? {[field.dependsOn.paramName]: dependsOnValue ?? ''}
 		: undefined;
@@ -33,14 +35,9 @@ function DynamicSelect({
 		data,
 		error: apiError,
 		loading,
-	} = useApiData(
-		dataResourceURL,
-		field.dataSource,
-		extraParams,
-		!field.dependsOn || Boolean(dependsOnValue)
-	);
+	} = useApiData(dataResourceURL, field.dataSource, extraParams, enabled);
 
-	if (field.dependsOn && !dependsOnValue) {
+	if (!enabled) {
 		return (
 			<div className="form-group">
 				<label htmlFor={field.name}>{translate(field.label)}</label>
