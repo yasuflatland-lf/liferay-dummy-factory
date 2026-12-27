@@ -720,11 +720,12 @@ public class WorkflowResource {
 			for (int j = 0; j < workflowStepDto.params().size(); j++) {
 				WorkflowParameterDto workflowParameterDto =
 					workflowStepDto.params().get(j);
+				String parameterPath = "/steps/" + i + "/params/" + j;
 
 				if (workflowParameterDto == null) {
 					errors.add(
 						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_REQUIRED", "/steps/" + i + "/params/" + j,
+							"STEP_PARAMETER_REQUIRED", parameterPath,
 							"A workflow parameter is required."));
 
 					continue;
@@ -735,9 +736,8 @@ public class WorkflowResource {
 
 					errors.add(
 						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_NAME_REQUIRED",
-							"/steps/" + i + "/params/" + j + "/name",
-						"Parameter name is required."));
+							"STEP_PARAMETER_NAME_REQUIRED", parameterPath + "/name",
+							"Parameter name is required."));
 				}
 
 				String from = workflowParameterDto.from();
@@ -745,8 +745,6 @@ public class WorkflowResource {
 				if (from == null) {
 					continue;
 				}
-
-				String parameterPath = "/steps/" + i + "/params/" + j;
 
 				if (workflowParameterDto.value() != null) {
 					errors.add(
@@ -770,8 +768,7 @@ public class WorkflowResource {
 				catch (IllegalArgumentException illegalArgumentException) {
 					errors.add(
 						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_FROM_INVALID",
-							parameterPath + "/from",
+							"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
 							illegalArgumentException.getMessage()));
 				}
 			}

@@ -527,20 +527,23 @@ class WorkflowResourceTest {
 		PermissionChecker checker = TestModelProxyUtil.proxy(
 			PermissionChecker.class, Map.of("isCompanyAdmin", true));
 
-		Field portalField = WorkflowResource.class.getDeclaredField("_portal");
-
-		portalField.setAccessible(true);
-		portalField.set(
-			resource, TestModelProxyUtil.proxy(Portal.class, Map.of("getUser", user)));
-
-		Field factoryField = WorkflowResource.class.getDeclaredField(
-			"_permissionCheckerFactory");
-
-		factoryField.setAccessible(true);
-		factoryField.set(
-			resource,
+		_setField(
+			resource, "_portal",
+			TestModelProxyUtil.proxy(Portal.class, Map.of("getUser", user)));
+		_setField(
+			resource, "_permissionCheckerFactory",
 			TestModelProxyUtil.proxy(
 				PermissionCheckerFactory.class, Map.of("create", checker)));
+	}
+
+	private static void _setField(
+			WorkflowResource resource, String name, Object value)
+		throws ReflectiveOperationException {
+
+		Field field = WorkflowResource.class.getDeclaredField(name);
+
+		field.setAccessible(true);
+		field.set(resource, value);
 	}
 
 	private static WorkflowStepResult _success() {

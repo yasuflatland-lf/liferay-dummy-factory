@@ -7,9 +7,13 @@ import java.util.regex.Pattern;
 
 public class WorkflowReferenceParser {
 
+	private static final String _PROPERTY = "\\.[A-Za-z_][A-Za-z0-9_-]*";
+
+	private static final String _SEGMENTS =
+		"(" + _PROPERTY + "(" + _PROPERTY + "|\\[[0-9]+\\])*)?";
+
 	private static final String _REFERENCE_PREFIX =
-		"^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|" +
-		"steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)";
+		"^(input" + _SEGMENTS + "|steps\\.[A-Za-z0-9_-]+" + _SEGMENTS + ")";
 
 	public static final Pattern REFERENCE_PATTERN = Pattern.compile(
 		_REFERENCE_PREFIX + "$");

@@ -46,10 +46,8 @@ class WorkflowReferenceParserTest {
 			IllegalArgumentException.class,
 			() -> new WorkflowReferenceParser().parse(expression));
 
-		if (!expression.isBlank()) {
-			assertTrue(
-				exception.getMessage().contains(offendingPart), exception.getMessage());
-		}
+		assertTrue(
+			exception.getMessage().contains(offendingPart), exception.getMessage());
 	}
 
 	@ParameterizedTest
@@ -104,9 +102,7 @@ class WorkflowReferenceParserTest {
 			Arguments.of("input\n", "\n"),
 			Arguments.of("steps.", "."),
 			Arguments.of("steps.a[0]", "[0]"),
-			Arguments.of("steps.createSite[0]", "[0]"),
 			Arguments.of("steps.a.items[abc]", "[abc]"),
-			Arguments.of("steps.step1.items[abc]", "[abc]"),
 			Arguments.of("steps.a b.x", " b.x"),
 			Arguments.of("result.step1", "result.step1"));
 	}
