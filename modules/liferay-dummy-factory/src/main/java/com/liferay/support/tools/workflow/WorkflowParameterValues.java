@@ -5,10 +5,12 @@ import com.liferay.support.tools.service.BatchSpec;
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 public class WorkflowParameterValues {
 
@@ -91,9 +93,7 @@ public class WorkflowParameterValues {
 	public long optionalLong(String name, long defaultValue) {
 		Object value = _parameters.get(name);
 
-		if ((value == null) ||
-			((value instanceof String string) && string.isBlank())) {
-
+		if (_isNullOrBlank(value)) {
 			return defaultValue;
 		}
 
@@ -107,40 +107,14 @@ public class WorkflowParameterValues {
 			return new long[0];
 		}
 
-		List<Object> rawValues = _flattenValues(value);
-		List<Long> values = new ArrayList<>();
-
-		for (Object rawValue : rawValues) {
-			if (rawValue == null) {
-				continue;
-			}
-
-			if ((rawValue instanceof String blankString) &&
-				blankString.isBlank()) {
-
-				continue;
-			}
-
-			if ((rawValue instanceof String string) && string.contains(",")) {
-				for (String token : string.split(",")) {
-					if (!token.isBlank()) {
-						values.add(_positiveLong(name, token.trim()));
-					}
-				}
-
-				continue;
-			}
-
-			values.add(_positiveLong(name, rawValue));
-		}
-
-		long[] result = new long[values.size()];
-
-		for (int i = 0; i < values.size(); i++) {
-			result[i] = values.get(i);
-		}
-
-		return result;
+		return _flattenValues(value).stream(
+		).filter(
+			rawValue -> !_isNullOrBlank(rawValue)
+		).flatMap(
+			this::_splitCommas
+		).mapToLong(
+			rawValue -> _positiveLong(name, rawValue)
+		).toArray();
 	}
 
 	public String optionalString(String name, String defaultValue) {
@@ -164,9 +138,22 @@ public class WorkflowParameterValues {
 			return new String[0];
 		}
 
-		List<String> values = _asStringList(name, value);
+		return _flattenValues(value).stream(
+		).filter(
+			rawValue -> !_isNullOrBlank(rawValue)
+		).flatMap(
+			this::_splitCommas
+		).map(
+			rawValue -> {
+				if (rawValue instanceof String string) {
+					return string;
+				}
 
-		return values.toArray(new String[0]);
+				throw _invalid(name, "a string or string array");
+			}
+		).toArray(
+			String[]::new
+		);
 	}
 
 	public BatchInput requireBatchInput() {
@@ -192,26 +179,25 @@ public class WorkflowParameterValues {
 			throw new IllegalArgumentException(name + " is required");
 		}
 
-		List<Long> values = _asLongList(name, value);
+		long[] values = _flattenValues(value).stream(
+		).flatMap(
+			this::_splitCommas
+		).mapToLong(
+			rawValue -> _readLong(name, rawValue, "a long")
+		).toArray();
 
-		if (values.isEmpty()) {
+		if (values.length == 0) {
 			throw new IllegalArgumentException(name + " is required");
 		}
 
-		long[] result = new long[values.size()];
-
-		for (int i = 0; i < values.size(); i++) {
-			long longValue = values.get(i);
-
+		for (long longValue : values) {
 			if (longValue <= 0) {
 				throw new IllegalArgumentException(
 					name + " entries must be positive");
 			}
-
-			result[i] = longValue;
 		}
 
-		return result;
+		return values;
 	}
 
 	public String requireText(String name) {
@@ -245,60 +231,6 @@ public class WorkflowParameterValues {
 		}
 	}
 
-	private List<Long> _asLongList(String name, Object value) {
-		List<Object> rawValues = _flattenValues(value);
-		List<Long> values = new ArrayList<>(rawValues.size());
-
-		for (Object rawValue : rawValues) {
-			if ((rawValue instanceof String string) && string.contains(",")) {
-				for (String token : string.split(",")) {
-					if (!token.isBlank()) {
-						values.add(_readLong(name, token.trim(), "a long"));
-					}
-				}
-
-				continue;
-			}
-
-			values.add(_readLong(name, rawValue, "a long"));
-		}
-
-		return values;
-	}
-
-	private List<String> _asStringList(String name, Object value) {
-		List<Object> rawValues = _flattenValues(value);
-		List<String> strings = new ArrayList<>(rawValues.size());
-
-		for (Object rawValue : rawValues) {
-			if (rawValue == null) {
-				continue;
-			}
-
-			if (rawValue instanceof String string) {
-				if (string.contains(",")) {
-					for (String token : string.split(",")) {
-						if (!token.isBlank()) {
-							strings.add(token.trim());
-						}
-					}
-
-					continue;
-				}
-
-				if (!string.isBlank()) {
-					strings.add(string);
-				}
-
-				continue;
-			}
-
-			throw _invalid(name, "a string or string array");
-		}
-
-		return strings;
-	}
-
 	private List<Object> _flattenValues(Object value) {
 		if (value instanceof Collection<?> collection) {
 			return new ArrayList<>(collection);
@@ -322,10 +254,13 @@ public class WorkflowParameterValues {
 		return new IllegalArgumentException(name + " must be " + expectedType);
 	}
 
-	private long _positiveLong(String name, Object value) {
-		if ((value == null) ||
-			((value instanceof String string) && string.isBlank())) {
+	private boolean _isNullOrBlank(Object value) {
+		return (value == null) ||
+			((value instanceof String string) && string.isBlank());
+	}
 
+	private long _positiveLong(String name, Object value) {
+		if (_isNullOrBlank(value)) {
 			throw new IllegalArgumentException(name + " must be positive");
 		}
 
@@ -353,6 +288,20 @@ public class WorkflowParameterValues {
 		}
 
 		throw _invalid(name, expectedType);
+	}
+
+	private Stream<?> _splitCommas(Object rawValue) {
+		if ((rawValue instanceof String string) && string.contains(",")) {
+			return Arrays.stream(
+				string.split(",")
+			).filter(
+				token -> !token.isBlank()
+			).map(
+				String::trim
+			);
+		}
+
+		return Stream.of(rawValue);
 	}
 
 	@FunctionalInterface
