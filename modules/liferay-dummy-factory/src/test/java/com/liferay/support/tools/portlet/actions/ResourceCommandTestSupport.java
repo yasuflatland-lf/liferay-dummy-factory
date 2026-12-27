@@ -14,6 +14,7 @@ import com.liferay.portal.kernel.util.ProgressTrackerThreadLocal;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
+import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import jakarta.portlet.PortletSession;
 import jakarta.portlet.ResourceRequest;
@@ -27,6 +28,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 class ResourceCommandTestSupport {
 
@@ -69,9 +71,8 @@ class ResourceCommandTestSupport {
 			JSONObject data)
 		throws Exception {
 
-		HttpServletRequest servletRequest = _proxy(
-			HttpServletRequest.class,
-			(proxy, method, args) -> data.toString());
+		HttpServletRequest servletRequest = TestModelProxyUtil.proxy(
+			HttpServletRequest.class, Map.of("getParameter", data.toString()));
 
 		Portal portal = _proxy(
 			Portal.class,
@@ -86,14 +87,13 @@ class ResourceCommandTestSupport {
 		inject(command, "_portal", portal);
 		inject(command, creatorField, creator);
 
-		PortletSession session = _proxy(
-			PortletSession.class, (proxy, method, args) -> null);
+		PortletSession session = TestModelProxyUtil.proxy(
+			PortletSession.class, Map.of());
 		ThemeDisplay themeDisplay = new ThemeDisplay();
 
 		themeDisplay.setPermissionChecker(
-			_proxy(
-				PermissionChecker.class,
-				(proxy, method, args) -> method.getName().equals("isOmniadmin")));
+			TestModelProxyUtil.proxy(
+				PermissionChecker.class, Map.of("isOmniadmin", true)));
 
 		ResourceRequest request = _proxy(
 			ResourceRequest.class,
@@ -105,13 +105,8 @@ class ResourceCommandTestSupport {
 			});
 
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
-		ResourceResponse response = _proxy(
-			ResourceResponse.class,
-			(proxy, method, args) -> switch (method.getName()) {
-				case "getPortletOutputStream" -> output;
-				case "isCommitted" -> false;
-				default -> null;
-			});
+		ResourceResponse response = TestModelProxyUtil.proxy(
+			ResourceResponse.class, Map.of("getPortletOutputStream", output));
 
 		JSONFactory factory = _proxy(
 			JSONFactory.class,
