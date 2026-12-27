@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.liferay.support.tools.service.BatchResult;
+import com.liferay.support.tools.workflow.adapter.core.WorkflowResultNormalizer;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 import com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter;
 
@@ -14,8 +16,52 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class WorkflowFunctionFactoryTest {
+
+	@ParameterizedTest
+	@MethodSource(
+		"com.liferay.support.tools.service.BatchResultContractCases#accepted")
+	void createPreservesAcceptedBatchResults(
+			boolean success, int count, int requested, int skipped, String error,
+			boolean accepted)
+		throws Exception {
+
+		BatchResult<String> batch = new BatchResult<>(
+			success, count, requested, skipped, List.of("item"), error);
+		WorkflowOperationAdapter adapter = new WorkflowOperationAdapter() {
+
+			@Override
+			public com.liferay.support.tools.workflow.spi.WorkflowStepResult execute(
+				WorkflowExecutionContext context, Map<String, Object> parameters) {
+
+				return WorkflowResultNormalizer.normalize(
+					batch, item -> Map.of("name", item));
+			}
+
+			@Override
+			public String operationName() {
+				return "custom.batch";
+			}
+		};
+
+		WorkflowFunction function = new WorkflowFunctionFactory().create(adapter);
+		WorkflowStepResult result = function.executor().execute(
+			new WorkflowStepExecutionRequest(
+				"w-1", "s-1", adapter.operationName(), "idem-1", Map.of(),
+				new DefaultWorkflowExecutionContext(Map.of(), 1001L, 2002L)));
+
+		assertEquals(batch.success(), result.success());
+		assertEquals(batch.count(), result.count());
+		assertEquals(batch.requested(), result.requested());
+		assertEquals(batch.skipped(), result.skipped());
+		assertEquals(
+			((batch.error() != null) && batch.error().isBlank()) ?
+				null : batch.error(),
+			result.error());
+	}
 
 	@Test
 	void createPreservesPerSiteItemsWithTotalArticleCount() throws Exception {

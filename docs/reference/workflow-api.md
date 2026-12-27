@@ -85,7 +85,7 @@ Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`, `steps.createS
 
 Each step result follows the [batch response contract](../architecture/backend.md#batch-response-contract): `{success, count, requested, skipped, items, error?}`; over HTTP `error` is emitted as `null` on success (see below).
 
-The workflow layer adds its own checks on each step result (`WorkflowStepResult`): `requested`, `count` and `skipped` are non-negative, `count + skipped == requested`, and `success` requires `count == requested`. `error` is required on failure and `null` on success; the workflow HTTP JSON always carries the `error` key. `count` is not required to equal the number of `items`, because `webContent.create` returns one item per site (see the `WebContentCreator` exception in the [batch response contract](../architecture/backend.md#batch-response-contract)).
+The engine's `WorkflowStepResult` enforces the same three rules. It accepts `requested == 0`. The workflow HTTP response always includes the `error` key in its JSON. Its value is `null` on success. `count` need not equal the number of `items` because `webContent.create` returns one item per site (see the `WebContentCreator` exception in the [batch response contract](../architecture/backend.md#batch-response-contract)).
 
 ## Operations
 

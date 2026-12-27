@@ -10,8 +10,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class BatchResultTest {
+
+	@ParameterizedTest
+	@MethodSource("com.liferay.support.tools.service.BatchResultContractCases#all")
+	void constructorEnforcesBatchContract(
+		boolean success, int count, int requested, int skipped, String error,
+		boolean accepted) {
+
+		Executable construct = () -> new BatchResult<>(
+			success, count, requested, skipped, List.of(), error);
+
+		if (accepted) {
+			assertDoesNotThrow(construct);
+		}
+		else {
+			assertThrows(IllegalArgumentException.class, construct);
+		}
+	}
 
 	@Test
 	void successFactory_countEqualsItemsSize() {
@@ -30,13 +50,6 @@ class BatchResultTest {
 		assertThrows(
 			IllegalArgumentException.class,
 			() -> BatchResult.success(5, List.of("a", "b", "c"), 0));
-	}
-
-	@Test
-	void constructor_successTrueCountNotRequested_throws() {
-		assertThrows(
-			IllegalArgumentException.class,
-			() -> new BatchResult<>(true, 2, 5, 0, List.of("a", "b"), null));
 	}
 
 	@Test
@@ -60,32 +73,6 @@ class BatchResultTest {
 	}
 
 	@Test
-	void constructor_successFalseNullError_throws() {
-		assertThrows(
-			IllegalArgumentException.class,
-			() -> new BatchResult<>(false, 0, 3, 0, List.of(), null));
-	}
-
-	@Test
-	void constructor_successFalseBlankError_throws() {
-		assertThrows(
-			IllegalArgumentException.class,
-			() -> new BatchResult<>(false, 0, 3, 0, List.of(), "  "));
-	}
-
-	@Test
-	void constructor_successFalseValidError_doesNotThrow() {
-		assertDoesNotThrow(
-			() -> new BatchResult<>(false, 0, 3, 0, List.of(), "error"));
-	}
-
-	@Test
-	void constructor_successTrueNullError_doesNotThrow() {
-		assertDoesNotThrow(
-			() -> new BatchResult<>(true, 3, 3, 0, List.of("a","b","c"), null));
-	}
-
-	@Test
 	void constructor_requestedZero_throws() {
 		assertThrows(
 			IllegalArgumentException.class,
@@ -94,23 +81,11 @@ class BatchResultTest {
 
 	@Test
 	void constructor_requestedNegative_throws() {
-		assertThrows(
+		IllegalArgumentException exception = assertThrows(
 			IllegalArgumentException.class,
-			() -> new BatchResult<>(true, 0, -1, 0, List.of(), null));
-	}
+			() -> new BatchResult<>(false, 0, -1, 0, List.of(), "error"));
 
-	@Test
-	void constructor_countNegative_throws() {
-		assertThrows(
-			IllegalArgumentException.class,
-			() -> new BatchResult<>(true, -1, 1, 0, List.of(), null));
-	}
-
-	@Test
-	void constructor_skippedNegative_throws() {
-		assertThrows(
-			IllegalArgumentException.class,
-			() -> new BatchResult<>(true, 0, 1, -1, List.of(), null));
+		assertEquals("requested must be > 0", exception.getMessage());
 	}
 
 	@Test

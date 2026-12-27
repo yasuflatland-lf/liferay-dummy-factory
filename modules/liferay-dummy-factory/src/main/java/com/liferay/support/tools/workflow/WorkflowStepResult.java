@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,16 +33,21 @@ public record WorkflowStepResult(
 
 		error = _normalizeError(error);
 		items = _copyItems(items);
-		data = Map.copyOf(new LinkedHashMap<>(_nullSafeMap(data)));
+		data = _copyMap(data);
 
-		if ((count + skipped) != requested) {
+		if (((long)count + skipped) > requested) {
 			throw new IllegalArgumentException(
-				"count + skipped must equal requested");
+				"count + skipped must be less than or equal to requested");
 		}
 
 		if (success && (count != requested)) {
 			throw new IllegalArgumentException(
 				"success requires count to equal requested");
+		}
+
+		if (!success && (count == requested)) {
+			throw new IllegalArgumentException(
+				"failure requires count to differ from requested");
 		}
 
 		if (success && (error != null)) {
@@ -72,7 +78,7 @@ public record WorkflowStepResult(
 			values.put("data", data);
 		}
 
-		return Map.copyOf(values);
+		return Collections.unmodifiableMap(values);
 	}
 
 	private static List<Map<String, Object>> _copyItems(
@@ -81,23 +87,23 @@ public record WorkflowStepResult(
 		List<Map<String, Object>> safeItems = new ArrayList<>();
 
 		for (Map<String, Object> item : _nullSafeList(items)) {
-			safeItems.add(Map.copyOf(new LinkedHashMap<>(_nullSafeMap(item))));
+			safeItems.add(_copyMap(item));
 		}
 
 		return List.copyOf(safeItems);
 	}
 
+	private static Map<String, Object> _copyMap(Map<String, Object> values) {
+		if (values == null) {
+			return Map.of();
+		}
+
+		return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+	}
+
 	private static <T> List<T> _nullSafeList(List<T> values) {
 		if (values == null) {
 			return List.of();
-		}
-
-		return values;
-	}
-
-	private static Map<String, Object> _nullSafeMap(Map<String, Object> values) {
-		if (values == null) {
-			return Map.of();
 		}
 
 		return values;

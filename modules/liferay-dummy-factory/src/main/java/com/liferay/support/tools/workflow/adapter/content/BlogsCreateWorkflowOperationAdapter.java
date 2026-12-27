@@ -1,12 +1,12 @@
 package com.liferay.support.tools.workflow.adapter.content;
 
-import com.liferay.blogs.model.BlogsEntry;
 import com.liferay.support.tools.service.BlogsCreator;
 import com.liferay.support.tools.workflow.adapter.core.WorkflowResultNormalizer;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 import com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter;
 import com.liferay.support.tools.workflow.spi.WorkflowStepResult;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.osgi.service.component.annotations.Component;
@@ -38,9 +38,14 @@ public class BlogsCreateWorkflowOperationAdapter
 		return WorkflowResultNormalizer.normalize(
 			_blogsCreator.create(
 				request.userId(), request.batchSpec(), progressCallback()),
-			entry -> Map.of(
-				"entryId", entry.getEntryId(),
-				"title", entry.getTitle()));
+			entry -> {
+				Map<String, Object> item = new LinkedHashMap<>();
+
+				item.put("entryId", entry.getEntryId());
+				item.put("title", entry.getTitle());
+
+				return item;
+			});
 	}
 
 	@Override
