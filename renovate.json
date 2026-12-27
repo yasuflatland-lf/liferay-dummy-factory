@@ -4,6 +4,7 @@
   "minimumReleaseAge": "7 days",
   "packageRules": [
     {
+      "description": "Automerge minor and patch updates to reduce routine dependency maintenance",
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true
     },
@@ -24,7 +25,18 @@
       "allowedVersions": "<6.0.0"
     },
     {
+      "description": "The Liferay Workspace plugin must move together with the target platform",
       "matchPackageNames": ["com.liferay:com.liferay.gradle.plugins.workspace"],
+      "automerge": false
+    },
+    {
+      "description": "Prettier must match the exact dependency of @liferay/prettier-plugin to keep the formatter working",
+      "matchPackageNames": ["prettier"],
+      "enabled": false
+    },
+    {
+      "description": "Review each @liferay/prettier-plugin update to align Prettier with its exact dependency in the same commit",
+      "matchPackageNames": ["@liferay/prettier-plugin"],
       "automerge": false
     }
   ]

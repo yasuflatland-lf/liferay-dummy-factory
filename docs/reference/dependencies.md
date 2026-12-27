@@ -32,6 +32,8 @@ Yarn only. Use Yarn classic for installs to preserve the format of `yarn.lock`, 
 | `typescript` | `< 7` | TypeScript 7 (native compiler) not adopted yet |
 | Groovy | `< 6` | The pinned Spock build does not compile on Groovy 6 |
 | Liferay Workspace plugin | no automerge | Must be bumped together with the target platform |
+| `prettier` | no standalone updates | Must match the plugin's exact dependency |
+| `@liferay/prettier-plugin` | no automerge | Update both pins in the same commit |
 
 ## Constraints between pins
 
