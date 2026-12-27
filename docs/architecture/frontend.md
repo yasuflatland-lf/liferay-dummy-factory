@@ -44,7 +44,7 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 
 | Property | Kind | Behaviour | Example |
 |---|---|---|---|
-| `dependsOn: {field, paramName}` | data | Options are fetched from `/ldf/data` with the parent's value as a parameter; `DynamicSelect` waits until the parent has a value | categories filtered by the selected site |
+| `dependsOn: {field, paramName}` | data | `DynamicSelect` sends no request until the parent has a value. It then fetches options from `/ldf/data` with that value as a parameter. | categories filtered by the selected site |
 | `visibleWhen: {field, value}` | existence | Field is removed from the DOM unless the control matches | structure id only when `createContentsType === '2'` |
 | `disabledWhen: {field, value}` | interactivity | Field stays but is disabled when the control matches | `fakerEnable` and `body` disable each other |
 

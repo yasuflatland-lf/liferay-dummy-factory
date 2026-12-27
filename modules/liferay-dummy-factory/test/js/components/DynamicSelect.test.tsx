@@ -59,6 +59,7 @@ describe('DynamicSelect i18n', () => {
 			/>
 		);
 
+		expect(mockUseApiData.mock.calls[0][3]).toBe(false);
 		expect(
 			screen.getByText(Liferay.Language.get('please-select-parent-first'))
 		).not.toBeNull();
@@ -101,6 +102,7 @@ describe('DynamicSelect i18n', () => {
 			name: Liferay.Language.get('select'),
 		}) as HTMLOptionElement;
 
+		expect(mockUseApiData.mock.calls[0][3]).toBe(true);
 		expect(option).not.toBeNull();
 		expect(option.value).toBe('');
 	});
@@ -118,6 +120,7 @@ describe('DynamicSelect i18n', () => {
 			/>
 		);
 
+		expect(mockUseApiData.mock.calls[0][3]).toBe(true);
 		expect(
 			screen.queryByText(
 				Liferay.Language.get('please-select-parent-first')

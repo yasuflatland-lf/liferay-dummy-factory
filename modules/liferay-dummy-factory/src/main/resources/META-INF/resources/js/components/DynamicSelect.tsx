@@ -33,7 +33,12 @@ function DynamicSelect({
 		data,
 		error: apiError,
 		loading,
-	} = useApiData(dataResourceURL, field.dataSource, extraParams);
+	} = useApiData(
+		dataResourceURL,
+		field.dataSource,
+		extraParams,
+		!field.dependsOn || Boolean(dependsOnValue)
+	);
 
 	if (field.dependsOn && !dependsOnValue) {
 		return (
