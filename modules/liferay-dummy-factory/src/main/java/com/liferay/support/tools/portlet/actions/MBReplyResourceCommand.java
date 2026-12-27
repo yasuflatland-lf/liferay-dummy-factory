@@ -44,14 +44,14 @@ public class MBReplyResourceCommand extends BaseMVCResourceCommand {
 
 				long threadId = GetterUtil.getLong(data.getString("threadId"));
 
-				String body = GetterUtil.getString(
-					data.getString("body"), "This is a test reply.");
-				String format = GetterUtil.getString(
-					data.getString("format"), "html");
+				String body = ResourceCommandUtil.optString(
+					data, "body", "This is a test reply.");
+				String format = ResourceCommandUtil.optString(
+					data, "format", "html");
 				boolean fakerEnable = GetterUtil.getBoolean(
 					data.getString("fakerEnable"));
-				String locale = GetterUtil.getString(
-					data.getString("locale"), "en_US");
+				String locale = ResourceCommandUtil.optString(
+					data, "locale", "en_US");
 
 				ResourceCommandUtil.validatePositiveId(threadId, "threadId");
 

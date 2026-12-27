@@ -62,10 +62,10 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 					groupIds,
 					GetterUtil.getLong(data.getString("folderId")),
 					_parseLocales(data.getString("locales"), groupIds[0]),
-					GetterUtil.getBoolean(
-						data.getString("neverExpire"), true),
-					GetterUtil.getBoolean(
-						data.getString("neverReview"), true),
+					ResourceCommandUtil.optBoolean(
+						data, "neverExpire", true),
+					ResourceCommandUtil.optBoolean(
+						data, "neverReview", true),
 					GetterUtil.getInteger(
 						data.getString("createContentsType")),
 					GetterUtil.getString(data.getString("baseArticle")),

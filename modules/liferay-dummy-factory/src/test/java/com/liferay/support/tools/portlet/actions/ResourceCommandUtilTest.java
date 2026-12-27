@@ -4,9 +4,39 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.liferay.portal.kernel.json.JSONObject;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ResourceCommandUtilTest {
+
+	@ParameterizedTest
+	@CsvSource({
+		", fallback", "'', fallback", "'  ', fallback",
+		"'  value  ', '  value  '"
+	})
+	void optStringUsesDefaultOnlyForMissingOrBlankValues(
+		String value, String expected) {
+
+		assertEquals(
+			expected,
+			ResourceCommandUtil.optString(_data(value), "key", "fallback"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		", true, true", "'', true, true", "'  ', true, true",
+		", false, false", "'false', true, false", "'true', false, true"
+	})
+	void optBooleanUsesDefaultOnlyForMissingOrBlankValues(
+		String value, boolean defaultValue, boolean expected) {
+
+		assertEquals(
+			expected,
+			ResourceCommandUtil.optBoolean(_data(value), "key", defaultValue));
+	}
 
 	@Test
 	void validateCount_positive_passes() {
@@ -60,6 +90,16 @@ class ResourceCommandUtilTest {
 	@Test
 	void validateCountAcceptsMax() {
 		assertDoesNotThrow(() -> ResourceCommandUtil.validateCount(1000));
+	}
+
+	private JSONObject _data(String value) {
+		JSONObject data = ResourceCommandTestSupport.json();
+
+		if (value != null) {
+			data.put("key", value);
+		}
+
+		return data;
 	}
 
 }

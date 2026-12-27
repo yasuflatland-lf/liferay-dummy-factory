@@ -103,6 +103,8 @@ PortletJsonCommandTemplate.serveJsonWithProgress(
 
 The template owns request parsing, the `ProgressManager` lifecycle, routing `IllegalArgumentException` and `Throwable` to `setErrorResponse`, and writing the JSON. `PortletJsonCommandContext` provides `getUserId()`, `getCompanyId()` and `getProgressCallback()`. Each command keeps its own `_log` and `_portal` fields because it passes them to the template.
 
+`JSONObject.getString` returns `""` for a missing key, so `GetterUtil` never applies its default in that case. Resource commands use `ResourceCommandUtil.optString` for optional strings with a non-empty default and `ResourceCommandUtil.optBoolean` for optional booleans that default to `true` so missing or blank values get the default.
+
 Validation helpers in `ResourceCommandUtil`: `validateCount`, `validatePositiveId(id, field)`, `validateNotEmpty(value, field)`. Use `validatePositiveId` for every "must be > 0" id; write `if (id < 0)` only where `0` is a meaningful sentinel (e.g. `categoryId = 0` is the root message-board category).
 
 `WcmResourceCommand` returns its own JSON (`ok`, `totalRequested`, `totalCreated`, `perSite`) instead of `toJson`, and still writes `error` whenever `result.success()` is false.
