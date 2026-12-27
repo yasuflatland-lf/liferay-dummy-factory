@@ -17,6 +17,10 @@ public class WorkflowParameterValues {
 			(parameters == null) ? Map.of() : parameters);
 	}
 
+	public Object get(String name) {
+		return _parameters.get(name);
+	}
+
 	public int optionalInt(String name, int defaultValue) {
 		Object value = _parameters.get(name);
 
@@ -87,28 +91,13 @@ public class WorkflowParameterValues {
 	public long optionalLong(String name, long defaultValue) {
 		Object value = _parameters.get(name);
 
-		if (value == null) {
+		if ((value == null) ||
+			((value instanceof String string) && string.isBlank())) {
+
 			return defaultValue;
 		}
 
-		if (value instanceof Number number) {
-			return number.longValue();
-		}
-
-		if (value instanceof String string) {
-			if (string.isBlank()) {
-				return defaultValue;
-			}
-
-			try {
-				return Long.parseLong(string.trim());
-			}
-			catch (NumberFormatException numberFormatException) {
-				throw _invalid(name, "a long");
-			}
-		}
-
-		throw _invalid(name, "a long");
+		return _readLong(name, value, "a long");
 	}
 
 	public long[] optionalPositiveLongArray(String name) {
@@ -168,6 +157,22 @@ public class WorkflowParameterValues {
 		throw _invalid(name, "a string");
 	}
 
+	public String[] optionalStringArray(String name) {
+		Object value = get(name);
+
+		if (value == null) {
+			return new String[0];
+		}
+
+		List<String> values = _asStringList(name, value);
+
+		return values.toArray(new String[0]);
+	}
+
+	public BatchInput requireBatchInput() {
+		return new BatchInput(requireCount(), requireText("baseName"));
+	}
+
 	public int requireCount() {
 		int count = optionalInt("count", 0);
 
@@ -180,6 +185,35 @@ public class WorkflowParameterValues {
 		return _positiveLong(name, _parameters.get(name));
 	}
 
+	public long[] requirePositiveLongArray(String name) {
+		Object value = get(name);
+
+		if (value == null) {
+			throw new IllegalArgumentException(name + " is required");
+		}
+
+		List<Long> values = _asLongList(name, value);
+
+		if (values.isEmpty()) {
+			throw new IllegalArgumentException(name + " is required");
+		}
+
+		long[] result = new long[values.size()];
+
+		for (int i = 0; i < values.size(); i++) {
+			long longValue = values.get(i);
+
+			if (longValue <= 0) {
+				throw new IllegalArgumentException(
+					name + " entries must be positive");
+			}
+
+			result[i] = longValue;
+		}
+
+		return result;
+	}
+
 	public String requireText(String name) {
 		String value = optionalString(name, null);
 
@@ -190,6 +224,9 @@ public class WorkflowParameterValues {
 		return value;
 	}
 
+	public record BatchInput(int count, String baseName) {
+	}
+
 	private int _asInt(String name, Number number) {
 		try {
 			return new BigDecimal(number.toString()).intValueExact();
@@ -197,6 +234,69 @@ public class WorkflowParameterValues {
 		catch (ArithmeticException | NumberFormatException exception) {
 			throw _invalid(name, "an integer");
 		}
+	}
+
+	private long _asLong(String name, Number number) {
+		try {
+			return new BigDecimal(number.toString()).longValueExact();
+		}
+		catch (ArithmeticException | NumberFormatException exception) {
+			throw _invalid(name, "an integer");
+		}
+	}
+
+	private List<Long> _asLongList(String name, Object value) {
+		List<Object> rawValues = _flattenValues(value);
+		List<Long> values = new ArrayList<>(rawValues.size());
+
+		for (Object rawValue : rawValues) {
+			if ((rawValue instanceof String string) && string.contains(",")) {
+				for (String token : string.split(",")) {
+					if (!token.isBlank()) {
+						values.add(_readLong(name, token.trim(), "a long"));
+					}
+				}
+
+				continue;
+			}
+
+			values.add(_readLong(name, rawValue, "a long"));
+		}
+
+		return values;
+	}
+
+	private List<String> _asStringList(String name, Object value) {
+		List<Object> rawValues = _flattenValues(value);
+		List<String> strings = new ArrayList<>(rawValues.size());
+
+		for (Object rawValue : rawValues) {
+			if (rawValue == null) {
+				continue;
+			}
+
+			if (rawValue instanceof String string) {
+				if (string.contains(",")) {
+					for (String token : string.split(",")) {
+						if (!token.isBlank()) {
+							strings.add(token.trim());
+						}
+					}
+
+					continue;
+				}
+
+				if (!string.isBlank()) {
+					strings.add(string);
+				}
+
+				continue;
+			}
+
+			throw _invalid(name, "a string or string array");
+		}
+
+		return strings;
 	}
 
 	private List<Object> _flattenValues(Object value) {
@@ -223,37 +323,36 @@ public class WorkflowParameterValues {
 	}
 
 	private long _positiveLong(String name, Object value) {
-		long longValue;
+		if ((value == null) ||
+			((value instanceof String string) && string.isBlank())) {
 
-		if (value == null) {
 			throw new IllegalArgumentException(name + " must be positive");
 		}
 
-		if (value instanceof Number number) {
-			longValue = number.longValue();
-		}
-		else if (value instanceof String string) {
-			if (string.isBlank()) {
-				longValue = Long.MIN_VALUE;
-			}
-			else {
-				try {
-					longValue = Long.parseLong(string.trim());
-				}
-				catch (NumberFormatException numberFormatException) {
-					throw _invalid(name, "a positive long");
-				}
-			}
-		}
-		else {
-			throw _invalid(name, "a positive long");
-		}
+		long longValue = _readLong(name, value, "a positive long");
 
 		if (longValue <= 0) {
 			throw new IllegalArgumentException(name + " must be positive");
 		}
 
 		return longValue;
+	}
+
+	private long _readLong(String name, Object value, String expectedType) {
+		if (value instanceof Number number) {
+			return _asLong(name, number);
+		}
+
+		if (value instanceof String string) {
+			try {
+				return Long.parseLong(string.trim());
+			}
+			catch (NumberFormatException numberFormatException) {
+				throw _invalid(name, expectedType);
+			}
+		}
+
+		throw _invalid(name, expectedType);
 	}
 
 	@FunctionalInterface

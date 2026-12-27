@@ -6,6 +6,7 @@ import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchSpec;
 import com.liferay.support.tools.service.WebContentBatchSpec;
+import com.liferay.support.tools.workflow.WorkflowParameterValues;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 
 import java.util.Locale;
