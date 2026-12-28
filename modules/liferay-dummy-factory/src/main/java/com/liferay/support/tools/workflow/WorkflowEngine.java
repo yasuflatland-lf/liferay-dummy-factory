@@ -1,5 +1,8 @@
 package com.liferay.support.tools.workflow;
 
+import com.liferay.portal.kernel.log.Log;
+import com.liferay.portal.kernel.log.LogFactoryUtil;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -12,8 +15,15 @@ import java.util.Set;
 public class WorkflowEngine {
 
 	public WorkflowEngine(WorkflowFunctionRegistry workflowFunctionRegistry) {
+		this(workflowFunctionRegistry, _log);
+	}
+
+	WorkflowEngine(
+		WorkflowFunctionRegistry workflowFunctionRegistry, Log log) {
+
 		_workflowFunctionRegistry = Objects.requireNonNull(
 			workflowFunctionRegistry, "workflowFunctionRegistry is required");
+		_executionLog = Objects.requireNonNull(log, "log is required");
 	}
 
 	public WorkflowExecutionResult execute(WorkflowPlan workflowPlan)
@@ -90,6 +100,11 @@ public class WorkflowEngine {
 				break;
 			}
 			catch (Exception exception) {
+				_logStepFailure(
+					workflowPlan.definition().workflowId(),
+					workflowStepDefinition.id(),
+					workflowStepDefinition.operation(), exception);
+
 				WorkflowError workflowError = new WorkflowError(
 					"STEP_EXECUTION_FAILED", _message(exception));
 
@@ -271,9 +286,29 @@ public class WorkflowEngine {
 		}
 	}
 
+	private void _logStepFailure(
+		String workflowId, String stepId, String operation, Exception exception) {
+
+		String message =
+			"Workflow step failed: workflowId=" + workflowId + ", stepId=" +
+				stepId + ", operation=" + operation;
+
+		if (exception instanceof IllegalArgumentException) {
+			if (_executionLog.isInfoEnabled()) {
+				_executionLog.info(message, exception);
+			}
+		}
+		else {
+			_executionLog.error(message, exception);
+		}
+	}
+
+	private static final Log _log = LogFactoryUtil.getLog(WorkflowEngine.class);
+
 	private static final WorkflowReferenceResolver _RESOLVER =
 		new WorkflowReferenceResolver();
 
+	private final Log _executionLog;
 	private final WorkflowFunctionRegistry _workflowFunctionRegistry;
 
 }

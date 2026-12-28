@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.messageboards;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,9 +28,12 @@ class MBThreadCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeMapsCreatedThreadsIntoStepResult() throws Throwable {
 		StubMBThreadCreator mbThreadCreator = new StubMBThreadCreator(
-			List.of(
-				_mbMessage(901L, 1001L, 1101L, 1201L, "Thread 1"),
-				_mbMessage(902L, 1001L, 1101L, 1202L, "Thread 2")));
+			BatchResult.success(
+				2,
+				List.of(
+					_mbMessage(901L, 1001L, 1101L, 1201L, "Thread 1"),
+					_mbMessage(902L, 1001L, 1101L, 1202L, "Thread 2")),
+				0));
 
 		MBThreadCreateWorkflowOperationAdapter adapter =
 			new MBThreadCreateWorkflowOperationAdapter(mbThreadCreator);
@@ -60,6 +64,9 @@ class MBThreadCreateWorkflowOperationAdapterTest {
 		assertEquals(61L, mbThreadCreator.userId);
 		assertEquals(1001L, mbThreadCreator.groupId);
 		assertEquals(1101L, mbThreadCreator.categoryId);
+		assertEquals(2, mbThreadCreator.mbThreadBatchSpec.batch().count());
+		assertEquals(
+			"Thread", mbThreadCreator.mbThreadBatchSpec.batch().baseName());
 		assertEquals("body", mbThreadCreator.body);
 		assertEquals("html", mbThreadCreator.format);
 		assertSame(ProgressCallback.NOOP, mbThreadCreator.progressCallback);
@@ -69,7 +76,11 @@ class MBThreadCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeIgnoresUserIdParameter() throws Throwable {
 		StubMBThreadCreator mbThreadCreator = new StubMBThreadCreator(
-			List.of(_mbMessage(901L, 1001L, 1101L, 1201L, "Thread 1")));
+			BatchResult.success(
+				1,
+				List.of(
+					_mbMessage(901L, 1001L, 1101L, 1201L, "Thread 1")),
+				0));
 
 		MBThreadCreateWorkflowOperationAdapter adapter =
 			new MBThreadCreateWorkflowOperationAdapter(mbThreadCreator);
@@ -100,11 +111,15 @@ class MBThreadCreateWorkflowOperationAdapterTest {
 	}
 
 	@Test
-	void executeNormalizesPartialResults() throws Throwable {
+	void executePreservesStoppedBatch() throws Throwable {
+		String error = "Created 1 of 2 message board threads; " +
+			"'Thread 2' failed: boom";
+		BatchResult<MBMessage> batch = BatchResult.failure(
+			2, List.of(_mbMessage(901L, 1001L, 1101L, 1201L, "Thread 1")),
+			0, error);
 		MBThreadCreateWorkflowOperationAdapter adapter =
 			new MBThreadCreateWorkflowOperationAdapter(
-				new StubMBThreadCreator(
-					List.of(_mbMessage(901L, 1001L, 1101L, 1201L, "Thread 1"))));
+				new StubMBThreadCreator(batch));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(61L),
@@ -112,10 +127,11 @@ class MBThreadCreateWorkflowOperationAdapterTest {
 				"baseName", "Thread", "body", "body", "categoryId", 1101L,
 				"count", 2, "format", "markdown", "groupId", 1001L));
 
+		assertFalse(result.success());
+		assertEquals(2, result.requested());
 		assertEquals(1, result.count());
-		assertEquals(1, result.skipped());
-		assertEquals(
-			"Only 1 of 2 MB threads were created.", result.error());
+		assertEquals(0, result.skipped());
+		assertEquals(error, result.error());
 	}
 
 	private static MBMessage _mbMessage(
@@ -147,25 +163,14 @@ class MBThreadCreateWorkflowOperationAdapterTest {
 			this.progressCallback = progress;
 			this.userId = userId;
 
-			int requested = spec.batch().count();
-
-			if (_messages.size() == requested) {
-				return BatchResult.success(requested, _messages, 0);
-			}
-
-			int skipped = requested - _messages.size();
-
-			return BatchResult.failure(
-				requested, _messages, skipped,
-				"Only " + _messages.size() + " of " + requested +
-					" MB threads were created.");
+			return _result;
 		}
 
-		private StubMBThreadCreator(List<MBMessage> messages) {
-			_messages = messages;
+		private StubMBThreadCreator(BatchResult<MBMessage> result) {
+			_result = result;
 		}
 
-		private final List<MBMessage> _messages;
+		private final BatchResult<MBMessage> _result;
 		private MBThreadBatchSpec mbThreadBatchSpec;
 		private String body;
 		private long categoryId;

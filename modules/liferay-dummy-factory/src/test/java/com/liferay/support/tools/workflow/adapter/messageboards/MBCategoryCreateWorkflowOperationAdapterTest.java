@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.messageboards;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,9 +26,12 @@ class MBCategoryCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeMapsCreatedCategoriesIntoStepResult() throws Throwable {
 		StubMBCategoryCreator mbCategoryCreator = new StubMBCategoryCreator(
-			List.of(
-				_mbCategory(701L, 801L, "MB Category 1"),
-				_mbCategory(702L, 801L, "MB Category 2")));
+			BatchResult.success(
+				2,
+				List.of(
+					_mbCategory(701L, 801L, "MB Category 1"),
+					_mbCategory(702L, 801L, "MB Category 2")),
+				0));
 
 		MBCategoryCreateWorkflowOperationAdapter adapter =
 			new MBCategoryCreateWorkflowOperationAdapter(mbCategoryCreator);
@@ -57,6 +61,9 @@ class MBCategoryCreateWorkflowOperationAdapterTest {
 			result.items());
 		assertEquals(51L, mbCategoryCreator.userId);
 		assertEquals(801L, mbCategoryCreator.groupId);
+		assertEquals(2, mbCategoryCreator.batchSpec.count());
+		assertEquals(
+			"MB Category", mbCategoryCreator.batchSpec.baseName());
 		assertEquals("desc", mbCategoryCreator.description);
 		assertSame(ProgressCallback.NOOP, mbCategoryCreator.progressCallback);
 	}
@@ -64,7 +71,8 @@ class MBCategoryCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeIgnoresUserIdParameter() throws Throwable {
 		StubMBCategoryCreator mbCategoryCreator = new StubMBCategoryCreator(
-			List.of(_mbCategory(701L, 801L, "MB Category 1")));
+			BatchResult.success(
+				1, List.of(_mbCategory(701L, 801L, "MB Category 1")), 0));
 
 		MBCategoryCreateWorkflowOperationAdapter adapter =
 			new MBCategoryCreateWorkflowOperationAdapter(mbCategoryCreator);
@@ -87,11 +95,15 @@ class MBCategoryCreateWorkflowOperationAdapterTest {
 	}
 
 	@Test
-	void executeNormalizesPartialResults() throws Throwable {
+	void executePreservesStoppedBatch() throws Throwable {
+		String error = "Created 1 of 2 message board categories; " +
+			"'MB Category 2' failed: boom";
+		BatchResult<MBCategory> batch = BatchResult.failure(
+			2, List.of(_mbCategory(701L, 801L, "MB Category 1")),
+			0, error);
 		MBCategoryCreateWorkflowOperationAdapter adapter =
 			new MBCategoryCreateWorkflowOperationAdapter(
-				new StubMBCategoryCreator(
-					List.of(_mbCategory(701L, 801L, "MB Category 1"))));
+				new StubMBCategoryCreator(batch));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(51L),
@@ -99,10 +111,11 @@ class MBCategoryCreateWorkflowOperationAdapterTest {
 				"baseName", "MB Category", "count", 2, "description",
 				"desc", "groupId", 801L));
 
+		assertFalse(result.success());
+		assertEquals(2, result.requested());
 		assertEquals(1, result.count());
-		assertEquals(1, result.skipped());
-		assertEquals(
-			"Only 1 of 2 MB categories were created.", result.error());
+		assertEquals(0, result.skipped());
+		assertEquals(error, result.error());
 	}
 
 	private static MBCategory _mbCategory(
@@ -129,25 +142,14 @@ class MBCategoryCreateWorkflowOperationAdapterTest {
 			this.progressCallback = progress;
 			this.userId = userId;
 
-			int requested = batchSpec.count();
-
-			if (_categories.size() == requested) {
-				return BatchResult.success(requested, _categories, 0);
-			}
-
-			int skipped = requested - _categories.size();
-
-			return BatchResult.failure(
-				requested, _categories, skipped,
-				"Only " + _categories.size() + " of " + requested +
-					" MB categories were created.");
+			return _result;
 		}
 
-		private StubMBCategoryCreator(List<MBCategory> categories) {
-			_categories = categories;
+		private StubMBCategoryCreator(BatchResult<MBCategory> result) {
+			_result = result;
 		}
 
-		private final List<MBCategory> _categories;
+		private final BatchResult<MBCategory> _result;
 		private BatchSpec batchSpec;
 		private String description;
 		private long groupId;

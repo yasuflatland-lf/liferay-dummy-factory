@@ -31,7 +31,7 @@ class WorkflowStepResultTest {
 			assertDoesNotThrow(construct);
 		}
 		else {
-			assertThrows(IllegalArgumentException.class, construct);
+			assertThrows(IllegalStateException.class, construct);
 		}
 	}
 
@@ -44,8 +44,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsFailureWithCompleteCount() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				false, 1, 1, 0, "error", List.of(), Map.of()));
 
@@ -93,8 +93,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsSuccessWithIncompleteCount() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				true, 3, 2, 1, null, List.of(Map.of()), Map.of()));
 
@@ -104,8 +104,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsNegativeRequested() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				false, -1, 0, 0, "x", List.of(), Map.of()));
 
@@ -115,8 +115,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsNegativeCount() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				false, 1, -1, 2, "x", List.of(), Map.of()));
 
@@ -126,8 +126,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsNegativeSkipped() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				false, 1, 2, -1, "x", List.of(), Map.of()));
 
@@ -137,8 +137,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsCountPlusSkippedExceedingRequested() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				false, 2, 1, 2, "broken", List.of(Map.of()), Map.of()));
 
@@ -149,8 +149,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsSuccessWithError() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				true, 1, 1, 0, "broken", List.of(Map.of()), Map.of()));
 
@@ -160,8 +160,8 @@ class WorkflowStepResultTest {
 
 	@Test
 	void constructorRejectsFailureWithoutError() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new WorkflowStepResult(
 				false, 1, 0, 1, null, List.of(), Map.of()));
 

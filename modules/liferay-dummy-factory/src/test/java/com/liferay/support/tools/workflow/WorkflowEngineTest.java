@@ -1,9 +1,17 @@
 package com.liferay.support.tools.workflow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.liferay.portal.kernel.log.Log;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +19,44 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class WorkflowEngineTest {
+
+	@Test
+	void executeLogsUnexpectedFailureAtError() throws Exception {
+		_assertLoggedFailure(
+			new NullPointerException(), "error", "NullPointerException");
+	}
+
+	@Test
+	void executeLogsRejectedInputAtInfo() throws Exception {
+		_assertLoggedFailure(
+			new IllegalArgumentException("count must be positive"), "info",
+			"count must be positive");
+	}
+
+	@Test
+	void executePropagatesError() {
+		AssertionError failure = new AssertionError();
+		WorkflowFunction function = new DefaultWorkflowFunction(
+			new WorkflowFunctionDescriptor(
+				"site.create", "create site", List.of(), "WorkflowStepResult"),
+			request -> {
+				throw failure;
+			});
+		WorkflowEngine engine = new WorkflowEngine(
+			new MapWorkflowFunctionRegistry(Map.of("site.create", function)));
+		WorkflowPlan plan = new WorkflowPlan(
+			new WorkflowDefinition(
+				"1.0", "workflow-1", Map.of(),
+				List.of(
+					new WorkflowStepDefinition(
+						"createSite", "site.create", "idem-1", List.of(),
+						WorkflowErrorPolicy.FAIL_FAST))));
+
+		AssertionError thrown = assertThrows(
+			AssertionError.class, () -> engine.execute(plan));
+
+		assertSame(failure, thrown);
+	}
 
 	@Test
 	void executeResolvesInputAndStepReferencesInOrder() throws Exception {
@@ -196,6 +242,84 @@ class WorkflowEngineTest {
 		assertThrows(
 			WorkflowValidationException.class,
 			() -> workflowEngine.execute(workflowPlan));
+	}
+
+	private static void _assertLoggedFailure(
+			RuntimeException failure, String level, String expectedMessage)
+		throws Exception {
+
+		List<_LogCall> calls = new ArrayList<>();
+
+		Log log = (Log)Proxy.newProxyInstance(
+			Log.class.getClassLoader(), new Class<?>[] {Log.class},
+			(proxy, method, args) -> {
+				String name = method.getName();
+
+				if (name.startsWith("is") && name.endsWith("Enabled")) {
+					return true;
+				}
+
+				calls.add(new _LogCall(name, args));
+
+				return null;
+			});
+
+		String password = "secret-must-stay-out-of-logs-7842";
+		WorkflowFunction function = new DefaultWorkflowFunction(
+			new WorkflowFunctionDescriptor(
+				"user.create", "create user",
+				List.of(
+					new WorkflowFunctionParameter(
+						"password", "string", true, "password", null)),
+				"WorkflowStepResult"),
+			request -> {
+				assertEquals(password, request.parameters().get("password"));
+
+				throw failure;
+			});
+		WorkflowEngine engine = new WorkflowEngine(
+			new MapWorkflowFunctionRegistry(Map.of("user.create", function)),
+			log);
+		WorkflowPlan plan = new WorkflowPlan(
+			new WorkflowDefinition(
+				"1.0", "workflow-782", Map.of(),
+				List.of(
+					new WorkflowStepDefinition(
+						"createAccount", "user.create", "idem-1",
+						List.of(
+							new WorkflowParameter(
+								"password", new WorkflowLiteralValue(password))),
+						WorkflowErrorPolicy.FAIL_FAST))));
+
+		WorkflowExecutionResult result = engine.execute(plan);
+
+		assertEquals(WorkflowExecutionStatus.FAILED, result.status());
+		assertEquals("createAccount", result.failedStepId());
+		assertEquals(1, result.steps().size());
+
+		WorkflowStepExecutionResult step = result.steps().get(0);
+
+		assertEquals(WorkflowStepStatus.FAILED, step.status());
+		assertEquals("STEP_EXECUTION_FAILED", step.error().code());
+		assertEquals(expectedMessage, step.error().message());
+		assertNull(step.result());
+		assertEquals(1, calls.size());
+
+		_LogCall call = calls.get(0);
+
+		assertEquals(level, call.name());
+		assertEquals(2, call.args().length);
+		assertSame(failure, call.args()[1]);
+
+		String message = String.valueOf(call.args()[0]);
+
+		assertTrue(message.contains("workflow-782"));
+		assertTrue(message.contains("createAccount"));
+		assertTrue(message.contains("user.create"));
+		assertFalse(message.contains(password));
+	}
+
+	private record _LogCall(String name, Object[] args) {
 	}
 
 }
