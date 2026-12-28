@@ -163,7 +163,14 @@
 			width: 100%;
 		}
 
-		.workflow-json-pane--result > .alert {
+		.workflow-json-result-region:not(:empty) {
+			display: flex;
+			flex: 1;
+			flex-direction: column;
+			min-height: 0;
+		}
+
+		.workflow-json-result-region > .alert {
 			border: none;
 			border-radius: 0;
 			flex: 1;

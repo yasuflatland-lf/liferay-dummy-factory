@@ -859,14 +859,23 @@ describe('WorkflowJsonEditor actions', () => {
 
 	it('replaces the previous success with the placeholder while a second Execute is pending', async () => {
 		const execute = await renderForExecute();
+		const region = screen.getByRole('status');
+		expect(region.getAttribute('aria-live')).toBe('polite');
+		expect(region.childNodes).toHaveLength(0);
 		fireEvent.click(execute);
 		expect(
 			(await screen.findByTestId('workflow-json-result-panel')).classList
 		).toContain('alert-success');
+		expect(screen.getByRole('status')).toBe(region);
+		expect(
+			region.contains(screen.getByTestId('workflow-json-result-panel'))
+		).toBe(true);
 		const pending = Promise.withResolvers<Response>();
 		vi.mocked(fetch).mockReturnValueOnce(pending.promise);
 		fireEvent.click(execute);
 		await screen.findByTestId('workflow-json-progress');
+		expect(screen.getByRole('status')).toBe(region);
+		expect(region.childNodes).toHaveLength(0);
 		expect.soft(document.querySelector('.alert-success')).toBeNull();
 		expect
 			.soft(screen.queryByTestId('workflow-json-result-panel'))
@@ -877,6 +886,10 @@ describe('WorkflowJsonEditor actions', () => {
 		await act(async () => {
 			pending.resolve(failedExecutionResponse());
 		});
+		expect(screen.getByRole('status')).toBe(region);
+		expect(
+			region.contains(screen.getByTestId('workflow-json-result-panel'))
+		).toBe(true);
 		expect(
 			screen.getByTestId('workflow-json-result-panel').classList
 		).toContain('alert-danger');

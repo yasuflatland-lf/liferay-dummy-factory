@@ -82,11 +82,9 @@ function WorkflowJsonResultAlert({result}: WorkflowJsonResultAlertProps) {
 
 	return (
 		<section
-			aria-live="polite"
 			className={`alert alert-${result.tone}`}
 			data-testid="workflow-json-result-panel"
 			id="workflow-json-result-panel"
-			role="status"
 		>
 			<div className="workflow-json-result-header">
 				<span

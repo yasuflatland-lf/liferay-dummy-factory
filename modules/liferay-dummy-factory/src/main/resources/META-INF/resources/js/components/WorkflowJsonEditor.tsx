@@ -489,9 +489,16 @@ function WorkflowJsonEditor({
 					</div>
 
 					<div className="workflow-json-pane workflow-json-pane--result">
-						{result ? (
-							<WorkflowJsonResultAlert result={result} />
-						) : (
+						<div
+							aria-live="polite"
+							className="workflow-json-result-region"
+							role="status"
+						>
+							{result && (
+								<WorkflowJsonResultAlert result={result} />
+							)}
+						</div>
+						{!result && (
 							<div
 								className="workflow-json-pane-empty"
 								data-testid="workflow-json-result-placeholder"

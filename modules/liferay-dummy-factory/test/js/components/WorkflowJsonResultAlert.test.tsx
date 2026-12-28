@@ -198,25 +198,6 @@ describe('WorkflowJsonResultAlert', () => {
 });
 
 describe('WorkflowJsonResultAlert a11y', () => {
-	it('exposes role=status and aria-live=polite', () => {
-		render(
-			<WorkflowJsonResultAlert
-				result={{
-					action: 'execute',
-					actionLabel: 'Execute',
-					body: '{}',
-					title: 'Done',
-					tone: 'success',
-				}}
-			/>
-		);
-
-		const panel = screen.getByTestId('workflow-json-result-panel');
-
-		expect(panel.getAttribute('role')).toBe('status');
-		expect(panel.getAttribute('aria-live')).toBe('polite');
-	});
-
 	it('renders an Ajv source badge when action is "ajv"', () => {
 		const ajvLabel = i18n('workflow-json-source-ajv');
 
