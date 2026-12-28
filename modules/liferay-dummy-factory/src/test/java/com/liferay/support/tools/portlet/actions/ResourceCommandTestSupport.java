@@ -54,6 +54,9 @@ class ResourceCommandTestSupport {
 		// Run assertions outside the template's catch (Throwable) block.
 		_assertions = assertions;
 
+		// Interrupt the sleep in ProgressManager.finish().
+		Thread.currentThread().interrupt();
+
 		return BatchResult.failure(1, List.of(), 0, "Test stub created no items");
 	}
 
@@ -133,6 +136,7 @@ class ResourceCommandTestSupport {
 			serve.invoke(command, request, response);
 		}
 		finally {
+			Thread.interrupted();
 			field.set(null, previousFactory);
 			ProgressTrackerThreadLocal.setProgressTracker(previousTracker);
 		}
