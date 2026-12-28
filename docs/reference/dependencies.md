@@ -32,6 +32,7 @@ Yarn only. Use Yarn classic, pinned in `mise.toml`, to install dependencies and 
 | `typescript` | `< 7` | TypeScript 7 (native compiler) not adopted yet |
 | Groovy | `< 6` | The pinned Spock build does not compile on Groovy 6 |
 | Yarn | `1.x` | Newer Yarn cannot run scripts with the classic lockfile format |
+| `@types/react` / `@types/react-dom` | grouped, no automerge | A grouped PR can update only one package in the [lockstep pair](#lockstep-pairs) |
 | Liferay Workspace plugin | no automerge | Must be bumped together with the target platform |
 | `prettier` | no Renovate updates (bump by hand) | Must match the exact dependency of `@liferay/prettier-plugin` |
 | `@liferay/prettier-plugin` | no automerge | If its exact `prettier` dependency changes, the CLI pin must change in the same commit |
