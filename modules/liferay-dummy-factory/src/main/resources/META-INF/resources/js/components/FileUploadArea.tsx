@@ -1,28 +1,46 @@
-import {useState} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 
 import {translate} from '../utils/i18n';
 
 interface FileUploadAreaProps {
 	groupId: string;
 	label: string;
-	onChange: (name: string, value: string) => void;
+	onPendingChange?: (pending: boolean) => void;
+	onUpdate: (update: (value: string) => string) => void;
 	testId?: string;
 	uploadURL: string;
 	value: string;
 }
 
-const FIELD_NAME = 'uploadedFiles';
-
 function FileUploadArea({
 	groupId,
 	label,
-	onChange,
+	onPendingChange,
+	onUpdate,
 	testId,
 	uploadURL,
 	value,
 }: FileUploadAreaProps) {
-	const [uploadingNames, setUploadingNames] = useState<string[]>([]);
+	const [selections, setSelections] = useState<File[][]>([]);
 	const [errors, setErrors] = useState<Record<string, string>>({});
+
+	const generationRef = useRef(0);
+	const pending = selections.length > 0;
+
+	useLayoutEffect(() => {
+		return () => {
+			generationRef.current++;
+			setSelections([]);
+		};
+	}, [groupId]);
+
+	useLayoutEffect(() => {
+		if (pending) {
+			onPendingChange?.(true);
+
+			return () => onPendingChange?.(false);
+		}
+	}, [onPendingChange, pending]);
 
 	const fileNames = value ? value.split(',').filter(Boolean) : [];
 
@@ -33,43 +51,30 @@ function FileUploadArea({
 		formData.append('groupId', groupId);
 		formData.append('file', file);
 
-		try {
-			const response = await fetch(uploadURL, {
-				body: formData,
-				credentials: 'include',
-				headers: {
-					'x-csrf-token': Liferay.authToken,
-				},
-				method: 'POST',
-			});
+		const response = await fetch(uploadURL, {
+			body: formData,
+			credentials: 'include',
+			headers: {
+				'x-csrf-token': Liferay.authToken,
+			},
+			method: 'POST',
+		});
 
-			if (!response.ok) {
-				throw new Error(`Server error: ${response.status}`);
-			}
-
-			const data = await response.json();
-
-			if (!data.success || !data.fileName) {
-				throw new Error(data.error || translate('upload-failed'));
-			}
-
-			return {fileName: data.fileName as string, sourceName: file.name};
+		if (!response.ok) {
+			throw new Error(`Server error: ${response.status}`);
 		}
-		catch (error) {
-			const message =
-				error instanceof Error
-					? error.message
-					: translate('upload-failed');
 
-			console.error('File upload failed', error);
+		const data = await response.json();
 
-			setErrors((prev) => ({...prev, [file.name]: message}));
-
-			return null;
+		if (!data.success || !data.fileName) {
+			throw new Error(data.error || translate('upload-failed'));
 		}
+
+		return data.fileName as string;
 	};
 
 	const handleFileChange = async (target: HTMLInputElement) => {
+		const generation = generationRef.current;
 		const fileList = target.files;
 
 		if (!fileList || fileList.length === 0) {
@@ -77,35 +82,50 @@ function FileUploadArea({
 		}
 
 		const files = Array.from(fileList);
-		const sourceNames = files.map((file) => file.name);
+		target.value = '';
 
-		setUploadingNames((prev) => [...prev, ...sourceNames]);
+		setSelections((prev) => [...prev, files]);
 		setErrors((prev) => {
 			const next = {...prev};
 
-			for (const name of sourceNames) {
-				delete next[name];
+			for (const file of files) {
+				delete next[file.name];
 			}
 
 			return next;
 		});
 
-		let accumulated = fileNames.slice();
-
 		for (const file of files) {
-			const result = await uploadFile(file);
+			try {
+				const fileName = await uploadFile(file);
 
-			if (result) {
-				accumulated = [...accumulated, result.fileName];
-				onChange(FIELD_NAME, accumulated.join(','));
+				if (generation !== generationRef.current) {
+					break;
+				}
+
+				onUpdate((current) =>
+					current ? `${current},${fileName}` : fileName
+				);
+			}
+			catch (error) {
+				if (generation !== generationRef.current) {
+					break;
+				}
+
+				const message =
+					error instanceof Error
+						? error.message
+						: translate('upload-failed');
+
+				console.error('File upload failed', error);
+
+				setErrors((prev) => ({...prev, [file.name]: message}));
 			}
 		}
 
-		setUploadingNames((prev) =>
-			prev.filter((name) => !sourceNames.includes(name))
+		setSelections((prev) =>
+			prev.filter((selection) => selection !== files)
 		);
-
-		target.value = '';
 	};
 
 	const handleRemove = async (fileName: string) => {
@@ -128,9 +148,12 @@ function FileUploadArea({
 			const data = await response.json();
 
 			if (response.ok && data.success) {
-				const next = fileNames.filter((name) => name !== fileName);
-
-				onChange(FIELD_NAME, next.join(','));
+				onUpdate((current) =>
+					current
+						.split(',')
+						.filter((name) => name !== fileName)
+						.join(',')
+				);
 			}
 			else {
 				setErrors((prev) => ({
@@ -164,11 +187,14 @@ function FileUploadArea({
 				type="file"
 			/>
 
-			{uploadingNames.length > 0 && (
+			{pending && (
 				<div className="form-text">
 					{translate('uploading')}
 					{': '}
-					{uploadingNames.join(', ')}
+					{selections
+						.flat()
+						.map((file) => file.name)
+						.join(', ')}
 				</div>
 			)}
 

@@ -53,3 +53,26 @@ describe('ResultAlert i18n', () => {
 		expect(screen.queryByText(partialText)).not.toBeNull();
 	});
 });
+
+it('shows the partial execution message together with the site breakdown', () => {
+	const message = i18n('partial-execution');
+	render(
+		<ResultAlert
+			message={message}
+			multiSite={{
+				ok: false,
+				perSite: [
+					{created: 1, failed: 1, groupId: 11, siteName: 'East'},
+				],
+				totalCreated: 1,
+				totalRequested: 2,
+			}}
+			onDismiss={noop}
+			type="warning"
+		/>
+	);
+	const alert = screen.getByRole('alert');
+	expect(alert.textContent).toContain(message);
+	expect(alert.textContent).toContain(i18n('per-site-results'));
+	expect(screen.getByRole('listitem').textContent).toContain('East: 1/2');
+});

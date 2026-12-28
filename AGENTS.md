@@ -20,7 +20,7 @@ Instructions for AI coding agents working in this repository — Codex, Claude C
 ```bash
 ./gradlew :modules:liferay-dummy-factory:jar                     # build the bundle (includes the esbuild frontend build)
 ./gradlew :modules:liferay-dummy-factory:test                    # Java unit tests + JaCoCo
-(cd modules/liferay-dummy-factory && yarn test && yarn checkFormat)  # Vitest + formatting
+(cd modules/liferay-dummy-factory && yarn test && yarn checkFormat && yarn typecheck)  # Vitest + formatting + type check
 ./gradlew :integration-test:compileTestGroovy                    # compile specs without Docker
 ./gradlew :integration-test:integrationTest [--tests "<FQCN>"]   # full E2E; needs Docker + LIFERAY_DXP_LICENSE_FILE
 ./gradlew startDockerContainer | stopDockerContainer | removeDockerContainer

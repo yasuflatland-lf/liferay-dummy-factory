@@ -4,6 +4,14 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import DynamicSelect from '../../../src/main/resources/META-INF/resources/js/components/DynamicSelect';
 import {FieldDefinition} from '../../../src/main/resources/META-INF/resources/js/types';
 
+function i18n(key: string): string {
+	const text = Liferay.Language.get(key);
+
+	expect(text).not.toBe(key);
+
+	return text;
+}
+
 const mockUseApiData = vi.fn();
 
 vi.mock(
@@ -22,13 +30,13 @@ const baseField: FieldDefinition = {
 };
 
 const dependentField: FieldDefinition = {
-	dataSource: '/ldf/data/org-roles',
+	dataSource: '/ldf/data/ddm-templates',
 	dependsOn: {
-		field: 'organizationId',
-		paramName: 'organizationId',
+		field: 'ddmStructureId',
+		paramName: 'structureId',
 	},
-	label: 'organization-role',
-	name: 'orgRoleId',
+	label: 'ddm-template',
+	name: 'ddmTemplateId',
 	required: false,
 	type: 'select',
 };
@@ -59,8 +67,9 @@ describe('DynamicSelect i18n', () => {
 			/>
 		);
 
+		expect(mockUseApiData.mock.calls[0][3]).toBe(false);
 		expect(
-			screen.getByText(Liferay.Language.get('please-select-parent-first'))
+			screen.getByText(i18n('please-select-parent-first'))
 		).not.toBeNull();
 	});
 
@@ -73,13 +82,13 @@ describe('DynamicSelect i18n', () => {
 				dependsOnValue={undefined}
 				field={dependentField}
 				onChange={vi.fn()}
-				testId="org-role-select"
+				testId="wcm-ddm-template-id-select"
 				value=""
 			/>
 		);
 
 		const select = screen.getByTestId(
-			'org-role-select'
+			'wcm-ddm-template-id-select'
 		) as HTMLSelectElement;
 
 		expect(select.disabled).toBe(true);
@@ -98,9 +107,10 @@ describe('DynamicSelect i18n', () => {
 		);
 
 		const option = screen.getByRole('option', {
-			name: Liferay.Language.get('select'),
+			name: i18n('select'),
 		}) as HTMLOptionElement;
 
+		expect(mockUseApiData.mock.calls[0][3]).toBe(true);
 		expect(option).not.toBeNull();
 		expect(option.value).toBe('');
 	});
@@ -118,10 +128,10 @@ describe('DynamicSelect i18n', () => {
 			/>
 		);
 
+		expect(mockUseApiData.mock.calls[0][3]).toBe(true);
+		expect(mockUseApiData.mock.calls[0][2]).toEqual({structureId: '123'});
 		expect(
-			screen.queryByText(
-				Liferay.Language.get('please-select-parent-first')
-			)
+			screen.queryByText(i18n('please-select-parent-first'))
 		).toBeNull();
 	});
 

@@ -2,8 +2,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {
 	_resetSchemaForTest,
+	schemaError,
 	validateWorkflowJsonText,
 } from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonSchema';
+import {getWorkflowJsonSamples} from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace';
+
+// WorkflowResourceTest locks the served id, idempotencyKey, name and from patterns.
 
 const VALID_SCHEMA = {
 	$schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -15,8 +19,8 @@ const VALID_SCHEMA = {
 			items: {
 				additionalProperties: false,
 				properties: {
-					id: {type: 'string'},
-					idempotencyKey: {type: 'string'},
+					id: {pattern: '^[A-Za-z0-9_-]+$', type: 'string'},
+					idempotencyKey: {pattern: '\\S', type: 'string'},
 					onError: {
 						additionalProperties: false,
 						properties: {
@@ -31,7 +35,7 @@ const VALID_SCHEMA = {
 								{
 									additionalProperties: false,
 									properties: {
-										name: {type: 'string'},
+										name: {pattern: '\\S', type: 'string'},
 										value: {},
 									},
 									required: ['name', 'value'],
@@ -40,8 +44,12 @@ const VALID_SCHEMA = {
 								{
 									additionalProperties: false,
 									properties: {
-										from: {type: 'string'},
-										name: {type: 'string'},
+										from: {
+											pattern:
+												'^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)$',
+											type: 'string',
+										},
+										name: {pattern: '\\S', type: 'string'},
 									},
 									required: ['name', 'from'],
 									type: 'object',
@@ -75,14 +83,15 @@ const VALID_JSON = JSON.stringify({
 	workflowId: 't',
 });
 
+function validSchemaResponse() {
+	return Response.json({schema: VALID_SCHEMA});
+}
+
 beforeEach(() => {
 	_resetSchemaForTest();
 	vi.stubGlobal(
 		'fetch',
-		vi.fn().mockResolvedValue({
-			json: () => Promise.resolve({schema: VALID_SCHEMA}),
-			ok: true,
-		})
+		vi.fn(async () => validSchemaResponse())
 	);
 });
 
@@ -162,6 +171,38 @@ describe('validateWorkflowJsonText', () => {
 		expect(result.kind).toBe('invalid');
 	});
 
+	it.each([
+		{path: '/steps/0/id', step: {id: 'bad id'}},
+		{path: '/steps/0/idempotencyKey', step: {idempotencyKey: '  '}},
+		{
+			path: '/steps/0/params/0/name',
+			step: {params: [{name: '  ', value: 1}]},
+		},
+	])('returns kind=invalid with an error at $path', async ({path, step}) => {
+		const result = await validateWorkflowJsonText(
+			JSON.stringify({
+				schemaVersion: '1.0',
+				steps: [
+					{id: 'a', idempotencyKey: 'x', operation: 'noop', ...step},
+				],
+			})
+		);
+
+		expect(result).toMatchObject({
+			errors: expect.arrayContaining([expect.objectContaining({path})]),
+			kind: 'invalid',
+		});
+	});
+
+	it.each(getWorkflowJsonSamples())(
+		'returns kind=ok for bundled sample $id',
+		async (sample) => {
+			const result = await validateWorkflowJsonText(sample.json);
+
+			expect(result.kind).toBe('ok');
+		}
+	);
+
 	it('returns kind=ok for a minimal valid payload', async () => {
 		const result = await validateWorkflowJsonText(VALID_JSON);
 
@@ -210,6 +251,57 @@ describe('validateWorkflowJsonText', () => {
 			expect(result.errors[0].message).toBeTruthy();
 			expect(result.errors[0].path).toBe('/');
 		}
+	});
+
+	it('retries a failed schema load and caches the recovered validator', async () => {
+		const fetchMock = vi.mocked(fetch);
+
+		fetchMock.mockRejectedValueOnce(new Error('Network error'));
+
+		expect((await validateWorkflowJsonText(VALID_JSON)).kind).toBe(
+			'invalid'
+		);
+		expect(schemaError()).toBe('Network error');
+
+		const recovered = await validateWorkflowJsonText('{}');
+
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(schemaError()).toBeNull();
+		expect(recovered.kind).toBe('invalid');
+
+		if (recovered.kind === 'invalid') {
+			expect(recovered.errors[0].message).toContain('schemaVersion');
+		}
+
+		expect((await validateWorkflowJsonText(VALID_JSON)).kind).toBe('ok');
+		expect((await validateWorkflowJsonText('{}')).kind).toBe('invalid');
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it('shares a pending retry and keeps the last error until success', async () => {
+		const retry = Promise.withResolvers<Response>();
+		const fetchMock = vi.mocked(fetch);
+
+		fetchMock
+			.mockRejectedValueOnce(new Error('Network error'))
+			.mockReturnValueOnce(retry.promise);
+
+		expect((await validateWorkflowJsonText(VALID_JSON)).kind).toBe(
+			'invalid'
+		);
+
+		const first = validateWorkflowJsonText(VALID_JSON);
+		const second = validateWorkflowJsonText(VALID_JSON);
+
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(schemaError()).toBe('Network error');
+
+		retry.resolve(validSchemaResponse());
+
+		expect((await first).kind).toBe('ok');
+		expect((await second).kind).toBe('ok');
+		expect(schemaError()).toBeNull();
+		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 
 	it('fetches schema only once for multiple validation calls (singleton)', async () => {

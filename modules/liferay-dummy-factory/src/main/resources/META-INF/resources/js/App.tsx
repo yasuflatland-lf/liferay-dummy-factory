@@ -36,15 +36,9 @@ function App({
 	const [selectedEntity, setSelectedEntity] = useState<EntityType>(
 		ENTITY_TYPES.ORGANIZATION
 	);
+	const [workflowOpened, setWorkflowOpened] = useState(false);
 
 	const entityConfig = getEntityConfig(selectedEntity);
-	const handleWorkflowJsonSampleLoadProxy = () => {
-		(
-			document.querySelector(
-				'[data-testid="workflow-json-load-sample"]'
-			) as HTMLButtonElement | null
-		)?.click();
-	};
 	const createEntitiesLabel = translate('create-entities');
 
 	return (
@@ -76,9 +70,10 @@ function App({
 										: ''
 								}`}
 								data-testid="app-tab-workflow-json"
-								onClick={() =>
-									setSelectedTab(APP_TABS.WORKFLOW_JSON)
-								}
+								onClick={() => {
+									setWorkflowOpened(true);
+									setSelectedTab(APP_TABS.WORKFLOW_JSON);
+								}}
 								type="button"
 							>
 								<span>
@@ -95,21 +90,8 @@ function App({
 			</nav>
 
 			<div className="container-fluid container-fluid-max-xl">
-				{selectedTab === APP_TABS.WORKFLOW_JSON ? (
-					<div className="position-relative">
-						<button
-							className="btn btn-link p-0 position-absolute"
-							data-testid="workflow-json-sample-load"
-							onClick={handleWorkflowJsonSampleLoadProxy}
-							style={{
-								left: '-9999px',
-								top: 0,
-							}}
-							type="button"
-						>
-							{translate('load-sample')}
-						</button>
-
+				{workflowOpened && (
+					<div hidden={selectedTab !== APP_TABS.WORKFLOW_JSON}>
 						<WorkflowJsonEditor
 							executeResourceURL={
 								WORKFLOW_JSON_RESOURCE_URLS.execute
@@ -119,7 +101,9 @@ function App({
 							value=""
 						/>
 					</div>
-				) : (
+				)}
+
+				{selectedTab === APP_TABS.OTHER_ENTITIES && (
 					<div className="row">
 						<div className="col-md-2 pr-0">
 							<EntitySelector

@@ -10,10 +10,15 @@ import {useFormState} from '../hooks/useFormState';
 import {useProgress} from '../hooks/useProgress';
 import {postResource} from '../utils/api';
 import {translate} from '../utils/i18n';
+import {createProgressId} from '../utils/progressId';
 import DynamicSelect from './DynamicSelect';
 import FormField from './FormField';
 import ProgressBar from './ProgressBar';
 import ResultAlert from './ResultAlert';
+
+// Locales use language IDs. Every other multiselect holds numeric IDs.
+
+const LOCALES_DATA_SOURCE = '/ldf/data/locales';
 
 interface EntityFormProps {
 	actionResourceURLs: Record<string, string>;
@@ -37,6 +42,7 @@ function EntityForm({
 		validate,
 		values,
 	} = useFormState(config.fields);
+	const [uploadsPending, setUploadsPending] = useState(false);
 	const [result, setResult] = useState<{
 		message: string;
 		multiSite?: MultiSiteResult | null;
@@ -94,15 +100,21 @@ function EntityForm({
 	};
 
 	const handleSubmit = async () => {
+		setResult(null);
+
 		const visibleFields = config.fields.filter(isFieldVisible);
 
-		if (!validate(visibleFields)) {
+		if (
+			!validate(visibleFields.filter((field) => !isFieldDisabled(field)))
+		) {
 			return;
 		}
 
 		startSubmit();
-		setResult(null);
-		start('COMMON_PROGRESS_ID');
+
+		const progressId = createProgressId();
+
+		start(progressId);
 
 		const actionURL = actionResourceURLs[config.actionURL];
 
@@ -116,28 +128,46 @@ function EntityForm({
 			return;
 		}
 
-		const submitValues: Record<
-			string,
-			string | number | boolean | number[]
-		> = {...values};
+		const submitValues: Record<string, string | number[]> = {};
 
-		for (const field of config.fields) {
-			if (field.type === 'multiselect' && submitValues[field.name]) {
-				submitValues[field.name] = String(submitValues[field.name])
-					.split(',')
-					.filter(Boolean)
-					.map(Number);
+		for (const field of visibleFields) {
+			const value = values[field.name];
+
+			if (value === undefined) {
+				continue;
 			}
+
+			submitValues[field.name] =
+				field.type === 'multiselect' &&
+				field.dataSource !== LOCALES_DATA_SOURCE &&
+				value
+					? value.split(',').filter(Boolean).map(Number)
+					: value;
 		}
 
-		const response = await postResource(actionURL, submitValues);
+		const response = await postResource<
+			Partial<MultiSiteResult> & {requested?: number}
+		>(actionURL, submitValues, {progressId});
 
 		endSubmit();
 		reset();
 
-		const payload = response.success
-			? (response.data as unknown as Partial<MultiSiteResult> | undefined)
-			: undefined;
+		const payload = response.data;
+
+		if (response.success || typeof payload?.requested === 'number') {
+			for (const {name, type} of visibleFields) {
+				if (type === 'file' && values[name]) {
+					const submitted = new Set(values[name].split(','));
+
+					setValue(name, (current) =>
+						current
+							.split(',')
+							.filter((file) => !submitted.has(file))
+							.join(',')
+					);
+				}
+			}
+		}
 
 		if (payload && Array.isArray(payload.perSite)) {
 			const multiSite = payload as MultiSiteResult;
@@ -209,6 +239,8 @@ function EntityForm({
 				formValues={values}
 				key={field.name}
 				onChange={setValue}
+				onUpdate={setValue}
+				onUploadPendingChange={setUploadsPending}
 				testId={getFieldTestId(field)}
 				uploadURL={uploadURL}
 				value={values[field.name] || ''}
@@ -262,7 +294,7 @@ function EntityForm({
 				<button
 					className="btn btn-primary"
 					data-testid={`${entityKey}-submit`}
-					disabled={submitting}
+					disabled={submitting || uploadsPending}
 					onClick={handleSubmit}
 					type="button"
 				>

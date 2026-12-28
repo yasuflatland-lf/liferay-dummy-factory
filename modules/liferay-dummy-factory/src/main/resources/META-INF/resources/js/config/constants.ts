@@ -1,3 +1,7 @@
+// Mirrors BatchSpec.MAX_COUNT.
+
+export const MAX_COUNT = 1000;
+
 export const ENTITY_TYPES = {
 	WORKFLOW_JSON: 'WORKFLOW_JSON',
 	ORGANIZATION: 'ORG',
@@ -47,8 +51,4 @@ export const ENTITY_LABELS: Record<EntityType, string> = {
 	USERS: 'users',
 	VOCABULARY: 'vocabularies',
 	WCM: 'web-content',
-};
-
-export const ENTITY_DISPLAY_LABELS: Partial<Record<EntityType, string>> = {
-	WORKFLOW_JSON: 'Workflow JSON',
 };

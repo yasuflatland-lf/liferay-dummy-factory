@@ -84,12 +84,17 @@ export async function fetchResource<T>(
 
 export async function postResource<T>(
 	resourceURL: string,
-	values: Record<string, string | number | boolean | number[]>
+	values: Record<string, string | number | boolean | number[]>,
+	params?: Record<string, string>
 ): Promise<ApiResponse<T>> {
 	try {
 		const body = new URLSearchParams();
 
 		body.append('data', JSON.stringify(values));
+
+		for (const [key, value] of Object.entries(params ?? {})) {
+			body.append(key, value);
+		}
 
 		const response = await fetch(resourceURL, {
 			body: body.toString(),

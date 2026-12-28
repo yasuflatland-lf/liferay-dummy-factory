@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '26.15.1'
@@ -40,6 +40,14 @@ jobs:
       - name: Run frontend tests with coverage
         working-directory: modules/liferay-dummy-factory
         run: npx vitest run --coverage
+
+      - name: Check formatting
+        working-directory: modules/liferay-dummy-factory
+        run: yarn checkFormat
+
+      - name: Check types
+        working-directory: modules/liferay-dummy-factory
+        run: yarn typecheck
 
       - name: Upload coverage to Codecov
         if: always()

@@ -4,6 +4,7 @@
   "minimumReleaseAge": "7 days",
   "packageRules": [
     {
+      "description": "Automerge minor and patch updates to reduce routine dependency maintenance",
       "matchUpdateTypes": ["minor", "patch"],
       "automerge": true
     },
@@ -19,13 +20,44 @@
       "allowedVersions": "<7.0.0"
     },
     {
-      "description": "Spock 2.4-groovy-5.0 refuses to compile on Groovy 6 (#148); stay on Groovy 5.x until a matching Spock build exists",
-      "matchPackageNames": ["org.apache.groovy:groovy", "org.apache.groovy:groovy-json"],
-      "allowedVersions": "<6.0.0"
+      "description": "yarn.lock uses the classic format. Newer Yarn cannot run package scripts with this lockfile. Yarn Classic is published on npm as yarn, while Renovate's mise manager looks up @yarnpkg/cli.",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["yarn"],
+      "overridePackageName": "yarn",
+      "allowedVersions": "<2.0.0"
     },
     {
+      "description": "These React types move in lockstep at the highest version published for both packages. Disable automerge because a grouped PR can update just one package.",
+      "groupName": "React type definitions",
+      "matchPackageNames": ["@types/react", "@types/react-dom"],
+      "automerge": false
+    },
+    {
+      "description": "The Groovy major must match the -groovy-N.0 suffix of the Spock pin. Gradle selects the highest Groovy version. It silently upgrades a lower pin to the version Spock requests. If the pin specifies a higher major, Spock fails during compileTestGroovy with IncompatibleGroovyVersionException. For a major change, update test.groovy.version and test.spock.version in gradle.properties. In the same commit, update both occurrences of the major in this allowedVersions regex.",
+      "matchPackageNames": [
+        "org.apache.groovy:groovy",
+        "org.apache.groovy:groovy-json",
+        "org.spockframework:spock-core"
+      ],
+      "allowedVersions": "/^6\\.\\d+\\.\\d+$|-groovy-6\\.0$/"
+    },
+    {
+      "description": "The Liferay Workspace plugin must move together with the target platform",
       "matchPackageNames": ["com.liferay:com.liferay.gradle.plugins.workspace"],
       "automerge": false
+    },
+    {
+      "description": "Prettier must match the exact dependency of @liferay/prettier-plugin to keep the formatter working",
+      "matchPackageNames": ["prettier"],
+      "enabled": false
+    },
+    {
+      "description": "Review each @liferay/prettier-plugin update to align Prettier with its exact dependency in the same commit",
+      "matchPackageNames": ["@liferay/prettier-plugin"],
+      "automerge": false,
+      "prBodyNotes": [
+        "If this release changes the exact `prettier` dependency of `@liferay/prettier-plugin`, set the `prettier` pin in `modules/liferay-dummy-factory/package.json` to the same version in this PR. Run `yarn checkFormat` with Yarn classic before merging."
+      ]
     }
   ]
 }

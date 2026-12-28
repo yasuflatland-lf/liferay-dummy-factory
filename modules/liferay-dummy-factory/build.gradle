@@ -36,7 +36,7 @@ java {
 }
 
 jacoco {
-	toolVersion = '0.8.16'
+	toolVersion = project.property('test.jacoco.version')
 }
 
 test {

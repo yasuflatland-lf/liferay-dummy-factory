@@ -40,7 +40,7 @@ curl -u test@liferay.com:Test12345 \
 | `compileJava` suddenly fails with no local change | `release.dxp.api` floated to a newer release | Remove any `version: "default"` ([why](../reference/liferay-dxp-api.md#releasedxpapi-never-pin-version-default)) |
 | UI shows raw keys like `create-user` | Key missing from `Language.properties`, or the resource bundle is not injected | Add the key; check [i18n](../architecture/frontend.md#i18n-two-resolution-paths) |
 | "Could not find resource URL" | New resource command not registered in `view.jsp` | [Register it](adding-an-entity.md#2-resource-command-portletactions) |
-| Workflow buttons stay disabled, no error shown | Schema fetch to `/o/ldf-workflow` got 401 (missing CSRF header) | Send `credentials` **and** `x-csrf-token` ([why](../architecture/frontend.md#server-communication)) |
+| Plan and Execute stay disabled and the editor shows "Schema is unavailable. Check the server connection." | Schema fetch to `/o/ldf-workflow` got 401 (missing CSRF header) | Send `credentials` **and** `x-csrf-token` ([why](../architecture/frontend.md#server-communication)) |
 | New user does not appear in Control Panel → Users | `addUserWithWorkflow` got a `type` other than `TYPE_REGULAR` | [Fix the argument](../reference/liferay-dxp-api.md#userlocalserviceadduserwithworkflow--int-type-at-position-20) |
 
 ## Container and Gradle

@@ -104,7 +104,7 @@ Before the batch, Creators reject thread and reply subjects and company identifi
 ### Parameters: `BatchSpec` and `*BatchSpec`
 
 - `BatchSpec(count, baseName)` validates both in its compact constructor. `ResourceCommandUtil.parseBatchSpec(data)` reads `count` and `baseName` from the payload — so any form whose command uses it must include a `baseName` field.
-- **Count cap.** `count` must be between 1 and `BatchSpec.MAX_COUNT` (1000) per request — per workflow step. Larger values are rejected with an error that states the limit, never truncated. `BatchSpec.validateCount` is the single check: the compact constructor, `ResourceCommandUtil.validateCount`, the workflow `WorkflowParameterValues` helpers and `WorkflowInputValidator.requireCount` all call it. Web content `count` is per site, so `WebContentBatchSpec` also rejects `count × groupIds.length` above `BatchSpec.MAX_COUNT`. Decision: [ADR-0010](../adr/0010-mcp-via-liferay-mcp-server.md).
+- **Count cap.** `count` must be between 1 and `BatchSpec.MAX_COUNT` (1000) per request — per workflow step. Larger values are rejected with an error that states the limit, never truncated. `BatchSpec.validateCount` is the single check: the compact constructor, `ResourceCommandUtil.validateCount`, the workflow `WorkflowParameterValues` helpers and `WorkflowInputValidator.requireCount` all call it. Portlet forms mirror the cap with a `max` validator using `MAX_COUNT` from `js/config/constants.ts`. Web content `count` is per site, so `WebContentBatchSpec` also rejects `count × groupIds.length` above `BatchSpec.MAX_COUNT`. Decision: [ADR-0010](../adr/0010-mcp-via-liferay-mcp-server.md).
 - When a Creator needs more than about five parameters, they move into a `*BatchSpec` record (`UserBatchSpec`, `WebContentBatchSpec`, `MBReplyBatchSpec`, …) that composes `BatchSpec batch`. Its compact constructor normalizes nullable inputs to their defaults (e.g. `null` tags → `AssetTagNames.EMPTY`), so callers need no null checks. Creators with few parameters (`OrganizationCreator`, `RoleCreator`) keep raw parameters plus `BatchSpec`.
 - `EmailDomain.of(raw)` returns `liferay.com` for null or blank input. The constructor rejects domains that contain `@` or lack a period. `RoleType` and `SiteMembershipType` map UI strings to Liferay constants.
 - `ResourceCommandUtil.parseCount` preserves the sign of integers outside the `int` range so positive overflow reports the count cap error.
@@ -137,6 +137,10 @@ Validation helpers in `ResourceCommandUtil`: `validateCount`, `validatePositiveI
 `WcmResourceCommand` returns its own JSON (`ok`, `totalRequested`, `totalCreated`, `perSite`) instead of `toJson`, and still writes `error` whenever `result.success()` is false. Like the workflow adapter, it rejects the whole request if any `groupIds` entry is not a positive ID.
 
 A new command is only reachable from the UI and the test client after it is registered in `view.jsp` — see [adding an entity](../guides/adding-an-entity.md).
+
+The UI sends `data` and `progressId` without a portlet namespace. Liferay filters these parameters out of the `ResourceRequest`, so `ParamUtil` cannot see them there. Resource commands read them from the original servlet request.
+
+Both the batch command and the progress poll use `ProgressManager.resolveProgressId`. A missing or empty `progressId` defaults to `LDFPortletKeys.COMMON_PROGRESS_ID`. Any other value must match `[A-Za-z0-9_-]{1,64}` in full. The resolver rejects invalid IDs and returns valid IDs unchanged.
 
 ## UseCases: non-fatal enrichment
 

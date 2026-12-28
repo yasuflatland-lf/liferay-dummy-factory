@@ -11,12 +11,12 @@ Thanks for helping. This page is the contributor workflow and the review checkli
 
    ```bash
    ./gradlew :modules:liferay-dummy-factory:test
-   (cd modules/liferay-dummy-factory && yarn test && yarn checkFormat)
+   (cd modules/liferay-dummy-factory && yarn test && yarn checkFormat && yarn typecheck)
    node scripts/check-docs.mjs
    ./gradlew :integration-test:integrationTest      # needs Docker + DXP license
    ```
 
-5. Open a PR against `master`. CI runs unit tests and the docs check on every PR, and the integration suite on PRs to `master`.
+5. Open a PR against `master`. CI runs unit tests, `yarn checkFormat`, `yarn typecheck` and the docs check on every PR. PRs to `master` also run the integration suite.
 
 Significant design decisions get an [ADR](docs/adr/README.md).
 

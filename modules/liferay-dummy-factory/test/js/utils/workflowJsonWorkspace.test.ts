@@ -11,6 +11,7 @@ import {
 	getWorkflowJsonSamples,
 	loadWorkflowJsonSample,
 	planWorkflowJson,
+	resultToneFor,
 } from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace';
 import {_resetSchemaForTest} from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonSchema';
 
@@ -102,9 +103,11 @@ describe('workflowJsonWorkspace samples', () => {
 			'blogs-and-web-content',
 			'message-boards',
 		]);
-		expect(Liferay.Language.get(samples[2].descriptionKey)).toBe(
-			'Create a vocabulary, then a category.'
-		);
+
+		const description = Liferay.Language.get(samples[2].descriptionKey);
+
+		expect(description).not.toBe(samples[2].descriptionKey);
+		expect(description).toBe('Create a vocabulary, then a category.');
 
 		const messageBoardsSample = samples.find(
 			(s) => s.id === 'message-boards'
@@ -146,7 +149,7 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		);
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
 	});
 
@@ -154,7 +157,7 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		const result = await planWorkflowJson('/o/ldf-workflow/plan', '');
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
 	});
 
@@ -165,7 +168,7 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		);
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
 	});
 
@@ -221,8 +224,49 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		);
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
+	});
+});
+
+describe('resultToneFor', () => {
+	it.each([
+		['plan', {execution: {status: 'SUCCEEDED'}, errors: []}, 'success'],
+		[
+			'plan',
+			{execution: {status: 'SUCCEEDED'}, errors: ['warning']},
+			'warning',
+		],
+		['plan', {execution: {status: 'FAILED'}, errors: []}, 'success'],
+		[
+			'plan',
+			{execution: {status: 'FAILED'}, errors: ['warning']},
+			'warning',
+		],
+		['plan', {errors: []}, 'success'],
+		['plan', {errors: ['warning']}, 'warning'],
+		['execute', {execution: {status: 'SUCCEEDED'}, errors: []}, 'success'],
+		[
+			'execute',
+			{execution: {status: 'SUCCEEDED'}, errors: ['warning']},
+			'warning',
+		],
+		['execute', {execution: {status: 'FAILED'}, errors: []}, 'danger'],
+		[
+			'execute',
+			{execution: {status: 'FAILED'}, errors: ['warning']},
+			'danger',
+		],
+		['execute', {errors: []}, 'success'],
+		['execute', {errors: ['warning']}, 'danger'],
+		['execute', {execution: null, errors: ['x']}, 'danger'],
+		['execute', {execution: {status: 'SUCCEEDED'}}, 'success'],
+		['execute', null, 'success'],
+		['execute', undefined, 'success'],
+		['execute', 'x', 'success'],
+		['execute', ['x'], 'success'],
+	] as const)('for %s with %j returns %s', (action, data, expected) => {
+		expect(resultToneFor(action, data)).toBe(expected);
 	});
 });
 

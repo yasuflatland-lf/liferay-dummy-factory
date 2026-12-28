@@ -6,7 +6,7 @@ Everything needed to build the bundle and run it in a local DXP container. Runni
 
 | Tool | Notes |
 |---|---|
-| JDK 21, Node, Yarn | Versions are in `mise.toml`; `mise install` sets them up. Gradle itself comes from the wrapper. |
+| JDK 21, Node, Yarn classic | Versions are in `mise.toml`; `mise install` sets them up. Gradle itself comes from the wrapper. |
 | Docker | Used by the Workspace plugin for the DXP container. Ports 8080, 11311, 8000 and 6300 must be free. |
 | DXP activation key | Required for the container and for integration tests. |
 
@@ -74,6 +74,13 @@ yarn checkFormat     # verify
 ```
 
 Java follows Liferay conventions (tabs, `_` prefix for private members); see [`src/main/java/AGENTS.md`](../../modules/liferay-dummy-factory/src/main/java/AGENTS.md#java-conventions).
+
+## Check TypeScript
+
+```bash
+cd modules/liferay-dummy-factory
+yarn typecheck
+```
 
 ## Where to go next
 

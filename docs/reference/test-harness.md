@@ -147,7 +147,7 @@ Pitfalls that each cost a debugging session:
 
 | Workflow | Trigger | Runs |
 |---|---|---|
-| `.github/workflows/unit-test.yml` | push to `master`, every PR | Java unit tests, Vitest with coverage, docs check, Codecov upload |
+| `.github/workflows/unit-test.yml` | push to `master`, every PR | Java unit tests, Vitest with coverage, `yarn checkFormat`, `yarn typecheck`, docs check, Codecov upload |
 | `.github/workflows/integration-test.yml` | push / PR to `master` | Full `integrationTest` against DXP with the `LIFERAY_DXP_LICENSE_BASE64` secret; uploads coverage and, on failure, container logs |
 
 On GitHub runners the deploy directories bind-mounted by the Workspace plugin are made world-writable before the tests, because the runner (UID 1001) and the container's `liferay` user (UID 1000) both write there.

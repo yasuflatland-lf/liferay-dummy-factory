@@ -15,7 +15,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
 /**
- * Spock-friendly helper that POSTs to liferay-dummy-factory ResourceURLs via
+ * Spock-friendly helper that sends requests to liferay-dummy-factory ResourceURLs via
  * a headless Chromium session.
  *
  * <p>
@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory
  * the URL depends on the runtime Layout and control-panel group resolution.
  * This helper instead uses Playwright to render the portlet once (exactly as
  * the browser does in the existing Functional specs), scrapes the real
- * {@code actionResourceURLs} the JSP hands to the React app, and POSTs to
+ * {@code actionResourceURLs} the JSP hands to the React app, and sends requests to
  * those URLs using Playwright's APIRequestContext (which automatically
  * carries the session cookies captured from the login flow).
  * </p>
@@ -69,7 +69,22 @@ class LdfResourceClient implements Closeable {
 		_password = password
 	}
 
-	Map post(String mvcCommandName, Map<String, Object> fields) {
+	Map get(String mvcCommandName, Map<String, String> parameters = [:]) {
+		_ensureLoggedIn()
+
+		APIResponse response = _page.request().get(
+			_resolveResourceURL(mvcCommandName) + _encodeParameters(parameters),
+			RequestOptions.create()
+				.setHeader('Accept', 'application/json')
+				.setTimeout(REQUEST_TIMEOUT_MS))
+
+		return _parseResponse('GET', mvcCommandName, response)
+	}
+
+	Map post(
+		String mvcCommandName, Map<String, Object> fields,
+		Map<String, String> parameters = [:]) {
+
 		_ensureLoggedIn()
 
 		String jsonData = JsonOutput.toJson(fields ?: [:])
@@ -77,7 +92,7 @@ class LdfResourceClient implements Closeable {
 		String resourceURL = _resolveResourceURL(mvcCommandName)
 
 		String body =
-			"data=${_encode(jsonData)}" +
+			"data=${_encode(jsonData)}" + _encodeParameters(parameters) +
 			(_authToken ? "&p_auth=${_encode(_authToken)}" : '')
 
 		APIResponse response = _page.request().post(
@@ -88,12 +103,24 @@ class LdfResourceClient implements Closeable {
 				.setTimeout(REQUEST_TIMEOUT_MS)
 				.setData(body))
 
+		return _parseResponse('POST', mvcCommandName, response)
+	}
+
+	private static String _encodeParameters(Map<String, String> parameters) {
+		return parameters.collect { name, value ->
+			"&${_encode(name)}=${_encode(value)}"
+		}.join('')
+	}
+
+	private static Map _parseResponse(
+		String method, String mvcCommandName, APIResponse response) {
+
 		int status = response.status()
 		String responseBody = response.text() ?: ''
 
 		if ((status < 200) || (status >= 300)) {
 			throw new RuntimeException(
-				"POST ${mvcCommandName} returned HTTP ${status}: " +
+				"${method} ${mvcCommandName} returned HTTP ${status}: " +
 					_truncate(responseBody, 600))
 		}
 

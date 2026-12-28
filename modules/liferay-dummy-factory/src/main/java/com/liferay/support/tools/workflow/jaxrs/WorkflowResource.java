@@ -33,6 +33,7 @@ import com.liferay.support.tools.workflow.dto.WorkflowPlanResponseDto;
 import com.liferay.support.tools.workflow.dto.WorkflowRequestDto;
 import com.liferay.support.tools.workflow.dto.WorkflowStepDto;
 import com.liferay.support.tools.workflow.dto.WorkflowValidationErrorDto;
+import com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,8 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
@@ -84,8 +84,7 @@ public class WorkflowResource {
 
 	private static final String _COMPANY_CREATE = "company.create";
 
-	private static final Pattern _STEP_ID_PATTERN = Pattern.compile(
-		"[A-Za-z0-9_-]+");
+	private static final String _NON_BLANK_PATTERN = "\\S";
 
 	@POST
 	@Path("execute")
@@ -97,14 +96,16 @@ public class WorkflowResource {
 
 		_requirePermission(user, _operations(workflowRequestDto));
 
-		ValidationResult validationResult = _validatedPlan(workflowRequestDto);
+		WorkflowEngine workflowEngine = _workflowEngine(_workflowFunctions());
+		ValidationResult validationResult = _validatedPlan(
+			workflowRequestDto, workflowEngine);
 
 		if (!validationResult.errors().isEmpty()) {
 			return new WorkflowExecuteResponseDto(null, validationResult.errors());
 		}
 
 		return new WorkflowExecuteResponseDto(
-			_workflowEngine().execute(
+			workflowEngine.execute(
 				validationResult.plan(), user.getUserId(), user.getCompanyId()),
 			List.of());
 	}
@@ -154,7 +155,8 @@ public class WorkflowResource {
 			parameters = Map.of();
 		}
 
-		WorkflowFunction workflowFunction = _workflowFunctions().get(operation);
+		Map<String, WorkflowFunction> workflowFunctions = _workflowFunctions();
+		WorkflowFunction workflowFunction = workflowFunctions.get(operation);
 
 		if (!(workflowFunction instanceof
 				DefaultWorkflowFunction defaultWorkflowFunction) ||
@@ -203,14 +205,15 @@ public class WorkflowResource {
 			List.of(
 				new WorkflowStepDto(
 					"step", operation, UUID.randomUUID().toString(), params, null)));
-		ValidationResult validationResult = _validatedPlan(request);
+		WorkflowEngine workflowEngine = _workflowEngine(workflowFunctions);
+		ValidationResult validationResult = _validatedPlan(request, workflowEngine);
 
 		if (!validationResult.errors().isEmpty()) {
 			return new OperationOutcome(
 				400, Map.of("errors", validationResult.errors()));
 		}
 
-		WorkflowExecutionResult execution = _workflowEngine().execute(
+		WorkflowExecutionResult execution = workflowEngine.execute(
 			validationResult.plan(), userId, companyId);
 
 		return new OperationOutcome(
@@ -245,10 +248,12 @@ public class WorkflowResource {
 		@Context HttpServletRequest httpServletRequest,
 		@QueryParam("type") String type, @Context UriInfo uriInfo) {
 
+		Map<String, WorkflowFunction> workflowFunctions = _workflowFunctions();
+
 		return Response.ok(
 			WorkflowOpenAPIDocumentBuilder.build(
-				_schemaDocument(),
-				_workflowFunctions().values().stream(
+				_schemaDocument(workflowFunctions),
+				workflowFunctions.values().stream(
 				).filter(
 					DefaultWorkflowFunction.class::isInstance
 				).map(
@@ -262,7 +267,9 @@ public class WorkflowResource {
 	@POST
 	@Path("plan")
 	public WorkflowPlanResponseDto plan(WorkflowRequestDto workflowRequestDto) {
-		ValidationResult validationResult = _validatedPlan(workflowRequestDto);
+		WorkflowEngine workflowEngine = _workflowEngine(_workflowFunctions());
+		ValidationResult validationResult = _validatedPlan(
+			workflowRequestDto, workflowEngine);
 
 		return new WorkflowPlanResponseDto(
 			validationResult.plan(), validationResult.errors());
@@ -275,7 +282,7 @@ public class WorkflowResource {
 
 		document.put("basePath", "/o/ldf-workflow");
 		document.put("endpoint", "/schema");
-		document.put("schema", _schemaDocument());
+		document.put("schema", _schemaDocument(_workflowFunctions()));
 		document.put("referenceSyntax", _referenceSyntax());
 		document.put(
 			"notes",
@@ -292,18 +299,15 @@ public class WorkflowResource {
 		policy = ReferencePolicy.DYNAMIC
 	)
 	protected void bindSpiWorkflowOperationAdapter(
-		com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-			workflowOperationAdapter) {
+		WorkflowOperationAdapter workflowOperationAdapter) {
 
-		_spiWorkflowOperationAdapters.put(
-			workflowOperationAdapter.operationName(), workflowOperationAdapter);
+		_spiWorkflowOperationAdapters.add(workflowOperationAdapter);
 	}
 
 	protected void unbindSpiWorkflowOperationAdapter(
-		com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-			workflowOperationAdapter) {
+		WorkflowOperationAdapter workflowOperationAdapter) {
 
-		_spiWorkflowOperationAdapters.remove(workflowOperationAdapter.operationName());
+		_spiWorkflowOperationAdapters.remove(workflowOperationAdapter);
 	}
 
 	private Map<String, Object> _functionDocument(WorkflowFunction workflowFunction) {
@@ -354,21 +358,34 @@ public class WorkflowResource {
 	}
 
 	private List<Map<String, Object>> _referenceSyntax() {
+		String suffix =
+			" Append any number of .<property> and [<index>] segments; " +
+				"an index can only follow a property or another index.";
+
 		return List.of(
 			Map.of(
-				"pattern", "input[.<property>[.<nestedProperty>|[index]>...]]",
-				"example", "input.groupId",
-				"description", "Read a value from workflow input."),
+				"pattern", "input", "example", "input",
+				"description", "Read the whole workflow input."),
 			Map.of(
-				"pattern", "steps.<stepId>[.<property>[.<nestedProperty>|[index]>...]]",
+				"pattern", "steps.<stepId>", "example", "steps.createSite",
+				"description", "Read the whole result of an earlier step."),
+			Map.of(
+				"pattern", "input.<property>", "example", "input.groupId",
+				"description", "Read a value from workflow input." + suffix),
+			Map.of(
+				"pattern", "steps.<stepId>.<property>",
 				"example", "steps.createSite.items[0].groupId",
-				"description", "Read a value from an earlier step result."));
+				"description", "Read a value from an earlier step result." + suffix));
 	}
 
-	private Map<String, Object> _schemaDocument() {
-		List<String> operations = new ArrayList<>(_workflowFunctions().keySet());
+	private Map<String, Object> _schemaDocument(
+		Map<String, WorkflowFunction> workflowFunctions) {
+
+		List<String> operations = new ArrayList<>(workflowFunctions.keySet());
 		operations.sort(Comparator.naturalOrder());
 
+		Map<String, String> nonBlankString = Map.of(
+			"type", "string", "pattern", _NON_BLANK_PATTERN);
 		Map<String, Object> parameterSchema = new LinkedHashMap<>();
 
 		parameterSchema.put(
@@ -379,7 +396,7 @@ public class WorkflowResource {
 					"required", List.of("name", "value"),
 					"properties",
 					Map.of(
-						"name", Map.of("type", "string"),
+						"name", nonBlankString,
 						"value", Map.of()),
 					"additionalProperties", false),
 				Map.of(
@@ -387,12 +404,12 @@ public class WorkflowResource {
 					"required", List.of("name", "from"),
 					"properties",
 					Map.of(
-						"name", Map.of("type", "string"),
+						"name", nonBlankString,
 						"from",
 						Map.of(
 							"type", "string",
 							"pattern",
-							"^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)$")),
+							WorkflowReferenceParser.REFERENCE_PATTERN.pattern())),
 					"additionalProperties", false)));
 
 		Map<String, Object> schema = new LinkedHashMap<>();
@@ -421,9 +438,12 @@ public class WorkflowResource {
 						"required", List.of("id", "operation", "idempotencyKey"),
 						"properties",
 						Map.of(
-							"id", Map.of("type", "string"),
+							"id",
+							Map.of(
+								"type", "string",
+								"pattern", WorkflowStepDefinition.STEP_ID_PATTERN.pattern()),
 							"operation", Map.of("type", "string", "enum", operations),
-							"idempotencyKey", Map.of("type", "string"),
+							"idempotencyKey", nonBlankString,
 							"params",
 							Map.of("type", "array", "items", parameterSchema),
 							"onError",
@@ -441,16 +461,20 @@ public class WorkflowResource {
 		return Map.copyOf(schema);
 	}
 
-	private WorkflowEngine _workflowEngine() {
+	private WorkflowEngine _workflowEngine(
+		Map<String, WorkflowFunction> workflowFunctions) {
+
 		return new WorkflowEngine(
-			new MapWorkflowFunctionRegistry(_workflowFunctions()));
+			new MapWorkflowFunctionRegistry(workflowFunctions));
 	}
 
 	private Map<String, WorkflowFunction> _workflowFunctions() {
 		Map<String, WorkflowFunction> workflowFunctions = new LinkedHashMap<>();
 
-		for (com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-				workflowOperationAdapter : _spiWorkflowOperationAdapters.values()) {
+		// In bind order, so the adapter bound last wins and an earlier one is served
+		// again when it is unbound.
+		for (WorkflowOperationAdapter workflowOperationAdapter :
+				_spiWorkflowOperationAdapters) {
 
 			workflowFunctions.put(
 				workflowOperationAdapter.operationName(),
@@ -544,8 +568,7 @@ public class WorkflowResource {
 
 	private void _addFallbackWorkflowFunction(
 		Map<String, WorkflowFunction> workflowFunctions,
-		com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-			workflowOperationAdapter) {
+		WorkflowOperationAdapter workflowOperationAdapter) {
 
 		// Only fill gaps. If the adapter is already registered through OSGi,
 		// leave that instance in place so the fallback never overrides normal
@@ -586,8 +609,7 @@ public class WorkflowResource {
 			workflowParameters.add(
 				new WorkflowParameter(
 					workflowParameterDto.name(),
-					((workflowParameterDto.from() != null) &&
-					 !workflowParameterDto.from().isBlank()) ?
+					(workflowParameterDto.from() != null) ?
 						new WorkflowReferenceValue(
 							_workflowReferenceParser.parse(workflowParameterDto.from())) :
 						new WorkflowLiteralValue(workflowParameterDto.value())));
@@ -614,7 +636,9 @@ public class WorkflowResource {
 		return List.copyOf(workflowValidationErrorDtos);
 	}
 
-	private ValidationResult _validatedPlan(WorkflowRequestDto workflowRequestDto) {
+	private ValidationResult _validatedPlan(
+		WorkflowRequestDto workflowRequestDto, WorkflowEngine workflowEngine) {
+
 		List<WorkflowValidationErrorDto> errors = _validateRequest(workflowRequestDto);
 
 		if (!errors.isEmpty()) {
@@ -623,7 +647,7 @@ public class WorkflowResource {
 
 		WorkflowPlan workflowPlan = _toPlan(workflowRequestDto);
 		List<WorkflowValidationErrorDto> semanticErrors = _toValidationErrorDtos(
-			_workflowEngine().validate(workflowPlan));
+			workflowEngine.validate(workflowPlan));
 
 		if (!semanticErrors.isEmpty()) {
 			return new ValidationResult(workflowPlan, semanticErrors);
@@ -671,97 +695,125 @@ public class WorkflowResource {
 		}
 
 		for (int i = 0; i < workflowRequestDto.steps().size(); i++) {
-			WorkflowStepDto workflowStepDto = workflowRequestDto.steps().get(i);
-
-			if (workflowStepDto == null) {
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_REQUIRED", "/steps/" + i,
-						"A workflow step is required."));
-
-				continue;
-			}
-
-			if ((workflowStepDto.id() == null) || workflowStepDto.id().isBlank()) {
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_ID_REQUIRED", "/steps/" + i + "/id",
-						"Step id is required."));
-			}
-			else if (!_STEP_ID_PATTERN.matcher(workflowStepDto.id()).matches()) {
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_ID_INVALID", "/steps/" + i + "/id",
-						"Step id must contain only letters, digits, hyphens, or underscores."));
-			}
-
-			if ((workflowStepDto.operation() == null) ||
-				workflowStepDto.operation().isBlank()) {
-
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_OPERATION_REQUIRED", "/steps/" + i + "/operation",
-						"Step operation is required."));
-			}
-
-			if ((workflowStepDto.idempotencyKey() == null) ||
-				workflowStepDto.idempotencyKey().isBlank()) {
-
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_IDEMPOTENCY_KEY_REQUIRED",
-						"/steps/" + i + "/idempotencyKey",
-						"Step idempotencyKey is required."));
-			}
-
-			if (workflowStepDto.params() == null) {
-				continue;
-			}
-
-			for (int j = 0; j < workflowStepDto.params().size(); j++) {
-				WorkflowParameterDto workflowParameterDto =
-					workflowStepDto.params().get(j);
-
-				if (workflowParameterDto == null) {
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_REQUIRED", "/steps/" + i + "/params/" + j,
-							"A workflow parameter is required."));
-
-					continue;
-				}
-
-				if ((workflowParameterDto.name() == null) ||
-					workflowParameterDto.name().isBlank()) {
-
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_NAME_REQUIRED",
-							"/steps/" + i + "/params/" + j + "/name",
-						"Parameter name is required."));
-				}
-
-				boolean hasFrom = (workflowParameterDto.from() != null) &&
-					!workflowParameterDto.from().isBlank();
-
-				if (!hasFrom) {
-					continue;
-				}
-
-				try {
-					_workflowReferenceParser.parse(workflowParameterDto.from());
-				}
-				catch (IllegalArgumentException illegalArgumentException) {
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_FROM_INVALID",
-							"/steps/" + i + "/params/" + j + "/from",
-							illegalArgumentException.getMessage()));
-				}
-			}
+			_validateStep(
+				workflowRequestDto.steps().get(i), "/steps/" + i, errors);
 		}
 
 		return List.copyOf(errors);
+	}
+
+	private void _validateStep(
+		WorkflowStepDto workflowStepDto, String stepPath,
+		List<WorkflowValidationErrorDto> errors) {
+
+		if (workflowStepDto == null) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_REQUIRED", stepPath,
+					"A workflow step is required."));
+
+			return;
+		}
+
+		if ((workflowStepDto.id() == null) || workflowStepDto.id().isBlank()) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_ID_REQUIRED", stepPath + "/id",
+					"Step id is required."));
+		}
+		else if (!WorkflowStepDefinition.STEP_ID_PATTERN.matcher(
+					workflowStepDto.id()
+				).matches()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_ID_INVALID", stepPath + "/id",
+					"Step id must contain only letters, digits, hyphens, or underscores."));
+		}
+
+		if ((workflowStepDto.operation() == null) ||
+			workflowStepDto.operation().isBlank()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_OPERATION_REQUIRED", stepPath + "/operation",
+					"Step operation is required."));
+		}
+
+		if ((workflowStepDto.idempotencyKey() == null) ||
+			workflowStepDto.idempotencyKey().isBlank()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_IDEMPOTENCY_KEY_REQUIRED",
+					stepPath + "/idempotencyKey",
+					"Step idempotencyKey is required."));
+		}
+
+		if (workflowStepDto.params() == null) {
+			return;
+		}
+
+		for (int j = 0; j < workflowStepDto.params().size(); j++) {
+			_validateParameter(
+				workflowStepDto.params().get(j), stepPath + "/params/" + j,
+				errors);
+		}
+	}
+
+	private void _validateParameter(
+		WorkflowParameterDto workflowParameterDto, String parameterPath,
+		List<WorkflowValidationErrorDto> errors) {
+
+		if (workflowParameterDto == null) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_REQUIRED", parameterPath,
+					"A workflow parameter is required."));
+
+			return;
+		}
+
+		if ((workflowParameterDto.name() == null) ||
+			workflowParameterDto.name().isBlank()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_NAME_REQUIRED", parameterPath + "/name",
+					"Parameter name is required."));
+		}
+
+		String from = workflowParameterDto.from();
+
+		if (from == null) {
+			return;
+		}
+
+		if (workflowParameterDto.value() != null) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_VALUE_AND_FROM", parameterPath,
+					"A parameter must have either value or from, not both."));
+		}
+
+		if (from.isBlank()) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
+					"from must not be blank."));
+
+			return;
+		}
+
+		try {
+			_workflowReferenceParser.parse(from);
+		}
+		catch (IllegalArgumentException illegalArgumentException) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
+					illegalArgumentException.getMessage()));
+		}
 	}
 
 	private WorkflowErrorPolicy _onErrorPolicy(WorkflowOnErrorDto workflowOnErrorDto) {
@@ -788,9 +840,8 @@ public class WorkflowResource {
 		new WorkflowFunctionFactory();
 	private final WorkflowReferenceParser _workflowReferenceParser =
 		new WorkflowReferenceParser();
-	private final Map<String, com.liferay.support.tools.workflow.spi.
-		WorkflowOperationAdapter> _spiWorkflowOperationAdapters =
-			new ConcurrentHashMap<>();
+	private final List<WorkflowOperationAdapter> _spiWorkflowOperationAdapters =
+		new CopyOnWriteArrayList<>();
 
 	private record ValidationResult(
 		WorkflowPlan plan,

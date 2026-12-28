@@ -11,6 +11,7 @@ import {
 	getWorkflowJsonSamples,
 	loadWorkflowJsonSample,
 	planWorkflowJson,
+	resultToneFor,
 	type WorkflowJsonResultTone,
 	type WorkflowJsonSample,
 	type WorkflowJsonWorkspaceResult,
@@ -25,7 +26,17 @@ export interface WorkflowJsonEditorProps {
 	value: string;
 }
 
+const _resultTitleKeys: Record<WorkflowJsonResultTone, string> = {
+	danger: 'workflow-json-action-failed',
+	success: 'workflow-json-action-completed',
+	warning: 'workflow-json-action-completed-with-warnings',
+};
+
 const _workflowJsonSamples = getWorkflowJsonSamples();
+
+function _getSchemaStatus(): 'error' | 'ready' {
+	return schemaError() !== null ? 'error' : 'ready';
+}
 
 function _stringifyValue(value: unknown): string {
 	if (typeof value === 'string') {
@@ -61,31 +72,6 @@ function _getResponseBody(response: unknown): string {
 	}
 
 	return _stringifyValue(response);
-}
-
-function _hasValidationErrors(data: unknown): boolean {
-	if (!data || typeof data !== 'object' || Array.isArray(data)) {
-		return false;
-	}
-
-	const candidate = data as {errors?: unknown};
-
-	return Array.isArray(candidate.errors) && candidate.errors.length > 0;
-}
-
-function _getResultTone(
-	error: boolean,
-	hasWarnings: boolean
-): WorkflowJsonResultTone {
-	if (error) {
-		return 'danger';
-	}
-
-	if (hasWarnings) {
-		return 'warning';
-	}
-
-	return 'success';
 }
 
 function _format(template: string, ...args: string[]): string {
@@ -159,6 +145,8 @@ function WorkflowJsonEditor({
 	const [schemaStatus, setSchemaStatus] = useState<
 		'error' | 'loading' | 'ready'
 	>('loading');
+	const [validationRequest, setValidationRequest] = useState(0);
+	const _actionInProgress = useRef(false);
 	const _debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
@@ -167,7 +155,7 @@ function WorkflowJsonEditor({
 
 	useEffect(() => {
 		initSchema().then(() => {
-			setSchemaStatus(schemaError() !== null ? 'error' : 'ready');
+			setSchemaStatus(_getSchemaStatus());
 		});
 	}, []);
 
@@ -181,6 +169,13 @@ function WorkflowJsonEditor({
 		_debounceRef.current = setTimeout(async () => {
 			const outcome = await validateWorkflowJsonText(draftValue);
 
+			// An empty draft never waits for the schema, so it cannot report
+			// the load status. A superseded validation still can.
+
+			if (outcome.kind !== 'empty') {
+				setSchemaStatus(_getSchemaStatus());
+			}
+
 			if (!cancelled) {
 				setLiveValidity(outcome.kind);
 			}
@@ -193,7 +188,7 @@ function WorkflowJsonEditor({
 				clearTimeout(_debounceRef.current);
 			}
 		};
-	}, [draftValue]);
+	}, [draftValue, validationRequest]);
 
 	const selectedSample = useMemo<WorkflowJsonSample | null>(() => {
 		return (
@@ -224,6 +219,10 @@ function WorkflowJsonEditor({
 	}
 
 	function _handleLoadSample() {
+		if (_actionInProgress.current) {
+			return;
+		}
+
 		if (!selectedSample) {
 			_setResult(
 				'load',
@@ -248,6 +247,7 @@ function WorkflowJsonEditor({
 		}
 
 		_applyValue(json);
+		setValidationRequest((request) => request + 1);
 		_setResult(
 			'load',
 			_format(translate('workflow-json-sample-loaded-title'), title),
@@ -263,34 +263,40 @@ function WorkflowJsonEditor({
 		action: 'execute' | 'plan',
 		resourceURL?: string
 	) {
-		const outcome = await validateWorkflowJsonText(draftValue);
-
-		if (outcome.kind !== 'ok') {
-			setResult(_ajvResultFromOutcome(outcome));
+		if (_actionInProgress.current) {
 			return;
 		}
 
 		const actionLabel = _getActionLabel(action);
 
-		if (!resourceURL) {
-			_setResult(
-				action,
-				_format(
-					translate('workflow-json-action-unavailable'),
-					actionLabel
-				),
-				_format(
-					translate('workflow-json-action-endpoint-missing'),
-					actionLabel
-				),
-				'danger'
-			);
-			return;
-		}
-
+		_actionInProgress.current = true;
 		setBusyAction(action);
+		setResult(null);
 
 		try {
+			const outcome = await validateWorkflowJsonText(draftValue);
+
+			if (outcome.kind !== 'ok') {
+				setResult(_ajvResultFromOutcome(outcome));
+				return;
+			}
+
+			if (!resourceURL) {
+				_setResult(
+					action,
+					_format(
+						translate('workflow-json-action-unavailable'),
+						actionLabel
+					),
+					_format(
+						translate('workflow-json-action-endpoint-missing'),
+						actionLabel
+					),
+					'danger'
+				);
+				return;
+			}
+
 			const response =
 				action === 'execute'
 					? await executeWorkflowJson(resourceURL, draftValue)
@@ -309,16 +315,13 @@ function WorkflowJsonEditor({
 				return;
 			}
 
-			const hasWarnings = _hasValidationErrors(response.data);
-			const titleKey = hasWarnings
-				? 'workflow-json-action-completed-with-warnings'
-				: 'workflow-json-action-completed';
+			const tone = resultToneFor(action, response.data);
 
 			_setResult(
 				action,
-				_format(translate(titleKey), actionLabel),
+				_format(translate(_resultTitleKeys[tone]), actionLabel),
 				_getResponseBody(response.data),
-				_getResultTone(false, hasWarnings)
+				tone
 			);
 		}
 		catch (error) {
@@ -335,6 +338,7 @@ function WorkflowJsonEditor({
 			);
 		}
 		finally {
+			_actionInProgress.current = false;
 			setBusyAction(null);
 		}
 	}
@@ -487,9 +491,16 @@ function WorkflowJsonEditor({
 					</div>
 
 					<div className="workflow-json-pane workflow-json-pane--result">
-						{result ? (
-							<WorkflowJsonResultAlert result={result} />
-						) : (
+						<div
+							aria-live="polite"
+							className="workflow-json-result-region"
+							role="status"
+						>
+							{result && (
+								<WorkflowJsonResultAlert result={result} />
+							)}
+						</div>
+						{!result && (
 							<div
 								className="workflow-json-pane-empty"
 								data-testid="workflow-json-result-placeholder"

@@ -5,12 +5,12 @@ Frontend unit tests: `modules/liferay-dummy-factory/test/**/*.test.{ts,tsx}`, co
 ## `test/setup.ts`
 
 - **Loads the real `Language.properties`** synchronously (`readFileSync`) when the module loads, and stubs `globalThis.Liferay.Language.get` as `languageMap.get(key) ?? key`. Tests see resolved values with no build step. Sync I/O is intentional: setup files run before any test module, and an async load would need `beforeAll` plumbing in every spec.
-- The parser skips blank and `#` lines and splits on the **first** `=` so values containing `=` survive. Do not change it to `split('=')`.
+- The parser in `test/languageProperties.ts` follows `java.util.Properties` syntax. Its unit tests are in `test/js/languageProperties.test.ts`.
 - Stubs `Liferay.authToken` as `'test-auth-token'`.
 - Registers `afterEach(() => cleanup())`. React Testing Library does **not** auto-clean under Vitest; without this, DOM leaks between tests and queries fail with "Found multiple elements".
 - It is ESM: use `import.meta.dirname` (not `__dirname` or `fileURLToPath(import.meta.url)`, which can fail under Vite's transform) and assign globals on `globalThis`, not `global`.
 
-`setup.ts` is the only shared test file. Helpers (render wrappers, fixture builders, mock factories) stay in the spec that uses them; if two specs need one, copy it.
+Only the test setup, including the parser, is shared across specs. Helpers (render wrappers, fixture builders, mock factories) stay in the spec that uses them; if two specs need one, copy it.
 
 ## i18n in unit tests
 
@@ -72,5 +72,6 @@ vi.mock('../src/api', () => ({fetch: mockFetch}));
 
 ## Locking contracts in unit tests
 
+- **Java ↔ TypeScript constant parity.** Use `constants.parity.test.ts` as the model for checking that a TypeScript constant matches its Java counterpart.
 - **JAX-RS fetch auth.** Every new `fetch` to `/o/<app>/` gets a test asserting `init.credentials === 'include'` and `init.headers['x-csrf-token'] === Liferay.authToken` (reference: `test/js/utils/workflowJsonSchema.test.ts`).
 - **TS ↔ Groovy JSON fixture parity.** When TypeScript code and a Spock spec must use identical JSON, the fixture file under `integration-test/src/test/resources/<domain>/` is the single source. The Spock spec loads it from the classpath; a Vitest test reads it with `readFileSync` and asserts `expect(JSON.parse(tsValue)).toEqual(JSON.parse(fixture))` (deep-equal: key order is free, names, array order and field count are locked). Canonical instance: `workflowJsonWorkspace.parity.test.ts` for `workflow-samples/`.

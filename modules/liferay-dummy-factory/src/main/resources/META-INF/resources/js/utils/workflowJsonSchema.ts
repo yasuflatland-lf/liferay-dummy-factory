@@ -43,9 +43,16 @@ function _initValidator(): Promise<ValidateFunction | null> {
 				throw new Error('Schema response missing .schema property');
 			}
 
-			return new Ajv2020({allErrors: true}).compile(doc.schema);
+			const validator = new Ajv2020({allErrors: true}).compile(
+				doc.schema
+			);
+
+			_schemaError = null;
+
+			return validator;
 		})
 		.catch((err: unknown) => {
+			_validatorPromise = null;
 			_schemaError = err instanceof Error ? err.message : String(err);
 			console.error('[workflowJsonSchema] Failed to load schema:', err);
 

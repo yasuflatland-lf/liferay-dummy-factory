@@ -8,6 +8,8 @@ interface FormFieldProps {
 	field: FieldDefinition;
 	formValues?: Record<string, string>;
 	onChange: (name: string, value: string) => void;
+	onUpdate?: (name: string, update: (value: string) => string) => void;
+	onUploadPendingChange?: (pending: boolean) => void;
 	options?: SelectOption[];
 	testId?: string;
 	uploadURL?: string;
@@ -40,6 +42,8 @@ function FormField({
 	field,
 	formValues,
 	onChange,
+	onUpdate,
+	onUploadPendingChange,
 	options,
 	testId,
 	uploadURL,
@@ -169,7 +173,8 @@ function FormField({
 				groupId={groupId}
 				key={field.name}
 				label={field.label}
-				onChange={(name, newValue) => onChange(field.name, newValue)}
+				onPendingChange={onUploadPendingChange}
+				onUpdate={(update) => onUpdate?.(field.name, update)}
 				testId={testId}
 				uploadURL={uploadURL ?? ''}
 				value={value}
