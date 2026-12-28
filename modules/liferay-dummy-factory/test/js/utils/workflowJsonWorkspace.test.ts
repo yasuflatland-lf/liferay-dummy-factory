@@ -257,6 +257,12 @@ describe('resultToneFor', () => {
 		],
 		['execute', {errors: []}, 'success'],
 		['execute', {errors: ['warning']}, 'warning'],
+		['execute', {execution: null, errors: ['x']}, 'warning'],
+		['execute', {execution: {status: 'SUCCEEDED'}}, 'success'],
+		['execute', null, 'success'],
+		['execute', undefined, 'success'],
+		['execute', 'x', 'success'],
+		['execute', ['x'], 'success'],
 	] as const)('for %s with %j returns %s', (action, data, expected) => {
 		expect(resultToneFor(action, data)).toBe(expected);
 	});

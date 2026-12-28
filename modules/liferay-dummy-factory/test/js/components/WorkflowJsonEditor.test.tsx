@@ -13,11 +13,41 @@ function i18n(key: string): string {
 	return text;
 }
 
+async function renderForExecute(value: string) {
+	render(<WorkflowJsonEditor {...defaultProps} value={value} />);
+
+	const execute = screen.getByTestId(
+		'workflow-json-execute'
+	) as HTMLButtonElement;
+
+	await waitFor(() => {
+		expect(execute.disabled).toBe(false);
+	});
+
+	return execute;
+}
+
 const defaultProps = {
 	executeResourceURL: '/o/ldf-workflow/execute',
 	onChange: () => undefined,
 	planResourceURL: '/o/ldf-workflow/plan',
 	value: '',
+};
+
+const succeededStep = {
+	error: null,
+	operation: 'noop',
+	result: {
+		count: 1,
+		data: {},
+		error: null,
+		items: [{}],
+		requested: 1,
+		skipped: 0,
+		success: true,
+	},
+	status: 'SUCCEEDED',
+	stepId: 'a',
 };
 
 const VALID_SCHEMA = {
@@ -420,7 +450,28 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 
 	it('shows a failed execution as a danger alert with the step error on HTTP 200', async () => {
-		const stepError = {code: 'STEP_FAILED', message: 'Noop step failed'};
+		const stepError = {
+			code: 'STEP_EXECUTION_FAILED',
+			message: 'Noop step failed',
+		};
+		const response = {
+			execution: {
+				workflowId: 't',
+				status: 'FAILED',
+				steps: [
+					succeededStep,
+					{
+						stepId: 'b',
+						operation: 'noop',
+						status: 'FAILED',
+						result: null,
+						error: stepError,
+					},
+				],
+				failedStepId: 'b',
+			},
+			errors: [],
+		};
 
 		vi.stubGlobal(
 			'fetch',
@@ -435,44 +486,14 @@ describe('WorkflowJsonEditor layout', () => {
 				expect(url).toBe('/o/ldf-workflow/execute');
 
 				return Promise.resolve(
-					new Response(
-						JSON.stringify({
-							execution: {
-								workflowId: 't',
-								status: 'FAILED',
-								steps: [
-									{
-										stepId: 'a',
-										operation: 'noop',
-										status: 'FAILED',
-										result: null,
-										error: stepError,
-									},
-								],
-								failedStepId: 'a',
-							},
-							errors: [],
-						}),
-						{status: 200}
-					)
+					new Response(JSON.stringify(response), {status: 200})
 				);
 			})
 		);
 
-		render(
-			<WorkflowJsonEditor
-				{...defaultProps}
-				value='{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
-			/>
+		const execute = await renderForExecute(
+			'{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"},{"id":"b","operation":"noop","idempotencyKey":"y"}]}'
 		);
-
-		const execute = screen.getByTestId(
-			'workflow-json-execute'
-		) as HTMLButtonElement;
-
-		await waitFor(() => {
-			expect(execute.disabled).toBe(false);
-		});
 
 		fireEvent.click(execute);
 
@@ -487,6 +508,51 @@ describe('WorkflowJsonEditor layout', () => {
 			screen.getByTestId('workflow-json-result-title').textContent
 		).toBe(
 			i18n('workflow-json-action-failed').replace(
+				'{0}',
+				i18n('execute-json')
+			)
+		);
+
+		fireEvent.click(
+			screen.getByTestId('workflow-json-result-toggle-details')
+		);
+
+		expect(
+			JSON.parse(
+				screen.getByTestId('workflow-json-result-body').textContent!
+			)
+		).toEqual(response);
+	});
+
+	it('shows a successful execution as a success alert on HTTP 200', async () => {
+		const execute = await renderForExecute(
+			'{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
+		);
+
+		vi.mocked(fetch).mockResolvedValueOnce(
+			new Response(
+				JSON.stringify({
+					execution: {
+						workflowId: 't',
+						status: 'SUCCEEDED',
+						steps: [succeededStep],
+						failedStepId: null,
+					},
+					errors: [],
+				}),
+				{status: 200}
+			)
+		);
+
+		fireEvent.click(execute);
+
+		const panel = await screen.findByTestId('workflow-json-result-panel');
+
+		expect(panel.classList).toContain('alert-success');
+		expect(
+			screen.getByTestId('workflow-json-result-title').textContent
+		).toBe(
+			i18n('workflow-json-action-completed').replace(
 				'{0}',
 				i18n('execute-json')
 			)
@@ -592,6 +658,14 @@ describe('WorkflowJsonEditor layout', () => {
 			const panel = screen.getByTestId('workflow-json-result-panel');
 
 			expect(panel.className).toContain('alert-warning');
+			expect(
+				screen.getByTestId('workflow-json-result-title').textContent
+			).toBe(
+				i18n('workflow-json-action-completed-with-warnings').replace(
+					'{0}',
+					i18n('plan-json')
+				)
+			);
 		});
 	});
 
