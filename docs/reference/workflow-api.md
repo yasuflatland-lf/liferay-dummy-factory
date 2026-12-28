@@ -4,14 +4,14 @@ The JAX-RS application at `/o/ldf-workflow` that runs multi-step workflows. This
 
 ## Endpoints
 
-| Method and path | Purpose |
-|---|---|
-| `GET /o/ldf-workflow/functions` | Registered operations with parameter metadata (type, required, description, default) |
-| `GET /o/ldf-workflow/schema` | JSON Schema of the request; includes the current `operation` enum and the `from` syntax |
-| `POST /o/ldf-workflow/plan` | Validate a workflow without running it |
-| `POST /o/ldf-workflow/execute` | Validate, then run the steps |
+| Method and path                               | Purpose                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `GET /o/ldf-workflow/functions`               | Registered operations with parameter metadata (type, required, description, default)        |
+| `GET /o/ldf-workflow/schema`                  | JSON Schema of the request; includes the current `operation` enum and the `from` syntax     |
+| `POST /o/ldf-workflow/plan`                   | Validate a workflow without running it                                                      |
+| `POST /o/ldf-workflow/execute`                | Validate, then run the steps                                                                |
 | `POST /o/ldf-workflow/operations/{operation}` | Run one operation with literal parameters — see [per-operation tools](#per-operation-tools) |
-| `GET /o/ldf-workflow/openapi.json` | OpenAPI 3.1.0 document, JSON only — see [MCP tool set](#mcp-tool-set) |
+| `GET /o/ldf-workflow/openapi.json`            | OpenAPI 3.1.0 document, JSON only — see [MCP tool set](#mcp-tool-set)                       |
 
 Registration uses the OSGi JAX-RS whiteboard: `osgi.jaxrs.application.base=/o/ldf-workflow`, `osgi.jaxrs.name=ldf-workflow`, and `osgi.jaxrs.application.select=(osgi.jaxrs.name=ldf-workflow)` on the resource.
 
@@ -29,15 +29,15 @@ Portlet authorization is described under [Resource commands](../architecture/bac
 {
   "schemaVersion": "1.0",
   "workflowId": "sample-site-pipeline",
-  "input": {"pageTitle": "Welcome"},
+  "input": { "pageTitle": "Welcome" },
   "steps": [
     {
       "id": "createSite",
       "operation": "site.create",
       "idempotencyKey": "site-1",
       "params": [
-        {"name": "count", "value": 1},
-        {"name": "baseName", "value": "demo-site"}
+        { "name": "count", "value": 1 },
+        { "name": "baseName", "value": "demo-site" }
       ]
     },
     {
@@ -45,10 +45,10 @@ Portlet authorization is described under [Resource commands](../architecture/bac
       "operation": "layout.create",
       "idempotencyKey": "layout-1",
       "params": [
-        {"name": "count", "value": 1},
-        {"name": "baseName", "value": "home"},
-        {"name": "groupId", "from": "steps.createSite.items[0].groupId"},
-        {"name": "type", "value": "portlet"}
+        { "name": "count", "value": 1 },
+        { "name": "baseName", "value": "home" },
+        { "name": "groupId", "from": "steps.createSite.items[0].groupId" },
+        { "name": "type", "value": "portlet" }
       ]
     }
   ]
@@ -78,10 +78,10 @@ Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`, `steps.createS
 
 ### Execute response
 
-| Field | Content |
-|---|---|
+| Field       | Content                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------- |
 | `execution` | `null` when validation failed, otherwise a `WorkflowExecutionResult` with one result per step |
-| `errors` | empty when validation passed, otherwise structured validation errors |
+| `errors`    | empty when validation passed, otherwise structured validation errors                          |
 
 Each step result follows the [batch response contract](../architecture/backend.md#batch-response-contract): `{success, count, requested, skipped, items, error?}`; over HTTP `error` is emitted as `null` on success (see below).
 
@@ -91,22 +91,22 @@ The workflow layer adds its own checks on each step result (`WorkflowStepResult`
 
 `GET /functions` is authoritative for parameters. The table lists what each operation creates and the behaviour that is not visible from parameter metadata.
 
-| Operation | Creates | Notes |
-|---|---|---|
-| `company.create` | virtual instances | |
-| `organization.create` | organizations | Creates an organization site only when `site` is `true` |
-| `role.create` | roles | |
-| `site.create` | sites | A normal top-level site unless a parent or other site options are passed |
-| `user.create` | users | Unless `fakerEnable` is true, `baseName` (lowercased) must match `^[a-z0-9._-]+$` |
-| `blogs.create` | blog entries | needs `groupId > 0` |
-| `document.create` | documents | needs `groupId > 0`; with no `uploadedFiles` it generates placeholder text files (`"Test document: <title>"`) |
-| `layout.create` | pages | needs `groupId > 0` |
-| `webContent.create` | web content articles | takes `groupIds`; a scalar `from` reference is accepted and wrapped in a one-element list; the input `count` is per site; returns one item per target site (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites, with `requested = count × groupIds.length` and `count` = total articles |
-| `vocabulary.create` | vocabularies | needs `groupId > 0` |
-| `category.create` | categories | needs `groupId > 0` and a vocabulary |
-| `mbCategory.create` | message-board categories | needs `groupId > 0` |
-| `mbThread.create` | message-board threads | needs `groupId > 0` |
-| `mbReply.create` | replies | requires `count`, `threadId`, `body`; has **no** `baseName` |
+| Operation             | Creates                  | Notes                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `company.create`      | virtual instances        |                                                                                                                                                                                                                                                                                                                                      |
+| `organization.create` | organizations            | Creates an organization site only when `site` is `true`                                                                                                                                                                                                                                                                              |
+| `role.create`         | roles                    |                                                                                                                                                                                                                                                                                                                                      |
+| `site.create`         | sites                    | A normal top-level site unless a parent or other site options are passed                                                                                                                                                                                                                                                             |
+| `user.create`         | users                    | Unless `fakerEnable` is true, `baseName` (lowercased) must match `^[a-z0-9._-]+$`                                                                                                                                                                                                                                                    |
+| `blogs.create`        | blog entries             | needs `groupId > 0`                                                                                                                                                                                                                                                                                                                  |
+| `document.create`     | documents                | needs `groupId > 0`; with no `uploadedFiles` it generates placeholder text files (`"Test document: <title>"`)                                                                                                                                                                                                                        |
+| `layout.create`       | pages                    | needs `groupId > 0`                                                                                                                                                                                                                                                                                                                  |
+| `webContent.create`   | web content articles     | takes `groupIds`; a scalar `from` reference is accepted and wrapped in a one-element list; the input `count` is per site; returns one item per target site (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites, with `requested = count × groupIds.length` and `count` = total articles |
+| `vocabulary.create`   | vocabularies             | needs `groupId > 0`                                                                                                                                                                                                                                                                                                                  |
+| `category.create`     | categories               | needs `groupId > 0` and a vocabulary                                                                                                                                                                                                                                                                                                 |
+| `mbCategory.create`   | message-board categories | needs `groupId > 0`                                                                                                                                                                                                                                                                                                                  |
+| `mbThread.create`     | message-board threads    | needs `groupId > 0`                                                                                                                                                                                                                                                                                                                  |
+| `mbReply.create`      | replies                  | requires `count`, `threadId`, `body`; has **no** `baseName`                                                                                                                                                                                                                                                                          |
 
 - **`count` is capped per step** and larger values are rejected, never truncated; for `webContent.create` the cap applies to `count × groupIds.length` — see the [count cap](../architecture/backend.md#parameters-batchspec-and-batchspec).
 - Referenced entity IDs follow the shared [input boundary policy](../architecture/backend.md#input-boundary-policy).
@@ -118,31 +118,31 @@ The workflow layer adds its own checks on each step result (`WorkflowStepResult`
 
 A resource command's `toJson` lambda and the matching adapter's item mapper expose **the same fields in the same order**, so a `from` reference resolves identically whichever path created the entity. Add a field to both in the same change.
 
-| Entity | Item fields |
-|---|---|
-| Category | `categoryId`, `groupId`, `vocabularyId`, `name` |
-| Vocabulary | `vocabularyId`, `groupId`, `name` |
-| MBCategory | `categoryId`, `groupId`, `name` |
-| MBThread | `categoryId`, `groupId`, `messageId`, `subject`, `threadId` |
-| MBReply | `body`, `messageId`, `subject` |
-| Organization | `name`, `organizationId` |
-| Role | `name`, `roleId`, `type` |
-| Blogs | `entryId`, `title` |
-| Layout | `friendlyURL`, `layoutId`, `name`, `plid` |
+| Entity       | Item fields                                                 |
+| ------------ | ----------------------------------------------------------- |
+| Category     | `categoryId`, `groupId`, `vocabularyId`, `name`             |
+| Vocabulary   | `vocabularyId`, `groupId`, `name`                           |
+| MBCategory   | `categoryId`, `groupId`, `name`                             |
+| MBThread     | `categoryId`, `groupId`, `messageId`, `subject`, `threadId` |
+| MBReply      | `body`, `messageId`, `subject`                              |
+| Organization | `name`, `organizationId`                                    |
+| Role         | `name`, `roleId`, `type`                                    |
+| Blogs        | `entryId`, `title`                                          |
+| Layout       | `friendlyURL`, `layoutId`, `name`, `plid`                   |
 
 ## Bundled samples
 
 Each sample is one JSON file under `integration-test/src/test/resources/workflow-samples/`. That file is the single source: `WorkflowSampleTemplateSpec` loads it from the classpath, the UI ships a copy in `workflowJsonWorkspace.ts`, and `workflowJsonWorkspace.parity.test.ts` deep-equals the two.
 
-| Sample | Operations | What it demonstrates |
-|---|---|---|
-| `site-and-page` | `site.create`, `layout.create` | Minimal dependency chain |
-| `company-user-organization` | `company.create`, `user.create`, `organization.create` | Independent top-level entities |
-| `vocabulary-and-category` | `site.create`, `vocabulary.create`, `category.create` | A step referencing two earlier steps |
-| `role` | `role.create` | Single site-independent step |
-| `documents` | `site.create`, `document.create` | Placeholder documents and `count: 2` |
-| `blogs-and-web-content` | `site.create`, `blogs.create`, `webContent.create` | Two steps consuming one parent; scalar `groupIds` |
-| `message-boards` | `site.create`, `mbCategory.create`, `mbThread.create`, `mbReply.create` | Longest chain: category → thread → reply |
+| Sample                      | Operations                                                              | What it demonstrates                              |
+| --------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------- |
+| `site-and-page`             | `site.create`, `layout.create`                                          | Minimal dependency chain                          |
+| `company-user-organization` | `company.create`, `user.create`, `organization.create`                  | Independent top-level entities                    |
+| `vocabulary-and-category`   | `site.create`, `vocabulary.create`, `category.create`                   | A step referencing two earlier steps              |
+| `role`                      | `role.create`                                                           | Single site-independent step                      |
+| `documents`                 | `site.create`, `document.create`                                        | Placeholder documents and `count: 2`              |
+| `blogs-and-web-content`     | `site.create`, `blogs.create`, `webContent.create`                      | Two steps consuming one parent; scalar `groupIds` |
+| `message-boards`            | `site.create`, `mbCategory.create`, `mbThread.create`, `mbReply.create` | Longest chain: category → thread → reply          |
 
 Adding a sample: create the fixture first, then the TS copy, then extend the parity test.
 
@@ -164,34 +164,34 @@ Each per-operation tool calls `POST /operations/<operation>` with a plain parame
 
 This table is the single source of truth for per-operation tool names. `WorkflowOpenAPIDocumentBuilder`'s fixed operationId table must match it, and `WorkflowOperationIdCoverageTest` checks coverage and uniqueness.
 
-| Workflow operation | operationId |
-|---|---|
-| `blogs.create` | `createBlogsEntries` |
-| `category.create` | `createCategories` |
-| `company.create` | `createCompanies` |
-| `document.create` | `createDocuments` |
-| `layout.create` | `createLayouts` |
-| `mbCategory.create` | `createMBCategories` |
-| `mbReply.create` | `createMBReplies` |
-| `mbThread.create` | `createMBThreads` |
+| Workflow operation    | operationId           |
+| --------------------- | --------------------- |
+| `blogs.create`        | `createBlogsEntries`  |
+| `category.create`     | `createCategories`    |
+| `company.create`      | `createCompanies`     |
+| `document.create`     | `createDocuments`     |
+| `layout.create`       | `createLayouts`       |
+| `mbCategory.create`   | `createMBCategories`  |
+| `mbReply.create`      | `createMBReplies`     |
+| `mbThread.create`     | `createMBThreads`     |
 | `organization.create` | `createOrganizations` |
-| `role.create` | `createRoles` |
-| `site.create` | `createSites` |
-| `user.create` | `createUsers` |
-| `vocabulary.create` | `createVocabularies` |
-| `webContent.create` | `createWebContents` |
+| `role.create`         | `createRoles`         |
+| `site.create`         | `createSites`         |
+| `user.create`         | `createUsers`         |
+| `vocabulary.create`   | `createVocabularies`  |
+| `webContent.create`   | `createWebContents`   |
 
 HTTP status contract:
 
-| Status | Meaning | Body |
-|---|---|---|
-| 200 | Step succeeded | Step result with `status: SUCCEEDED` |
-| 400 | Request or plan validation failed (for example a missing required parameter) | `errors` list |
-| 400 | Body contains keys absent from the operation descriptor, including `userId` and `companyId` | `errors` list with `UNKNOWN_PARAMETER`, one per unknown key in sorted order |
-| 401 | Guest or unresolvable user; rejected before validation or execution | Authentication challenge |
-| 403 | User fails the [authorization rule](#authentication); rejected before validation or execution | `errors` list with `FORBIDDEN` |
-| 404 | Operation is unknown or has no mapped tool | `errors` list with `OPERATION_UNKNOWN` |
-| 422 | Step failed or adapter threw an exception, including invalid values such as a count out of range | Step result with `status: FAILED` |
+| Status | Meaning                                                                                          | Body                                                                        |
+| ------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| 200    | Step succeeded                                                                                   | Step result with `status: SUCCEEDED`                                        |
+| 400    | Request or plan validation failed (for example a missing required parameter)                     | `errors` list                                                               |
+| 400    | Body contains keys absent from the operation descriptor, including `userId` and `companyId`      | `errors` list with `UNKNOWN_PARAMETER`, one per unknown key in sorted order |
+| 401    | Guest or unresolvable user; rejected before validation or execution                              | Authentication challenge                                                    |
+| 403    | User fails the [authorization rule](#authentication); rejected before validation or execution    | `errors` list with `FORBIDDEN`                                              |
+| 404    | Operation is unknown or has no mapped tool                                                       | `errors` list with `OPERATION_UNKNOWN`                                      |
+| 422    | Step failed or adapter threw an exception, including invalid values such as a count out of range | Step result with `status: FAILED`                                           |
 
 The [count cap](../architecture/backend.md#parameters-batchspec-and-batchspec) is checked during adapter execution, so `count: 0` and a count above the cap return 422, while an omitted required `count` returns 400.
 
