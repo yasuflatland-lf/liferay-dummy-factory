@@ -146,7 +146,7 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		);
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
 	});
 
@@ -154,7 +154,7 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		const result = await planWorkflowJson('/o/ldf-workflow/plan', '');
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
 	});
 
@@ -165,7 +165,7 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		);
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
 	});
 
@@ -221,7 +221,7 @@ describe('workflowJsonWorkspace validation and actions', () => {
 		);
 
 		expect(result.success).toBe(false);
-		expect(result.error).toBeTruthy();
+		expect(!result.success && result.error).toBeTruthy();
 		expect(mockPostJsonResource).not.toHaveBeenCalled();
 	});
 });
