@@ -303,11 +303,49 @@ class WorkflowResourceTest {
 	void planRejectsInvalidParameters(
 		WorkflowParameterDto parameter, List<WorkflowValidationErrorDto> expectedErrors) {
 
-		WorkflowResource resource = _resource(_success(), null);
+		List<Map<String, Object>> calls = new ArrayList<>();
+		WorkflowResource resource = _resource(_success(), null, calls);
 		WorkflowPlanResponseDto response = resource.plan(_request(parameter));
 
 		assertEquals(expectedErrors, response.errors());
 		assertNull(response.plan());
+		assertEquals(List.of(), calls);
+	}
+
+	@Test
+	void planReportsRequestShapeErrorsBeforeWorkflowErrors() {
+		WorkflowResource resource = _resource(_success(), null);
+		WorkflowStepDto first = new WorkflowStepDto(
+			"step-1", "unknown.operation", "idem-1", List.of(), null);
+		WorkflowStepDto second = _request(
+			new WorkflowParameterDto("descripton", "Literal", null)
+		).steps().get(1);
+
+		WorkflowPlanResponseDto response = resource.plan(
+			new WorkflowRequestDto("1.0", "wf-1", Map.of(), List.of(first, second)));
+
+		assertEquals(
+			List.of(
+				new WorkflowValidationErrorDto(
+					"UNKNOWN_PARAMETER", "/steps/1/params/2/name",
+					"Unknown parameter: descripton")),
+			response.errors());
+		assertNull(response.plan());
+
+		WorkflowStepDto corrected = new WorkflowStepDto(
+			second.id(), second.operation(), second.idempotencyKey(),
+			second.params().subList(0, 2), second.onError());
+
+		response = resource.plan(
+			new WorkflowRequestDto("1.0", "wf-1", Map.of(), List.of(first, corrected)));
+
+		assertEquals(
+			List.of(
+				new WorkflowValidationErrorDto(
+					"UNKNOWN_OPERATION", "/steps/0/operation",
+					"Unknown workflow operation: unknown.operation")),
+			response.errors());
+		assertNotNull(response.plan());
 	}
 
 	@ParameterizedTest
