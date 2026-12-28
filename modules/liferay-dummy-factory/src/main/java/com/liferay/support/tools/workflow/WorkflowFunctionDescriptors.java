@@ -172,11 +172,14 @@ final class WorkflowFunctionDescriptors {
 						"userGroupIds", "long[]", false, "User group ids.",
 						List.of()),
 					parameter(
-						"siteRoleIds", "long[]", false, "Site role ids.",
+						"siteRoleIds", "long[]", false,
+						"Site role ids. Requires a site in groupIds or an " +
+							"organization with a site in organizationIds.",
 						List.of()),
 					parameter(
 						"orgRoleIds", "long[]", false,
-						"Organization role ids.", List.of()),
+						"Organization role ids. Requires organizationIds.",
+						List.of()),
 					parameter(
 						"groupIds", "long[]", false, "Site group ids.",
 						List.of()),

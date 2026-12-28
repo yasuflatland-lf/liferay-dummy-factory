@@ -6,12 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.CompanyCreator;
+import com.liferay.support.tools.service.DocumentBatchSpec;
+import com.liferay.support.tools.service.DocumentCreator;
+import com.liferay.support.tools.service.UserBatchSpec;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
 import com.liferay.support.tools.service.WebContentMode;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
+import com.liferay.support.tools.service.usecase.UserCreateUseCase;
+import com.liferay.support.tools.service.usecase.UserItemResult;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
@@ -58,6 +64,71 @@ class ResourceCommandInputTest {
 				new CompanyResourceCommand(), "_companyCreator", creator, data,
 				error),
 			() -> _assertWcmRejected(_data().put("count", count), error));
+	}
+
+	@Test
+	void documentPreservesCommasInUploadedFileArray() throws Exception {
+		_assertUploadedFiles(
+			_data().put(
+				"uploadedFiles",
+				TestJsonObjects.array().put("Q1,Q2.csv").put("c.pdf")),
+			"Q1,Q2.csv", "c.pdf");
+	}
+
+	@Test
+	void documentSplitsScalarUploadedFiles() throws Exception {
+		_assertUploadedFiles(
+			_data().put("uploadedFiles", " a.txt, ,c.pdf "), "a.txt", "c.pdf");
+	}
+
+	@Test
+	void documentPassesEmptyArrayForMissingUploadedFiles() throws Exception {
+		_assertUploadedFiles(_data());
+	}
+
+	@Test
+	void documentRejectsInvalidUploadedFileEntry() throws Exception {
+		_support.assertRejected(
+			new DocumentResourceCommand(), "_documentCreator",
+			_documentCreator(spec -> {}),
+			_data().put("groupId", "20").put(
+				"uploadedFiles", TestJsonObjects.array().put("a.txt").put(" ")),
+			"uploadedFiles entries must be non-blank strings");
+	}
+
+	@Test
+	void userPassesRoleAndTargetIdsUnchanged() throws Exception {
+		UserCreateUseCase useCase = new UserCreateUseCase() {
+
+			@Override
+			public BatchResult<UserItemResult> create(
+				long creatorUserId, long companyId, UserBatchSpec spec,
+				ProgressCallback progress) {
+
+				return _support.capture(
+					() -> {
+						assertArrayEquals(new long[] {12, 11}, spec.organizationIds());
+						assertArrayEquals(new long[] {22, 21}, spec.roleIds());
+						assertArrayEquals(new long[] {32, 31}, spec.siteRoleIds());
+						assertArrayEquals(new long[] {42, 41}, spec.orgRoleIds());
+						assertArrayEquals(new long[] {52, 51}, spec.groupIds());
+					});
+			}
+
+		};
+
+		JSONObject data = TestJsonObjects.object();
+
+		data.put("count", "1");
+		data.put("baseName", "testuser");
+		data.put("organizationIds", TestJsonObjects.array().put(12).put(11));
+		data.put("roleIds", TestJsonObjects.array().put(22).put(21));
+		data.put("siteRoleIds", TestJsonObjects.array().put(32).put(31));
+		data.put("orgRoleIds", TestJsonObjects.array().put(42).put(41));
+		data.put("groupIds", TestJsonObjects.array().put(52).put(51));
+
+		_support.serve(
+			new UserResourceCommand(), "_userCreateUseCase", useCase, data);
 	}
 
 	@Test
@@ -172,6 +243,34 @@ class ResourceCommandInputTest {
 			_data().put("locales", " en_US, ,ja_JP "));
 	}
 
+	@Test
+	void wcmPreservesCommasInLocaleArray() throws Exception {
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(
+				spec -> assertArrayEquals(
+					new String[] {"en_US,ja_JP", "fr_FR"}, spec.locales())),
+			_data().put(
+				"locales", TestJsonObjects.array().put("en_US,ja_JP").put("fr_FR")));
+	}
+
+	@Test
+	void wcmRejectsInvalidLocaleEntry() throws Exception {
+		_assertWcmRejected(
+			_data().put("locales", TestJsonObjects.array().put("en_US").put(42)),
+			"locales entries must be non-blank strings");
+	}
+
+	private void _assertUploadedFiles(JSONObject data, String... expected)
+		throws Exception {
+
+		_support.serve(
+			new DocumentResourceCommand(), "_documentCreator",
+			_documentCreator(
+				spec -> assertArrayEquals(expected, spec.uploadedFiles())),
+			data.put("groupId", "20"));
+	}
+
 	private void _assertWcmRejected(JSONObject data, String error)
 		throws Exception {
 
@@ -202,6 +301,19 @@ class ResourceCommandInputTest {
 		data.put("groupIds", "20");
 
 		return data;
+	}
+
+	private DocumentCreator _documentCreator(Consumer<DocumentBatchSpec> check) {
+		return new DocumentCreator() {
+
+			@Override
+			public BatchResult<FileEntry> create(
+				long userId, DocumentBatchSpec spec, ProgressCallback progress) {
+
+				return _support.capture(() -> check.accept(spec));
+			}
+
+		};
 	}
 
 	private final ResourceCommandTestSupport _support =

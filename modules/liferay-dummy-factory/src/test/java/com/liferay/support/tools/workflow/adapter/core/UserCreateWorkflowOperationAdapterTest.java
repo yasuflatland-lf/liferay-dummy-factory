@@ -1,5 +1,6 @@
 package com.liferay.support.tools.workflow.adapter.core;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -78,6 +79,33 @@ class UserCreateWorkflowOperationAdapterTest {
 			result.items());
 	}
 
+	@Test
+	void executePassesRoleAndTargetIdsUnchanged() throws Throwable {
+		UserItemResult item = new UserItemResult(
+			"testuser-1@liferay.com", "testuser-1", 101L, 0L, null, null);
+		_StubUserCreateUseCase useCase = new _StubUserCreateUseCase(
+			BatchResult.success(1, List.of(item), 0));
+		UserCreateWorkflowOperationAdapter adapter =
+			new UserCreateWorkflowOperationAdapter(useCase);
+
+		WorkflowStepResult result = adapter.execute(
+			new WorkflowExecutionContext(1L),
+			Map.of(
+				"count", 1, "baseName", "testuser",
+				"organizationIds", List.of(12L, 11L),
+				"roleIds", List.of(22L, 21L),
+				"siteRoleIds", List.of(32L, 31L),
+				"orgRoleIds", List.of(42L, 41L),
+				"groupIds", List.of(52L, 51L)));
+
+		assertTrue(result.success());
+		assertArrayEquals(new long[] {12, 11}, useCase._spec.organizationIds());
+		assertArrayEquals(new long[] {22, 21}, useCase._spec.roleIds());
+		assertArrayEquals(new long[] {32, 31}, useCase._spec.siteRoleIds());
+		assertArrayEquals(new long[] {42, 41}, useCase._spec.orgRoleIds());
+		assertArrayEquals(new long[] {52, 51}, useCase._spec.groupIds());
+	}
+
 	@ParameterizedTest
 	@CsvSource(
 		delimiter = '|',
@@ -118,6 +146,7 @@ class UserCreateWorkflowOperationAdapterTest {
 			ProgressCallback progress) {
 
 			assertEquals(_result.requested(), spec.batch().count());
+			_spec = spec;
 
 			return _result;
 		}
@@ -127,6 +156,7 @@ class UserCreateWorkflowOperationAdapterTest {
 		}
 
 		private final BatchResult<UserItemResult> _result;
+		private UserBatchSpec _spec;
 
 	}
 

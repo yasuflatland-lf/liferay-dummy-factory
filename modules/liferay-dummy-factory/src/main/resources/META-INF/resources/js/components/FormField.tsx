@@ -16,9 +16,9 @@ interface FormFieldProps {
 	value: string;
 }
 
-function FieldLabel({field}: {field: FieldDefinition}) {
+function FieldLabel({field, id}: {field: FieldDefinition; id: string}) {
 	return (
-		<label htmlFor={field.name}>
+		<label htmlFor={id}>
 			{translate(field.label)}
 
 			{field.required && (
@@ -49,19 +49,20 @@ function FormField({
 	uploadURL,
 	value,
 }: FormFieldProps) {
+	const id = testId ?? field.name;
 	const resolvedOptions = options || field.options || [];
 
 	if (field.type === 'toggle') {
 		return (
 			<div className="form-group">
-				<label className="toggle-switch" htmlFor={field.name}>
+				<label className="toggle-switch" htmlFor={id}>
 					<input
 						aria-disabled={disabled || undefined}
 						checked={value === 'true'}
 						className="toggle-switch-check"
 						data-testid={testId}
 						disabled={disabled}
-						id={field.name}
+						id={id}
 						onChange={(e) =>
 							onChange(field.name, String(e.target.checked))
 						}
@@ -85,14 +86,14 @@ function FormField({
 
 		return (
 			<div className={`form-group ${error ? 'has-error' : ''}`}>
-				<FieldLabel field={field} />
+				<FieldLabel field={field} id={id} />
 
 				<select
 					aria-disabled={disabled || undefined}
 					className="form-control"
 					data-testid={testId}
 					disabled={disabled}
-					id={field.name}
+					id={id}
 					multiple
 					onChange={(e) => {
 						const selected = Array.from(
@@ -119,14 +120,14 @@ function FormField({
 	if (field.type === 'select') {
 		return (
 			<div className={`form-group ${error ? 'has-error' : ''}`}>
-				<FieldLabel field={field} />
+				<FieldLabel field={field} id={id} />
 
 				<select
 					aria-disabled={disabled || undefined}
 					className="form-control"
 					data-testid={testId}
 					disabled={disabled}
-					id={field.name}
+					id={id}
 					onChange={(e) => onChange(field.name, e.target.value)}
 					value={value}
 				>
@@ -147,14 +148,14 @@ function FormField({
 	if (field.type === 'textarea') {
 		return (
 			<div className={`form-group ${error ? 'has-error' : ''}`}>
-				<FieldLabel field={field} />
+				<FieldLabel field={field} id={id} />
 
 				<textarea
 					aria-disabled={disabled || undefined}
 					className="form-control"
 					data-testid={testId}
 					disabled={disabled}
-					id={field.name}
+					id={id}
 					onChange={(e) => onChange(field.name, e.target.value)}
 					rows={5}
 					value={value}
@@ -184,14 +185,14 @@ function FormField({
 
 	return (
 		<div className={`form-group ${error ? 'has-error' : ''}`}>
-			<FieldLabel field={field} />
+			<FieldLabel field={field} id={id} />
 
 			<input
 				aria-disabled={disabled || undefined}
 				className="form-control"
 				data-testid={testId}
 				disabled={disabled}
-				id={field.name}
+				id={id}
 				onChange={(e) => onChange(field.name, e.target.value)}
 				type={field.type === 'number' ? 'number' : 'text'}
 				value={value}

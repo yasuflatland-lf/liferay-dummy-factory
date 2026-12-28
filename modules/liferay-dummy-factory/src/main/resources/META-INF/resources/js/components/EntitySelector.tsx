@@ -1,4 +1,5 @@
 import {ENTITY_LABELS, EntityType} from '../config/constants';
+import {useRunningEntities} from '../hooks/useRunningEntities';
 import {translate} from '../utils/i18n';
 
 interface EntitySelectorProps {
@@ -14,6 +15,8 @@ function EntitySelector({
 	selected,
 	testId,
 }: EntitySelectorProps) {
+	const {runningEntities} = useRunningEntities();
+
 	return (
 		<nav
 			className="menubar menubar-transparent menubar-vertical-expand-md"
@@ -31,6 +34,14 @@ function EntitySelector({
 							type="button"
 						>
 							{translate(ENTITY_LABELS[entityType])}
+
+							{runningEntities.has(entityType) && (
+								<span className="label label-info ml-1">
+									<span className="label-item label-item-expand">
+										{translate('running')}
+									</span>
+								</span>
+							)}
 						</button>
 					</li>
 				))}
