@@ -31,6 +31,7 @@ import com.liferay.support.tools.service.WebContentCreator;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
 import com.liferay.support.tools.service.usecase.SiteCreateUseCase;
 import com.liferay.support.tools.utils.ProgressCallback;
+import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -59,12 +60,17 @@ class ResourceCommandDefaultsTest {
 
 	@Test
 	void companyDefaultsToActive() throws Exception {
-		_assertCompany(_data(), true);
+		_assertCompany(_data(), true, 1);
 	}
 
 	@Test
 	void companyPassesInactiveToCreator() throws Exception {
-		_assertCompany(_data().put("active", false), false);
+		_assertCompany(_data().put("active", false), false, 1);
+	}
+
+	@Test
+	void companyPassesTrimmedCountToCreator() throws Exception {
+		_assertCompany(_data().put("count", " 5 "), true, 5);
 	}
 
 	@Test
@@ -95,7 +101,12 @@ class ResourceCommandDefaultsTest {
 
 	@Test
 	void mbThreadDefaultsBodyAndFormat() throws Exception {
-		_assertMBThread(_data(), "This is a test message.", "html");
+		_assertMBThread(_data(), 1, "This is a test message.", "html");
+	}
+
+	@Test
+	void mbThreadPassesRootCategoryToCreator() throws Exception {
+		_assertMBThread(_data(), 0, "This is a test message.", "html");
 	}
 
 	@Test
@@ -105,7 +116,7 @@ class ResourceCommandDefaultsTest {
 		data.put("body", "Thread text");
 		data.put("format", "bbcode");
 
-		_assertMBThread(data, "Thread text", "bbcode");
+		_assertMBThread(data, 1, "Thread text", "bbcode");
 	}
 
 	@Test
@@ -162,7 +173,7 @@ class ResourceCommandDefaultsTest {
 	}
 
 	private void _assertCompany(
-			JSONObject data, boolean expectedActive)
+			JSONObject data, boolean expectedActive, int expectedCount)
 		throws Exception {
 
 		CompanyCreator creator = new CompanyCreator() {
@@ -173,7 +184,9 @@ class ResourceCommandDefaultsTest {
 				int maxUsers, boolean active, ProgressCallback progress) {
 
 				return _support.capture(
-					() -> assertEquals(expectedActive, active, "active"));
+					() -> assertAll(
+						() -> assertEquals(expectedActive, active, "active"),
+						() -> assertEquals(expectedCount, count, "count")));
 			}
 
 		};
@@ -233,7 +246,8 @@ class ResourceCommandDefaultsTest {
 	}
 
 	private void _assertMBThread(
-			JSONObject data, String expectedBody, String expectedFormat)
+			JSONObject data, long categoryId, String expectedBody,
+			String expectedFormat)
 		throws Exception {
 
 		MBThreadCreator creator = new MBThreadCreator() {
@@ -246,14 +260,15 @@ class ResourceCommandDefaultsTest {
 				return _support.capture(
 					() -> assertAll(
 						() -> assertEquals(expectedBody, spec.body()),
-						() -> assertEquals(expectedFormat, spec.format())));
+						() -> assertEquals(expectedFormat, spec.format()),
+						() -> assertEquals(categoryId, spec.categoryId())));
 			}
 
 		};
 
 		_support.serve(
 			new MBThreadResourceCommand(), "_mbThreadCreator", creator,
-			data.put("categoryId", "1"));
+			data.put("categoryId", String.valueOf(categoryId)));
 	}
 
 	private void _assertRole(
@@ -373,6 +388,8 @@ class ResourceCommandDefaultsTest {
 
 		JSONObject data = _data();
 
+		data.put("content", "Blog content");
+
 		if (input != null) {
 			data.put("trackbackURLs", input);
 		}
@@ -381,7 +398,7 @@ class ResourceCommandDefaultsTest {
 	}
 
 	private JSONObject _data() {
-		JSONObject data = ResourceCommandTestSupport.json();
+		JSONObject data = TestJsonObjects.object();
 
 		data.put("baseName", "test");
 		data.put("count", "1");

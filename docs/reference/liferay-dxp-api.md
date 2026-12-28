@@ -55,6 +55,10 @@ _groupLocalService.addGroup(
 
 Used by `SiteCreator`.
 
+### Site hierarchy
+
+`GroupLocalService.getGroups(companyId, 0, true)` returns only top-level sites because `0` selects groups with no parent.
+
 ### `UserLocalService.addUserWithWorkflow` — `int type` at position 20
 
 DXP 2026 added a required `int type` between `jobTitle` and `groupIds`. Always pass `UserConstants.TYPE_REGULAR` (1). Any other value (e.g. `0`, `TYPE_GUEST`) creates the user but hides it from Control Panel → Users, which filters on `type == 1`.
@@ -123,7 +127,11 @@ From 2026.Q4 `getCompanyCategories` and `getCompanyCategoriesCount` no longer ex
 
 ### `MBThreadLocalService.getThreads` — `categoryId` is an exact match
 
-`categoryId=0L` returns only root-level threads, not every thread in the group. To list all threads, union the root call with one call per `MBCategoryLocalService.getCategories(groupId)` entry.
+`categoryId=0L` returns only root-level threads. To list all message board threads in a company, run one dynamic query on `MBThread` filtered by `companyId`. Add a `groupId` filter for a single site. Exclude `categoryId = -1` (`MBCategoryConstants.DISCUSSION_CATEGORY_ID`) because it holds comment threads for other assets. `MBThread.getTitle()` holds the root message subject, so no message lookup is needed.
+
+### Document library folder visibility
+
+Children of hidden repository folders have `hidden = false`, so `DLFolderDataListProvider` checks the entire ancestor path.
 
 ### `ServiceContext.setAssetTagNames` — auto-create and group scope
 

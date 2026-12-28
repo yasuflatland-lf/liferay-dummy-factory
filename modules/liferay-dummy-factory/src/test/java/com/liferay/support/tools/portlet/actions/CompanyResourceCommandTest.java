@@ -5,8 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
+import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
-import java.lang.reflect.Proxy;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,31 +31,8 @@ class CompanyResourceCommandTest {
 	}
 
 	private PermissionChecker _permissionChecker(boolean omniadmin) {
-		return PermissionChecker.class.cast(
-			Proxy.newProxyInstance(
-				PermissionChecker.class.getClassLoader(),
-				new Class<?>[] {PermissionChecker.class},
-				(proxy, method, args) -> {
-					if (method.getName().equals("isOmniadmin")) {
-						return omniadmin;
-					}
-
-					Class<?> returnType = method.getReturnType();
-
-					if (returnType == boolean.class) {
-						return false;
-					}
-
-					if (returnType == int.class) {
-						return 0;
-					}
-
-					if (returnType == long.class) {
-						return 0L;
-					}
-
-					return null;
-				}));
+		return TestModelProxyUtil.proxy(
+			PermissionChecker.class, Map.of("isOmniadmin", omniadmin));
 	}
 
 }
