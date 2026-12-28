@@ -81,6 +81,7 @@ const DOCUMENTS_CONFIG: EntityFormConfig = {
 		{
 			advanced: true,
 			defaultValue: '',
+			dependsOn: {field: 'groupId', paramName: 'groupId'},
 			label: 'upload-template-files',
 			name: 'uploadedFiles',
 			required: false,
