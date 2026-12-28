@@ -87,7 +87,9 @@ class WorkflowFunctionFactoryTest {
 		WorkflowStepResult result = workflowFunction.executor().execute(
 			new WorkflowStepExecutionRequest(
 				"w-1", "s-1", "webContent.create", "idem-1",
-				Map.of("count", 3, "baseName", "Article", "groupIds", List.of(201L)),
+				Map.of(
+					"count", 3, "baseName", "Article", "baseArticle", "body",
+					"groupIds", List.of(201L)),
 				new DefaultWorkflowExecutionContext(Map.of(), 1001L, 2002L)));
 
 		assertTrue(result.success());
