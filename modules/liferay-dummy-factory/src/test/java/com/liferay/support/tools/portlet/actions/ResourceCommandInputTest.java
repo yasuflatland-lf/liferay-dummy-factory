@@ -80,6 +80,35 @@ class ResourceCommandInputTest {
 	}
 
 	@Test
+	void wcmRejectsCommaOnlyGroupIdsDespiteLegacyGroupId() throws Exception {
+		_assertWcmRejected(
+			_data().put("groupIds", " , ").put("groupId", "20"),
+			"groupIds must contain at least one positive group id");
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {"  "})
+	void wcmUsesLegacyGroupIdForMissingOrBlankGroupIds(String groupIds)
+		throws Exception {
+
+		JSONObject data = _data().put("groupId", "20");
+
+		if (groupIds == null) {
+			data.remove("groupIds");
+		}
+		else {
+			data.put("groupIds", groupIds);
+		}
+
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(
+				spec -> assertArrayEquals(new long[] {20}, spec.groupIds())),
+			data);
+	}
+
+	@Test
 	void wcmDropsBlankGroupIdTokens() throws Exception {
 		_support.serve(
 			new WcmResourceCommand(), "_webContentCreator",

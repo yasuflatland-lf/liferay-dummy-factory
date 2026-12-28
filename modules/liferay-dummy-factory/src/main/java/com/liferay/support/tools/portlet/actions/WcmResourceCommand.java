@@ -125,14 +125,14 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 			return groupIds;
 		}
 
-		long[] groupIds = Arrays.stream(
-			ResourceCommandUtil.splitValues(data.getString("groupIds"), ",")
-		).mapToLong(
-			this::_parseGroupId
-		).toArray();
+		String groupIdsCsv = data.getString("groupIds");
 
-		if (groupIds.length > 0) {
-			return groupIds;
+		if (!groupIdsCsv.isBlank()) {
+			return Arrays.stream(
+				ResourceCommandUtil.splitValues(groupIdsCsv, ",")
+			).mapToLong(
+				this::_parseGroupId
+			).toArray();
 		}
 
 		long legacyGroupId = GetterUtil.getLong(data.getString("groupId"));
