@@ -21,14 +21,14 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 
 | Path | Role |
 |---|---|
-| `App.tsx` | Two tabs: **Create entities** (per-entity forms) and **Workflow JSON** |
+| `App.tsx` | Manages the **Create entities** and **Workflow JSON** tabs and tracks visited entities |
 | `config/constants.ts` | `ENTITY_TYPES`, `APP_TABS`, `MAX_COUNT` |
 | `config/entities.ts` | One `EntityFormConfig` per entity: fields, labels, endpoints |
 | `components/EntityForm.tsx` | Renders a form from its config, derives `data-testid`s, submits |
 | `components/FormField.tsx`, `DynamicSelect.tsx`, `FileUploadArea.tsx` | Field widgets |
 | `components/ResultAlert.tsx`, `ProgressBar.tsx` | Result and progress display |
 | `components/WorkflowJsonEditor.tsx` and `WorkflowJson*` | Workflow JSON tab |
-| `hooks/` | `useFormState`, `useApiData`, `useProgress` |
+| `hooks/` | `useFormState`, `useApiData`, `useProgress`, `useRunningEntities`, `useRunningEntitiesState` |
 | `utils/api.ts` | Transport (`postResource`, `postJsonResource`, `parseResponse`) |
 | `utils/workflowJsonSchema.ts`, `workflowJsonWorkspace.ts` | Schema loading / Ajv validation, sample workflows |
 
@@ -55,6 +55,14 @@ Do not combine `visibleWhen` and `disabledWhen` on the same trigger: if a field 
 A field without a data source can also declare `dependsOn` when its value depends on the parent. Example: document uploads belong to the selected site.
 
 Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.target.checked))`, so `formData.fakerEnable` is `'true'`/`'false'`. `isFieldDisabled` compares with `String(...)` on both sides, so configs may write `value: true`; any new comparator must survive the same round-trip.
+
+### Switching entities and tabs
+
+Each form mounts on its first visit. Switching entities or tabs hides the form but keeps it mounted, so inputs, progress and results survive the switch. Several forms can have fields with the same name. Each control uses its entity-specific test ID as its HTML ID so its label targets the right control.
+
+`App` holds the set of running entities in `RunningEntitiesContext`. Each form sets its flag while submitting and clears it when the run ends or the form unmounts. The selector shows **Running** beside each flagged entity.
+
+Returning to a form keeps its loaded select options. Reload the page to refresh them. Dependent selects also update when their parent value changes. A success alert still dismisses itself after its timeout while hidden. Reloading the page clears all form state.
 
 ### Entity form submission and uploads
 

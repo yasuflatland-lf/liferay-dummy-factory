@@ -25,6 +25,7 @@ function DynamicSelect({
 	testId,
 	value,
 }: DynamicSelectProps) {
+	const id = testId ?? field.name;
 	const enabled = !field.dependsOn || Boolean(dependsOnValue);
 
 	const extraParams = field.dependsOn
@@ -40,13 +41,13 @@ function DynamicSelect({
 	if (!enabled) {
 		return (
 			<div className="form-group">
-				<label htmlFor={field.name}>{translate(field.label)}</label>
+				<label htmlFor={id}>{translate(field.label)}</label>
 
 				<select
 					className="form-control"
 					data-testid={testId}
 					disabled
-					id={field.name}
+					id={id}
 				>
 					<option>{translate('please-select-parent-first')}</option>
 				</select>
@@ -57,7 +58,7 @@ function DynamicSelect({
 	if (loading) {
 		return (
 			<div className="form-group">
-				<label htmlFor={field.name}>{translate(field.label)}</label>
+				<label htmlFor={id}>{translate(field.label)}</label>
 
 				<div className="loading-animation loading-animation-sm" />
 			</div>
@@ -67,7 +68,7 @@ function DynamicSelect({
 	if (apiError) {
 		return (
 			<div className="form-group">
-				<label htmlFor={field.name}>{translate(field.label)}</label>
+				<label htmlFor={id}>{translate(field.label)}</label>
 
 				<div className="alert alert-danger">{apiError}</div>
 			</div>
