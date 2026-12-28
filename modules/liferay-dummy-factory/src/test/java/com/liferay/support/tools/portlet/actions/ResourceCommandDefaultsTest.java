@@ -31,6 +31,7 @@ import com.liferay.support.tools.service.WebContentCreator;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
 import com.liferay.support.tools.service.usecase.SiteCreateUseCase;
 import com.liferay.support.tools.utils.ProgressCallback;
+import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -373,6 +374,8 @@ class ResourceCommandDefaultsTest {
 
 		JSONObject data = _data();
 
+		data.put("content", "Blog content");
+
 		if (input != null) {
 			data.put("trackbackURLs", input);
 		}
@@ -381,7 +384,7 @@ class ResourceCommandDefaultsTest {
 	}
 
 	private JSONObject _data() {
-		JSONObject data = ResourceCommandTestSupport.json();
+		JSONObject data = TestJsonObjects.object();
 
 		data.put("baseName", "test");
 		data.put("count", "1");

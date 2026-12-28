@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -93,7 +94,7 @@ class ResourceCommandUtilTest {
 	}
 
 	private JSONObject _data(String value) {
-		JSONObject data = ResourceCommandTestSupport.json();
+		JSONObject data = TestJsonObjects.object();
 
 		if (value != null) {
 			data.put("key", value);

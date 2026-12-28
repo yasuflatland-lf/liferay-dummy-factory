@@ -1,6 +1,8 @@
 package com.liferay.support.tools.portlet.actions;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
@@ -32,30 +34,9 @@ import java.util.Map;
 
 class ResourceCommandTestSupport {
 
-	static JSONObject json() {
-		JSONObject delegate = TestJsonObjects.object();
-
-		return _proxy(
-			JSONObject.class,
-			(proxy, method, args) -> {
-				if (method.getName().equals("getString") &&
-					!delegate.has((String)args[0])) {
-
-					return (args.length == 1) ? "" : args[1];
-				}
-
-				Object result = method.invoke(delegate, args);
-
-				return (result == delegate) ? proxy : result;
-			});
-	}
-
 	<T> BatchResult<T> capture(Runnable assertions) {
 		// Run assertions outside the template's catch (Throwable) block.
 		_assertions = assertions;
-
-		// Interrupt the sleep in ProgressManager.finish().
-		Thread.currentThread().interrupt();
 
 		return BatchResult.failure(1, List.of(), 0, "Test stub created no items");
 	}
@@ -73,6 +54,34 @@ class ResourceCommandTestSupport {
 			MVCResourceCommand command, String creatorField, Object creator,
 			JSONObject data)
 		throws Exception {
+
+		String response = _serve(command, creatorField, creator, data);
+
+		assertNotNull(
+			_assertions,
+			() -> command.getClass().getSimpleName() +
+				" did not reach the Creator stub. Response: " + response);
+
+		_assertions.run();
+	}
+
+	void assertRejected(
+			MVCResourceCommand command, String creatorField, Object creator,
+			JSONObject data, String error)
+		throws Exception {
+
+		String response = _serve(command, creatorField, creator, data);
+
+		assertNull(_assertions, "Rejected request reached the Creator");
+		assertEquals("{error=" + error + ", success=false}", response);
+	}
+
+	private String _serve(
+			MVCResourceCommand command, String creatorField, Object creator,
+			JSONObject data)
+		throws Exception {
+
+		_assertions = null;
 
 		HttpServletRequest servletRequest = TestModelProxyUtil.proxy(
 			HttpServletRequest.class, Map.of("getParameter", data.toString()));
@@ -115,7 +124,8 @@ class ResourceCommandTestSupport {
 			JSONFactory.class,
 			(proxy, method, args) -> switch (method.getName()) {
 				case "createJSONArray" -> TestJsonObjects.array();
-				case "createJSONObject" -> (args == null) ? json() : data;
+				case "createJSONObject" ->
+					(args == null) ? TestJsonObjects.object() : data;
 				default -> throw new UnsupportedOperationException(
 					method.getName());
 			});
@@ -133,6 +143,9 @@ class ResourceCommandTestSupport {
 
 		try {
 			field.set(null, factory);
+
+			// Interrupt the sleep in ProgressManager.finish().
+			Thread.currentThread().interrupt();
 			serve.invoke(command, request, response);
 		}
 		finally {
@@ -141,13 +154,7 @@ class ResourceCommandTestSupport {
 			ProgressTrackerThreadLocal.setProgressTracker(previousTracker);
 		}
 
-		assertNotNull(
-			_assertions,
-			() -> command.getClass().getSimpleName() +
-				" did not reach the Creator stub. Response: " +
-					output.toString(StandardCharsets.UTF_8));
-
-		_assertions.run();
+		return output.toString(StandardCharsets.UTF_8);
 	}
 
 	private static <T> T _proxy(Class<T> type, InvocationHandler handler) {
