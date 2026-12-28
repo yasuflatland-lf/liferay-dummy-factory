@@ -196,9 +196,8 @@ class SiteCreationSpec extends BaseLiferaySpec {
 		createdSiteIds << createdGroupId
 
 		then: 'each layout set is linked to the pre-created prototype uuid'
-		// LayoutSetService does not expose getLayoutSet via JSONWS, so the
-		// SiteCreator now echoes back the linked prototype uuids on its
-		// response payload. See SiteCreator#create.
+		// LayoutSetService does not expose getLayoutSet via JSONWS, so check
+		// the linked prototype UUIDs returned by SiteCreateUseCase._toItemResult.
 		(created.publicLayoutSetPrototypeUuid as String) == expectedPublicUuid
 		(created.privateLayoutSetPrototypeUuid as String) == expectedPrivateUuid
 	}
@@ -227,9 +226,8 @@ class SiteCreationSpec extends BaseLiferaySpec {
 		(response.count as Integer) == 1
 
 		when: 'collect created child site id and parent metadata from response'
-		// SiteCreator echoes back inheritContent and parentGroupId so we do
-		// not need to round-trip through group/get-group, which
-		// would not expose inheritContent on the default Group JSON view.
+		// The default Group JSON view omits inheritContent, so check it and
+		// parentGroupId in the response from SiteCreateUseCase._toItemResult.
 		Map created = (response.items as List).first() as Map
 		Long childGroupId = created.groupId as Long
 		createdSiteIds << childGroupId
