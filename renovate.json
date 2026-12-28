@@ -32,9 +32,13 @@
       "automerge": false
     },
     {
-      "description": "Spock 2.4-groovy-5.0 refuses to compile on Groovy 6 (#148); stay on Groovy 5.x until a matching Spock build exists",
-      "matchPackageNames": ["org.apache.groovy:groovy", "org.apache.groovy:groovy-json"],
-      "allowedVersions": "<6.0.0"
+      "description": "The Groovy major must match the -groovy-N.0 suffix of the Spock pin. Otherwise Gradle silently resolves Groovy to the version Spock requests. Change both numbers by hand in the same commit.",
+      "matchPackageNames": [
+        "org.apache.groovy:groovy",
+        "org.apache.groovy:groovy-json",
+        "org.spockframework:spock-core"
+      ],
+      "allowedVersions": "/^6\\.\\d+\\.\\d+$|-groovy-6\\.0$/"
     },
     {
       "description": "The Liferay Workspace plugin must move together with the target platform",
