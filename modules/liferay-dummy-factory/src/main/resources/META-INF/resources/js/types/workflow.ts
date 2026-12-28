@@ -5,14 +5,12 @@ export interface WorkflowValidationError {
 }
 
 export interface WorkflowOnErrorPolicy {
-	policy: string;
+	policy?: 'FAIL_FAST';
 }
 
-export interface WorkflowParameter {
-	from?: string;
-	name: string;
-	value?: unknown;
-}
+export type WorkflowParameter =
+	| {from?: never; name: string; value: unknown}
+	| {from: string; name: string; value?: never};
 
 export interface WorkflowStepInput {
 	id: string;

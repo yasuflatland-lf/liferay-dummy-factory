@@ -444,11 +444,16 @@ export function resultToneFor(
 
 	const {execution, errors} = data as Partial<WorkflowExecuteResponse>;
 
-	if (action === 'execute' && execution?.status === 'FAILED') {
+	const hasErrors = Array.isArray(errors) && errors.length > 0;
+
+	if (
+		action === 'execute' &&
+		(execution?.status === 'FAILED' || (!execution && hasErrors))
+	) {
 		return 'danger';
 	}
 
-	return Array.isArray(errors) && errors.length > 0 ? 'warning' : 'success';
+	return hasErrors ? 'warning' : 'success';
 }
 
 export function getWorkflowJsonSamples(): WorkflowJsonSample[] {

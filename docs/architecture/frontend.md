@@ -4,11 +4,11 @@ The React UI that runs inside the Control Panel portlet. Coding rules for this a
 
 ## Build: esbuild for the bundle, Vitest for tests
 
-Source lives in `src/main/resources/META-INF/resources/js/` (TypeScript + React, no `import React` — the automatic JSX runtime is on). Two independent toolchains use it:
+The TypeScript files in `src/main/resources/META-INF/resources/js/` omit `import React`. Production uses the classic JSX transform. The banner in `modules/liferay-dummy-factory/scripts/build.mjs` imports React for the bundle. Only Vitest uses the automatic JSX runtime through `@vitejs/plugin-react`.
 
 | Purpose | Tool | Entry |
 |---|---|---|
-| Production bundle | esbuild via `modules/liferay-dummy-factory/scripts/build.mjs` | `yarn build` (run by the Workspace build) |
+| Production bundle | esbuild via `build.mjs` | `yarn build` (run by the Workspace build) |
 | Unit tests | Vitest + jsdom | `yarn test` |
 
 `build.mjs` produces what Liferay's loader expects: an ESM bundle at `__liferay__/index.js` with `react`/`react-dom` redirected to the portal's shared copies, an AMD bridge `index.js` that calls `Liferay.Loader.define()`, and `package.json` / `manifest.json` (`{esModule: true, useESM: true}`). `bnd.bnd` `-includeresource` copies these into the JAR. The entry point comes from `modules/liferay-dummy-factory/node-scripts.config.js`, which the custom build reads directly.
@@ -35,7 +35,7 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 ### Server communication
 
 - Entity forms post to the resource URLs that `view.jsp` passes in `actionResourceURLs`, with `credentials: 'include'`. GET sends parameters in the query string; POST sends `application/x-www-form-urlencoded` with the JSON payload in a `data` parameter.
-- Workflow actions post JSON to `/o/ldf-workflow/*`. Every `fetch` to a Liferay `/o/<app>/…` JAX-RS path must send **both** `credentials: 'include'` and `headers: {'x-csrf-token': Liferay.authToken}` (or `?p_auth=`). With the session cookie alone, PortalRealm answers 401 — the on-mount schema fetch then fails silently and every workflow button stays disabled. `test/js/utils/workflowJsonSchema.test.ts` locks both options.
+- Workflow actions post JSON to `/o/ldf-workflow/*`. Every `fetch` to a Liferay `/o/<app>/…` JAX-RS path must send **both** `credentials: 'include'` and `headers: {'x-csrf-token': Liferay.authToken}` (or `?p_auth=`). With the session cookie alone, PortalRealm returns 401. The schema fetch then fails. See the [Workflow JSON tab](#workflow-json-tab) for how the editor recovers. `test/js/utils/workflowJsonSchema.test.ts` locks both options.
 - For non-2xx responses, `parseResponse` returns nonblank string messages from `errors[].message`, joined by newlines, or `Server error: <status>` if the body is empty, non-JSON or has no usable messages. For successful HTTP responses, it treats the payload as failed when `data.success === false || data.error` — both checks, because the two fields are independent. A payload failure passes the full payload through (`ApiResponse<T>` failure carries `data?: T`) so partial batches can be rendered without another request.
 
 ### Form field dependencies
@@ -46,7 +46,7 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 |---|---|---|---|
 | `dependsOn: {field, paramName}` | data | `DynamicSelect` sends no request until the parent has a value. It then fetches options from `/ldf/data` with that value as a parameter. | categories filtered by the selected site |
 | `visibleWhen: {field, value}` | existence | Field is removed from the DOM unless the control matches | structure id only when `createContentsType === '2'` |
-| `disabledWhen: {field, value}` | interactivity | Field stays but is disabled when the control matches | `fakerEnable` and `body` disable each other |
+| `disabledWhen: {field, value}` | interactivity | Field stays but is disabled when the control matches | Enabling `fakerEnable` disables `body` |
 
 When a field's value changes, `useFormState` clears the values and errors of all fields that depend on it through `dependsOn`, directly or indirectly. If a dependent has a `defaultValue`, the hook resets its value to `String(defaultValue)`. Setting the same value again changes nothing, including the field's own error.
 
@@ -71,14 +71,14 @@ Practical rule: prefer passing keys through variables (the entity configs do); a
 
 ## Workflow JSON tab
 
-The editor is a thin client of the server contract ([workflow-api](../reference/workflow-api.md)).
+The editor is a thin client of the server contract ([workflow-api](../reference/workflow-api.md)). It mounts when the user first opens the Workflow JSON tab. Switching tabs hides the editor but keeps it mounted. A running execution and its result survive tab changes. Reloading the page loses that state.
 
-- **Schema comes from the server.** `GET /o/ldf-workflow/schema` is fetched on mount and compiled with Ajv (`import Ajv2020 from 'ajv/dist/2020'` — the default `ajv` export does not know draft 2020-12). There is no static schema file. The client caches only successful loads. After a failure, the next validation fetches the schema again. The editor reads the load status only on mount, so after a failed load the alert stays and Plan/Execute stay disabled until the editor is remounted (switch tabs or reload). The client must not add required fields the server does not require (e.g. `workflowId` is optional). The TypeScript `WorkflowRequestPayload` in `types/workflow.ts` is maintained by hand against `WorkflowResource._schemaDocument()`; change both together.
+- **Schema comes from the server.** `GET /o/ldf-workflow/schema` is fetched on mount and compiled with Ajv (`import Ajv2020 from 'ajv/dist/2020'` — the default `ajv` export does not know draft 2020-12). There is no static schema file. The client caches only successful loads. If the fetch fails, the editor shows a "Schema is unavailable" alert and logs the error to the console. Plan and Execute stay disabled. Load sample still works. A non-empty edit or a sample load retries the fetch, even when the user loads the same sample again. A successful retry clears the alert and enables Plan and Execute without remounting the editor. The client must not add required fields the server does not require (e.g. `workflowId` is optional). The TypeScript `WorkflowRequestPayload` in `types/workflow.ts` is maintained by hand against `WorkflowResource._schemaDocument()`; change both together.
 - **Blank until the user loads a sample.** If the editor started pre-filled, the "load sample" action would be a no-op on first render and tests could not observe it. The selected sample is client-side metadata and is never sent.
-- **Actions.** *Plan* (`/plan`) and *Execute* (`/execute`) go through the JSON transport (`postJsonResource`), not the form transport, and unit tests click each button so a missing handler import fails in Vitest rather than as a Playwright timeout. Both run Ajv first; there is no separate Validate button. Buttons are disabled while the schema is loading or failed, while a request is in flight, or when the resource URL is missing.
-- **One result pane.** Ajv errors and server responses share one `role="status" aria-live="polite"` region with a source badge (`Ajv` / `Plan` / `Execute` / `Load`). Details are collapsed behind a toggle.
-- **Result tone.** The editor shows danger for any non-2xx response or transport failure. It also shows danger if `parseResponse` rejects a 2xx response, including when `success === false` or `error` is truthy. For accepted responses, `resultToneFor` returns danger when Execute reports `execution.status === 'FAILED'`. Otherwise, it returns warning for a non-empty `errors` array and success in all other cases.
-- **Live validity.** `liveValidity: 'empty' | 'invalid' | 'ok'` is recomputed 300 ms after typing stops and only drives the textarea's `is-invalid` class (`'empty'` never shows red). Typing clears the current result only when that result came from Ajv.
+- **Actions.** *Plan* (`/plan`) and *Execute* (`/execute`) go through the JSON transport (`postJsonResource`), not the form transport, and unit tests click each button so a missing handler import fails in Vitest rather than as a Playwright timeout. Both run Ajv first; there is no separate Validate button. Each needs a loaded schema and its resource URL. Only one action runs at a time: the editor takes a guard and clears the previous result before the Ajv validation starts. Plan, Execute and Load sample are disabled until the run ends.
+- **One result pane.** Ajv errors and server responses share a live region. It stays mounted so screen readers can announce new results. Starting an action clears only its contents. The placeholder sits outside the region so it stays silent. Each result has a source badge (`Ajv` / `Plan` / `Execute` / `Load`). Details are collapsed behind a toggle.
+- **Result tone.** The editor shows danger for any non-2xx response or transport failure. It also shows danger if `parseResponse` rejects a 2xx response, including when `success === false` or `error` is truthy. For accepted responses, `resultToneFor` returns danger when Execute reports `execution.status === 'FAILED'`. Execute also shows danger for `execution: null` with errors because nothing ran. Otherwise, it returns warning for a non-empty `errors` array and success in all other cases.
+- **Live validity.** `liveValidity: 'empty' | 'invalid' | 'ok'` is recomputed 300 ms after typing stops. An invalid value adds the textarea's `is-invalid` class. The textarea sets `aria-invalid` when `liveValidity` is `invalid` or the result comes from Ajv. Typing clears the current result only when that result came from Ajv.
 
 ARIA carriers (each attribute has one job):
 
@@ -88,4 +88,4 @@ ARIA carriers (each attribute has one job):
 | Toolbar | `role="toolbar"` + `aria-label` |
 | Textarea | `aria-invalid` (live invalid or Ajv result), `aria-describedby="workflow-json-result-panel"` only while the result is Ajv-sourced, `readOnly` while busy |
 | Progress bar | `aria-hidden="true"` (decorative, prevents double announcements) |
-| Result pane | `role="status" aria-live="polite"` |
+| Result pane | Persistent `role="status" aria-live="polite"` region. The placeholder is a sibling of the empty region. |

@@ -42,7 +42,7 @@ Entity tabs use the **raw** enum value: `entity-selector-${entityType}` → `ent
 | `workflow-json-textarea` | Editor |
 | `workflow-json-progress` | Decorative progress bar (`aria-hidden`; wait with `ATTACHED`) |
 | `workflow-json-result-placeholder` | Empty state before any result |
-| `workflow-json-result-panel` | Result region (`role="status"`); AND `.alert-success` / `.alert-danger` |
+| `workflow-json-result-panel` | Result alert inside the `role="status"` region. Check for `.alert-success` / `.alert-danger` |
 | `workflow-json-result-source` | Source badge (`Ajv` / `Plan` / `Execute` / `Load`, CSS-uppercased — read with `textContent()`) |
 | `workflow-json-result-title`, `-summary`, `-errors`, `-body` | Parts of the result |
 | `workflow-json-result-toggle-details` | Expands the full response |

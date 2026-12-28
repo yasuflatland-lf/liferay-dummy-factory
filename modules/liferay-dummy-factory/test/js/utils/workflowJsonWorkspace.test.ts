@@ -103,9 +103,11 @@ describe('workflowJsonWorkspace samples', () => {
 			'blogs-and-web-content',
 			'message-boards',
 		]);
-		expect(Liferay.Language.get(samples[2].descriptionKey)).toBe(
-			'Create a vocabulary, then a category.'
-		);
+
+		const description = Liferay.Language.get(samples[2].descriptionKey);
+
+		expect(description).not.toBe(samples[2].descriptionKey);
+		expect(description).toBe('Create a vocabulary, then a category.');
 
 		const messageBoardsSample = samples.find(
 			(s) => s.id === 'message-boards'
@@ -256,8 +258,8 @@ describe('resultToneFor', () => {
 			'danger',
 		],
 		['execute', {errors: []}, 'success'],
-		['execute', {errors: ['warning']}, 'warning'],
-		['execute', {execution: null, errors: ['x']}, 'warning'],
+		['execute', {errors: ['warning']}, 'danger'],
+		['execute', {execution: null, errors: ['x']}, 'danger'],
 		['execute', {execution: {status: 'SUCCEEDED'}}, 'success'],
 		['execute', null, 'success'],
 		['execute', undefined, 'success'],
