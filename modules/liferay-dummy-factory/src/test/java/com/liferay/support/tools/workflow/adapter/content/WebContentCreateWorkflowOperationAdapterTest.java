@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.support.tools.service.BatchResult;
@@ -21,6 +22,41 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class WebContentCreateWorkflowOperationAdapterTest {
+
+	@Test
+	void executePassesUppercaseNeverExpireToSpec() throws Throwable {
+		_StubWebContentCreator creator = new _StubWebContentCreator();
+		WebContentCreateWorkflowOperationAdapter adapter =
+			new WebContentCreateWorkflowOperationAdapter(null, creator);
+
+		for (String flag : List.of("FALSE", "TRUE")) {
+			adapter.execute(
+				new WorkflowExecutionContext(41L),
+				Map.of(
+					"count", 3, "baseName", "Article", "groupIds", List.of(201L),
+					"locales", List.of("en_US"), "neverExpire", flag));
+
+			assertEquals("TRUE".equals(flag), creator._spec.neverExpire());
+		}
+	}
+
+	@Test
+	void executeRejectsFractionalGroupIdBeforeCreation() {
+		_StubWebContentCreator creator = new _StubWebContentCreator();
+		WebContentCreateWorkflowOperationAdapter adapter =
+			new WebContentCreateWorkflowOperationAdapter(null, creator);
+
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> adapter.execute(
+				new WorkflowExecutionContext(41L),
+				Map.of(
+					"count", 3, "baseName", "Article", "groupIds", List.of(20123.9),
+					"locales", List.of("en_US"))));
+
+		assertEquals("groupIds must be an integer", exception.getMessage());
+		assertNull(creator._spec);
+	}
 
 	@Test
 	void executePreservesPerSiteItemsWithTotalArticleCount() throws Throwable {
