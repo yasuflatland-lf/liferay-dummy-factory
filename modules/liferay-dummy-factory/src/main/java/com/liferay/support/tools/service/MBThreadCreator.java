@@ -1,8 +1,6 @@
 package com.liferay.support.tools.service;
 
-import com.liferay.message.boards.model.MBCategory;
 import com.liferay.message.boards.model.MBMessage;
-import com.liferay.message.boards.service.MBCategoryLocalService;
 import com.liferay.message.boards.service.MBMessageLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalService;
@@ -38,16 +36,8 @@ public class MBThreadCreator {
 		_companyScopedIds.group(companyId, "groupId", groupId);
 
 		if (categoryId != 0) {
-			_companyScopedIds.mbCategory(companyId, "categoryId", categoryId);
-
-			MBCategory category = _mbCategoryLocalService.getMBCategory(
-				categoryId);
-
-			if (category.getGroupId() != groupId) {
-				throw new IllegalArgumentException(
-					"categoryId " + categoryId + " does not belong to groupId " +
-						groupId);
-			}
+			_companyScopedIds.mbCategory(
+				companyId, groupId, "categoryId", categoryId);
 		}
 
 		String userName = _userLocalService.getUser(userId).getFullName();
@@ -72,9 +62,6 @@ public class MBThreadCreator {
 
 	@Reference
 	private CompanyScopedIds _companyScopedIds;
-
-	@Reference
-	private MBCategoryLocalService _mbCategoryLocalService;
 
 	@Reference
 	private MBMessageLocalService _mbMessageLocalService;

@@ -130,28 +130,35 @@ class MBThreadCreatorTest {
 	}
 
 	private void _wireCategory(long groupId) throws Exception {
+		CompanyScopedIds ids = new CompanyScopedIds();
+
 		inject(
 			_creator, "_companyScopedIds",
 			new AcceptingIds() {
 
 				@Override
-				public void mbCategory(long companyId, String parameter, long id) {
+				public void mbCategory(
+						long companyId, long groupId, String parameter, long id) {
+
 					assertEquals(10L, companyId);
 					assertEquals("categoryId", parameter);
 					assertEquals(40L, id);
 					_events.add("scope");
+
+					ids.mbCategory(companyId, groupId, parameter, id);
 				}
 
 			});
 		injectProxy(
-			_creator, "_mbCategoryLocalService",
+			ids, "_mbCategoryLocalService",
 			(proxy, method, args) -> {
-				assertEquals("getMBCategory", method.getName());
+				assertEquals("fetchMBCategory", method.getName());
 				assertEquals(40L, args[0]);
 				_events.add("get");
 
 				return TestModelProxyUtil.proxy(
-					MBCategory.class, Map.of("getGroupId", groupId));
+					MBCategory.class,
+					Map.of("getCompanyId", 10L, "getGroupId", groupId));
 			});
 	}
 
