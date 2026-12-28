@@ -213,10 +213,12 @@ class DocumentFunctionalSpec extends BaseLiferaySpec {
 		when:
 		List otherEntries = _folderEntries(createdSiteIds.first(), otherFolderId)
 		List guestEntries = _folderEntries(guestGroupId, 0)
+		List guestEntriesInOtherFolder = _folderEntries(guestGroupId, otherFolderId)
 
 		then:
 		otherEntries.isEmpty()
 		!guestEntries.any { it.title.startsWith(baseName) }
+		guestEntriesInOtherFolder.isEmpty()
 	}
 
 	private long _createFolder(long groupId, String name, long parentId = 0) {
