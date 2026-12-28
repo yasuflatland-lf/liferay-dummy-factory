@@ -80,7 +80,16 @@ class CompanyFunctionalSpec extends BaseLiferaySpec {
 
 		then: 'the resource returns the numbered web id'
 		assert result.error == null : "company creation failed: ${result}"
+		result.containsKey('success')
+		result.containsKey('count')
+		result.containsKey('requested')
+		result.containsKey('skipped')
+		result.containsKey('items')
 		result.success == true
+		result.count == COMPANY_COUNT
+		result.requested == COMPANY_COUNT
+		result.skipped == 0
+		(result.items[0].companyId as Long) > 0
 		result.items*.webId == ["1-${COMPANY_WEB_ID}" as String]
 
 		and: 'success alert appears'
