@@ -83,7 +83,7 @@ Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`, `steps.createS
 | `execution` | `null` when validation failed, otherwise a `WorkflowExecutionResult` with one result per step |
 | `errors` | empty when validation passed, otherwise structured validation errors |
 
-A step's `result` follows the [batch response contract](../architecture/backend.md#batch-response-contract) only when the adapter returns a result, including a reported failure. If parameter resolution or the adapter throws, the step has `error.code` set to `STEP_EXECUTION_FAILED` and `result` is `null`. Steps with status `NOT_EXECUTED` have both `result` and `error` set to `null`.
+A step's `result` follows the [batch response contract](../architecture/backend.md#batch-response-contract) only when the adapter returns a result, including a reported failure. If parameter resolution or the adapter throws, the step has `error.code` set to `STEP_EXECUTION_FAILED` and `result` is `null`. A Java `Error` escapes the engine instead, so the request returns no execution response. Steps with status `NOT_EXECUTED` have both `result` and `error` set to `null`.
 
 The engine's `WorkflowStepResult` enforces the three rules of that contract, but accepts `requested == 0`. `count` need not equal the number of `items` because `webContent.create` returns one item per site (see the `WebContentCreator` exception in the [batch response contract](../architecture/backend.md#batch-response-contract)).
 
