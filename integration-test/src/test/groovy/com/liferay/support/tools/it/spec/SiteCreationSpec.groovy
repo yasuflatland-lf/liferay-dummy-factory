@@ -335,7 +335,7 @@ class SiteCreationSpec extends BaseLiferaySpec {
 		String parentName = "ITDropdownParent${RUN_SUFFIX}"
 		String childName = "ITDropdownChild${RUN_SUFFIX}"
 
-		// The helper attempts cleanup in reverse order. JSONWS may return 404 for delete-group.
+		// These sites stay behind because JSONWS does not expose group/delete-group. Their names are unique per run.
 		long parentGroupId = jsonws.createSite(parentName).groupId as long
 		long childGroupId = jsonws.createSite(
 			childName, 'open', parentGroupId).groupId as long
