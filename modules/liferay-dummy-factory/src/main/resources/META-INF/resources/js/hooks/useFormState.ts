@@ -45,19 +45,21 @@ function getDependents(
 function formReducer(state: FormState, action: FormAction): FormState {
 	switch (action.type) {
 		case 'SET_VALUE': {
+			if (state.values[action.field] === action.value) {
+				return state;
+			}
+
 			const errors = {...state.errors, [action.field]: ''};
 			const values = {...state.values, [action.field]: action.value};
 
-			if (state.values[action.field] !== action.value) {
-				for (const {defaultValue, name} of action.dependents) {
-					delete errors[name];
+			for (const {defaultValue, name} of action.dependents) {
+				delete errors[name];
 
-					if (defaultValue === undefined) {
-						delete values[name];
-					}
-					else {
-						values[name] = String(defaultValue);
-					}
+				if (defaultValue === undefined) {
+					delete values[name];
+				}
+				else {
+					values[name] = String(defaultValue);
 				}
 			}
 

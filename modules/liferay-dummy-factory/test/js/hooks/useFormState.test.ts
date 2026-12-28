@@ -80,6 +80,25 @@ describe('useFormState', () => {
 		expect(result.current.errors.category).toBe(errors.category);
 	});
 
+	it('keeps the field error for the same value and clears it for a changed value', () => {
+		const result = renderForm();
+
+		act(() => result.current.setValue('site', ''));
+		act(() => {
+			result.current.validate();
+		});
+		const error = result.current.errors.site;
+		expect(error.length).toBeGreaterThan(0);
+
+		act(() => result.current.setValue('site', ''));
+
+		expect(result.current.errors.site).toBe(error);
+
+		act(() => result.current.setValue('site', '1'));
+
+		expect(result.current.errors.site).toBe('');
+	});
+
 	it('reports a required error after the parent changes', () => {
 		const result = renderForm();
 		const key = 'this-field-is-required';
