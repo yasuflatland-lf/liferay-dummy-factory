@@ -189,7 +189,7 @@ describe('EntityForm submission', () => {
 			createContentsType: '2',
 			ddmStructureId: '31',
 			ddmTemplateId: '41',
-			locales: '',
+			locales: [],
 		});
 	});
 

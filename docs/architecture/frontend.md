@@ -58,7 +58,7 @@ Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.targe
 
 ### Entity form submission and uploads
 
-`EntityForm` clears the previous result and validates only visible, enabled fields. It sends only visible fields, including disabled ones. It omits untouched fields without a default except for file fields. Locale multiselects send arrays of language IDs. Other multiselects send arrays of numeric IDs. An empty selection stays an empty string.
+`EntityForm` clears the previous result and validates only visible, enabled fields. It sends only visible fields, including disabled ones. It omits untouched fields without a default except for file fields and locale multiselects. Locale multiselects always send an array of language IDs, even when empty. Numeric multiselects send an array of numeric IDs or an empty string when the selection is empty.
 
 Each submission uses a fresh [`progressId`](backend.md#resource-commands) for both the POST and its progress polls. The alert shows the per-site breakdown even on failure, with a warning for partial results.
 

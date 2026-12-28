@@ -133,17 +133,15 @@ function EntityForm({
 
 		for (const field of visibleFields) {
 			const value = values[field.name];
+			const isLocales = field.dataSource === LOCALES_DATA_SOURCE;
 
 			if (field.type === 'file') {
 				submitValues[field.name] = parseFileNames(value ?? '');
 			}
-			else if (field.type === 'multiselect' && value) {
-				const ids = value.split(',').filter(Boolean);
+			else if (field.type === 'multiselect' && (isLocales || value)) {
+				const ids = (value ?? '').split(',').filter(Boolean);
 
-				submitValues[field.name] =
-					field.dataSource === LOCALES_DATA_SOURCE
-						? ids
-						: ids.map(Number);
+				submitValues[field.name] = isLocales ? ids : ids.map(Number);
 			}
 			else if (value !== undefined) {
 				submitValues[field.name] = value;
