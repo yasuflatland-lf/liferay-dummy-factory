@@ -56,8 +56,7 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 					ResourceCommandUtil.parseBatchSpec(data),
 					groupIds,
 					ResourceCommandUtil.parseOptionalId(data, "folderId"),
-					ResourceCommandUtil.splitValues(
-						data.getString("locales"), ","),
+					ResourceCommandUtil.readStringList(data, "locales"),
 					ResourceCommandUtil.optBoolean(
 						data, "neverExpire", true),
 					ResourceCommandUtil.optBoolean(

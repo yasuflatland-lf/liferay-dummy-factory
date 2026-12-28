@@ -9,6 +9,7 @@ import {
 import {useFormState} from '../hooks/useFormState';
 import {useProgress} from '../hooks/useProgress';
 import {postResource} from '../utils/api';
+import {parseFileNames, serializeFileNames} from '../utils/fileNames';
 import {translate} from '../utils/i18n';
 import {createProgressId} from '../utils/progressId';
 import DynamicSelect from './DynamicSelect';
@@ -128,21 +129,25 @@ function EntityForm({
 			return;
 		}
 
-		const submitValues: Record<string, string | number[]> = {};
+		const submitValues: Record<string, string | number[] | string[]> = {};
 
 		for (const field of visibleFields) {
 			const value = values[field.name];
 
-			if (value === undefined) {
-				continue;
+			if (field.type === 'file') {
+				submitValues[field.name] = parseFileNames(value ?? '');
 			}
+			else if (field.type === 'multiselect' && value) {
+				const ids = value.split(',').filter(Boolean);
 
-			submitValues[field.name] =
-				field.type === 'multiselect' &&
-				field.dataSource !== LOCALES_DATA_SOURCE &&
-				value
-					? value.split(',').filter(Boolean).map(Number)
-					: value;
+				submitValues[field.name] =
+					field.dataSource === LOCALES_DATA_SOURCE
+						? ids
+						: ids.map(Number);
+			}
+			else if (value !== undefined) {
+				submitValues[field.name] = value;
+			}
 		}
 
 		const response = await postResource<
@@ -157,13 +162,14 @@ function EntityForm({
 		if (response.success || typeof payload?.requested === 'number') {
 			for (const {name, type} of visibleFields) {
 				if (type === 'file' && values[name]) {
-					const submitted = new Set(values[name].split(','));
+					const submitted = new Set(parseFileNames(values[name]));
 
 					setValue(name, (current) =>
-						current
-							.split(',')
-							.filter((file) => !submitted.has(file))
-							.join(',')
+						serializeFileNames(
+							parseFileNames(current).filter(
+								(file) => !submitted.has(file)
+							)
+						)
 					);
 				}
 			}

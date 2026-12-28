@@ -9,7 +9,6 @@ import com.liferay.portal.kernel.portlet.bridges.mvc.MVCResourceCommand;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.Portal;
-import com.liferay.portal.kernel.util.Validator;
 import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchResult;
@@ -51,11 +50,8 @@ public class DocumentResourceCommand extends BaseMVCResourceCommand {
 					data, "folderId");
 				String description = GetterUtil.getString(
 					data.getString("description"), "");
-				String uploadedFilesStr = data.getString("uploadedFiles");
-
-				String[] uploadedFiles =
-					Validator.isNotNull(uploadedFilesStr) ?
-						uploadedFilesStr.split(",") : new String[0];
+				String[] uploadedFiles = ResourceCommandUtil.readStringList(
+					data, "uploadedFiles");
 
 				AssetTagNames tags = AssetTagNames.of(data.getString("tags"));
 
