@@ -12,6 +12,7 @@ import com.liferay.portal.kernel.exception.LayoutNameException;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
@@ -20,6 +21,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -110,7 +113,9 @@ class CreatorSkipBatchTest {
 
 	@Test
 	void siteCreatorLinksEachNewGroupInsideItsTransaction() throws Throwable {
-		_assertResult(_sites(true, false), 3, 0, null);
+		_assertResult(_sites(11L, 0L, 12L, false), 3, 0, null);
+		assertEquals(
+			Collections.nCopies(3, List.of(11L, 12L, true, true)), _links);
 		assertEquals(
 			List.of(
 				"begin", "addGroup", "link", "end",
@@ -119,9 +124,34 @@ class CreatorSkipBatchTest {
 			_events);
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+		"21, 0, 0, 21, 0, true, false",
+		"21, 22, 0, 22, 0, true, false",
+		"0, 0, 23, 0, 23, false, true",
+		"0, 22, 23, 22, 23, true, true"
+	})
+	void siteCreatorResolvesTemplateLinks(
+			long siteTemplateId, long publicId, long privateId,
+			long expectedPublicId, long expectedPrivateId,
+			boolean publicEnabled, boolean privateEnabled)
+		throws Throwable {
+
+		_assertResult(
+			_sites(siteTemplateId, publicId, privateId, false), 3, 0, null);
+		assertEquals(
+			Collections.nCopies(
+				3, List.of(
+					expectedPublicId, expectedPrivateId, publicEnabled,
+					privateEnabled)),
+			_links);
+	}
+
 	@Test
 	void siteCreatorStopsWhenSecondLinkFails() throws Throwable {
-		_assertStopped(Creator.SiteCreator, _sites(true, true));
+		_assertStopped(Creator.SiteCreator, _sites(11L, 0L, 12L, true));
+		assertEquals(
+			Collections.nCopies(2, List.of(11L, 12L, true, true)), _links);
 		assertEquals(
 			List.of(
 				"begin", "addGroup", "link", "end",
@@ -196,7 +226,13 @@ class CreatorSkipBatchTest {
 
 				yield orgs.create(1L, _batch, 0L, false, _callback);
 			}
-			case SiteCreator -> _sites(false, false);
+			case SiteCreator -> {
+				BatchResult<?> result = _sites(0L, 0L, 0L, false);
+
+				assertEquals(List.of(), _links);
+
+				yield result;
+			}
 			case LayoutCreator -> {
 				LayoutCreator layouts = new LayoutCreator();
 
@@ -209,7 +245,8 @@ class CreatorSkipBatchTest {
 		};
 	}
 
-	private BatchResult<?> _sites(boolean link, boolean failSecond)
+	private BatchResult<?> _sites(
+			long siteTemplateId, long publicId, long privateId, boolean failSecond)
 		throws Throwable {
 
 		SiteCreator sites = new SiteCreator();
@@ -221,10 +258,7 @@ class CreatorSkipBatchTest {
 			(proxy, method, args) -> {
 				assertEquals("updateLayoutSetPrototypesLinks", method.getName());
 				assertSame(_returned.get(_returned.size() - 1), args[0]);
-				assertEquals(11L, args[1]);
-				assertEquals(12L, args[2]);
-				assertEquals(true, args[3]);
-				assertEquals(true, args[4]);
+				_links.add(List.of(args[1], args[2], args[3], args[4]));
 				_events.add("link");
 
 				if (failSecond && (_names.size() == 2)) {
@@ -235,8 +269,8 @@ class CreatorSkipBatchTest {
 			});
 
 		return sites.create(
-			1L, 2L, _batch, SiteMembershipType.OPEN, 0L, link ? 11L : 0L,
-			true, false, true, "", 0L, link ? 12L : 0L, _callback);
+			1L, 2L, _batch, SiteMembershipType.OPEN, 0L, siteTemplateId,
+			true, false, true, "", publicId, privateId, _callback);
 	}
 
 	private static Stream<Arguments> _skipCases() {
@@ -265,6 +299,10 @@ class CreatorSkipBatchTest {
 				}
 
 				_names.add((String)name);
+
+				if (creator instanceof RoleCreator) {
+					assertEquals(Map.of(LocaleUtil.getDefault(), name), args[5]);
+				}
 
 				PortalException failure = _failure.apply(_names.size());
 
@@ -320,6 +358,7 @@ class CreatorSkipBatchTest {
 	private final BatchSpec _batch = new BatchSpec(3, "Foo");
 	private final List<String> _events = new ArrayList<>();
 	private IntFunction<PortalException> _failure = call -> null;
+	private final List<List<?>> _links = new ArrayList<>();
 	private final List<String> _names = new ArrayList<>();
 	private final List<String> _progress = new ArrayList<>();
 	private final ProgressCallback _callback =
