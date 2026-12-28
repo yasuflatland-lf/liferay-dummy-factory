@@ -274,6 +274,80 @@ class WorkflowResourceTest {
 	}
 
 	@Test
+	void executeUsesOneAdapterSnapshotPerRequest()
+		throws ReflectiveOperationException {
+
+		WorkflowResource resource = new WorkflowResource();
+		WorkflowRequestDto request = _roleRequest("step-1", Map.of(), 1);
+
+		_signInCompanyAdmin(resource);
+
+		RoleAdapter adapter = _bindRoleAdapter(resource);
+
+		adapter.arm();
+
+		WorkflowExecuteResponseDto response = resource.execute(
+			TestModelProxyUtil.proxy(HttpServletRequest.class, Map.of()), request);
+
+		assertEquals(List.of(), response.errors());
+		assertEquals(WorkflowExecutionStatus.SUCCEEDED, response.execution().status());
+		assertEquals(1, adapter._calls);
+		assertEquals(
+			List.of(
+				new WorkflowValidationErrorDto(
+					"UNKNOWN_OPERATION", "/steps/0/operation",
+					"Unknown workflow operation: role.create")),
+			resource.plan(request).errors());
+	}
+
+	@Test
+	void executeOperationUsesOneAdapterSnapshotPerRequest() {
+		WorkflowResource resource = new WorkflowResource();
+		RoleAdapter adapter = _bindRoleAdapter(resource);
+
+		adapter.arm();
+
+		assertEquals(200, _executeRole(resource).status());
+		assertEquals(1, adapter._calls);
+		_assertUnknownRole(resource);
+		assertEquals(1, adapter._calls);
+	}
+
+	@Test
+	void unbindingOlderAdapterKeepsReplacement() {
+		WorkflowResource resource = new WorkflowResource();
+		RoleAdapter first = _bindRoleAdapter(resource);
+		RoleAdapter second = _bindRoleAdapter(resource);
+
+		assertEquals(200, _executeRole(resource).status());
+		assertEquals(0, first._calls);
+		assertEquals(1, second._calls);
+
+		resource.unbindSpiWorkflowOperationAdapter(first);
+
+		assertEquals(200, _executeRole(resource).status());
+		assertEquals(0, first._calls);
+		assertEquals(2, second._calls);
+	}
+
+	@Test
+	void unbindingReplacementRestoresOlderAdapter() {
+		WorkflowResource resource = new WorkflowResource();
+		RoleAdapter first = _bindRoleAdapter(resource);
+		RoleAdapter second = _bindRoleAdapter(resource);
+
+		resource.unbindSpiWorkflowOperationAdapter(second);
+
+		assertEquals(200, _executeRole(resource).status());
+		assertEquals(1, first._calls);
+		assertEquals(0, second._calls);
+
+		resource.unbindSpiWorkflowOperationAdapter(first);
+
+		_assertUnknownRole(resource);
+	}
+
+	@Test
 	void unknownOperationReturns404() {
 		WorkflowResource resource = _resource(_success(), null);
 		WorkflowResource.OperationOutcome outcome = resource.executeOperation(
@@ -634,6 +708,28 @@ class WorkflowResourceTest {
 			true, 1, 1, 0, List.of(Map.of("roleId", 1L)), null);
 	}
 
+	private static void _assertUnknownRole(WorkflowResource resource) {
+		WorkflowResource.OperationOutcome outcome = _executeRole(resource);
+
+		assertEquals(404, outcome.status());
+		assertEquals("OPERATION_UNKNOWN", _errors(outcome).get(0).code());
+	}
+
+	private static RoleAdapter _bindRoleAdapter(WorkflowResource resource) {
+		RoleAdapter adapter = new RoleAdapter(resource);
+
+		resource.bindSpiWorkflowOperationAdapter(adapter);
+
+		return adapter;
+	}
+
+	private static WorkflowResource.OperationOutcome _executeRole(
+		WorkflowResource resource) {
+
+		return resource.executeOperation(
+			1L, 1L, "role.create", Map.of("count", 1, "baseName", "role"));
+	}
+
 	@SuppressWarnings("unchecked")
 	private static String _referencePattern(Map<String, Object> schema) {
 		Map<String, Object> schemaDocument = (Map<String, Object>)schema.get(
@@ -655,6 +751,42 @@ class WorkflowResourceTest {
 
 		return (String)((Map<String, Object>)fromSchema.get("from")).get(
 			"pattern");
+	}
+
+	private static class RoleAdapter implements WorkflowOperationAdapter {
+
+		public RoleAdapter(WorkflowResource resource) {
+			_resource = resource;
+		}
+
+		public void arm() {
+			_armed = true;
+		}
+
+		@Override
+		public WorkflowStepResult execute(
+			WorkflowExecutionContext context, Map<String, Object> parameters) {
+
+			_calls++;
+
+			return _success();
+		}
+
+		@Override
+		public String operationName() {
+			if (_armed) {
+				_armed = false;
+
+				_resource.unbindSpiWorkflowOperationAdapter(this);
+			}
+
+			return "role.create";
+		}
+
+		private boolean _armed;
+		private int _calls;
+		private final WorkflowResource _resource;
+
 	}
 
 }

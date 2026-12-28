@@ -33,6 +33,7 @@ import com.liferay.support.tools.workflow.dto.WorkflowPlanResponseDto;
 import com.liferay.support.tools.workflow.dto.WorkflowRequestDto;
 import com.liferay.support.tools.workflow.dto.WorkflowStepDto;
 import com.liferay.support.tools.workflow.dto.WorkflowValidationErrorDto;
+import com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -42,7 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -97,14 +98,16 @@ public class WorkflowResource {
 
 		_requirePermission(user, _operations(workflowRequestDto));
 
-		ValidationResult validationResult = _validatedPlan(workflowRequestDto);
+		WorkflowEngine workflowEngine = _workflowEngine(_workflowFunctions());
+		ValidationResult validationResult = _validatedPlan(
+			workflowRequestDto, workflowEngine);
 
 		if (!validationResult.errors().isEmpty()) {
 			return new WorkflowExecuteResponseDto(null, validationResult.errors());
 		}
 
 		return new WorkflowExecuteResponseDto(
-			_workflowEngine().execute(
+			workflowEngine.execute(
 				validationResult.plan(), user.getUserId(), user.getCompanyId()),
 			List.of());
 	}
@@ -154,7 +157,8 @@ public class WorkflowResource {
 			parameters = Map.of();
 		}
 
-		WorkflowFunction workflowFunction = _workflowFunctions().get(operation);
+		Map<String, WorkflowFunction> workflowFunctions = _workflowFunctions();
+		WorkflowFunction workflowFunction = workflowFunctions.get(operation);
 
 		if (!(workflowFunction instanceof
 				DefaultWorkflowFunction defaultWorkflowFunction) ||
@@ -203,14 +207,15 @@ public class WorkflowResource {
 			List.of(
 				new WorkflowStepDto(
 					"step", operation, UUID.randomUUID().toString(), params, null)));
-		ValidationResult validationResult = _validatedPlan(request);
+		WorkflowEngine workflowEngine = _workflowEngine(workflowFunctions);
+		ValidationResult validationResult = _validatedPlan(request, workflowEngine);
 
 		if (!validationResult.errors().isEmpty()) {
 			return new OperationOutcome(
 				400, Map.of("errors", validationResult.errors()));
 		}
 
-		WorkflowExecutionResult execution = _workflowEngine().execute(
+		WorkflowExecutionResult execution = workflowEngine.execute(
 			validationResult.plan(), userId, companyId);
 
 		return new OperationOutcome(
@@ -245,10 +250,12 @@ public class WorkflowResource {
 		@Context HttpServletRequest httpServletRequest,
 		@QueryParam("type") String type, @Context UriInfo uriInfo) {
 
+		Map<String, WorkflowFunction> workflowFunctions = _workflowFunctions();
+
 		return Response.ok(
 			WorkflowOpenAPIDocumentBuilder.build(
-				_schemaDocument(),
-				_workflowFunctions().values().stream(
+				_schemaDocument(workflowFunctions),
+				workflowFunctions.values().stream(
 				).filter(
 					DefaultWorkflowFunction.class::isInstance
 				).map(
@@ -262,7 +269,9 @@ public class WorkflowResource {
 	@POST
 	@Path("plan")
 	public WorkflowPlanResponseDto plan(WorkflowRequestDto workflowRequestDto) {
-		ValidationResult validationResult = _validatedPlan(workflowRequestDto);
+		WorkflowEngine workflowEngine = _workflowEngine(_workflowFunctions());
+		ValidationResult validationResult = _validatedPlan(
+			workflowRequestDto, workflowEngine);
 
 		return new WorkflowPlanResponseDto(
 			validationResult.plan(), validationResult.errors());
@@ -275,7 +284,7 @@ public class WorkflowResource {
 
 		document.put("basePath", "/o/ldf-workflow");
 		document.put("endpoint", "/schema");
-		document.put("schema", _schemaDocument());
+		document.put("schema", _schemaDocument(_workflowFunctions()));
 		document.put("referenceSyntax", _referenceSyntax());
 		document.put(
 			"notes",
@@ -292,18 +301,15 @@ public class WorkflowResource {
 		policy = ReferencePolicy.DYNAMIC
 	)
 	protected void bindSpiWorkflowOperationAdapter(
-		com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-			workflowOperationAdapter) {
+		WorkflowOperationAdapter workflowOperationAdapter) {
 
-		_spiWorkflowOperationAdapters.put(
-			workflowOperationAdapter.operationName(), workflowOperationAdapter);
+		_spiWorkflowOperationAdapters.add(workflowOperationAdapter);
 	}
 
 	protected void unbindSpiWorkflowOperationAdapter(
-		com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-			workflowOperationAdapter) {
+		WorkflowOperationAdapter workflowOperationAdapter) {
 
-		_spiWorkflowOperationAdapters.remove(workflowOperationAdapter.operationName());
+		_spiWorkflowOperationAdapters.remove(workflowOperationAdapter);
 	}
 
 	private Map<String, Object> _functionDocument(WorkflowFunction workflowFunction) {
@@ -365,8 +371,10 @@ public class WorkflowResource {
 				"description", "Read a value from an earlier step result."));
 	}
 
-	private Map<String, Object> _schemaDocument() {
-		List<String> operations = new ArrayList<>(_workflowFunctions().keySet());
+	private Map<String, Object> _schemaDocument(
+		Map<String, WorkflowFunction> workflowFunctions) {
+
+		List<String> operations = new ArrayList<>(workflowFunctions.keySet());
 		operations.sort(Comparator.naturalOrder());
 
 		Map<String, Object> parameterSchema = new LinkedHashMap<>();
@@ -441,16 +449,20 @@ public class WorkflowResource {
 		return Map.copyOf(schema);
 	}
 
-	private WorkflowEngine _workflowEngine() {
+	private WorkflowEngine _workflowEngine(
+		Map<String, WorkflowFunction> workflowFunctions) {
+
 		return new WorkflowEngine(
-			new MapWorkflowFunctionRegistry(_workflowFunctions()));
+			new MapWorkflowFunctionRegistry(workflowFunctions));
 	}
 
 	private Map<String, WorkflowFunction> _workflowFunctions() {
 		Map<String, WorkflowFunction> workflowFunctions = new LinkedHashMap<>();
 
-		for (com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-				workflowOperationAdapter : _spiWorkflowOperationAdapters.values()) {
+		// In bind order, so the adapter bound last wins and an earlier one is served
+		// again when it is unbound.
+		for (WorkflowOperationAdapter workflowOperationAdapter :
+				_spiWorkflowOperationAdapters) {
 
 			workflowFunctions.put(
 				workflowOperationAdapter.operationName(),
@@ -544,8 +556,7 @@ public class WorkflowResource {
 
 	private void _addFallbackWorkflowFunction(
 		Map<String, WorkflowFunction> workflowFunctions,
-		com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter
-			workflowOperationAdapter) {
+		WorkflowOperationAdapter workflowOperationAdapter) {
 
 		// Only fill gaps. If the adapter is already registered through OSGi,
 		// leave that instance in place so the fallback never overrides normal
@@ -613,7 +624,9 @@ public class WorkflowResource {
 		return List.copyOf(workflowValidationErrorDtos);
 	}
 
-	private ValidationResult _validatedPlan(WorkflowRequestDto workflowRequestDto) {
+	private ValidationResult _validatedPlan(
+		WorkflowRequestDto workflowRequestDto, WorkflowEngine workflowEngine) {
+
 		List<WorkflowValidationErrorDto> errors = _validateRequest(workflowRequestDto);
 
 		if (!errors.isEmpty()) {
@@ -622,7 +635,7 @@ public class WorkflowResource {
 
 		WorkflowPlan workflowPlan = _toPlan(workflowRequestDto);
 		List<WorkflowValidationErrorDto> semanticErrors = _toValidationErrorDtos(
-			_workflowEngine().validate(workflowPlan));
+			workflowEngine.validate(workflowPlan));
 
 		if (!semanticErrors.isEmpty()) {
 			return new ValidationResult(workflowPlan, semanticErrors);
@@ -801,9 +814,8 @@ public class WorkflowResource {
 		new WorkflowFunctionFactory();
 	private final WorkflowReferenceParser _workflowReferenceParser =
 		new WorkflowReferenceParser();
-	private final Map<String, com.liferay.support.tools.workflow.spi.
-		WorkflowOperationAdapter> _spiWorkflowOperationAdapters =
-			new ConcurrentHashMap<>();
+	private final List<WorkflowOperationAdapter> _spiWorkflowOperationAdapters =
+		new CopyOnWriteArrayList<>();
 
 	private record ValidationResult(
 		WorkflowPlan plan,
