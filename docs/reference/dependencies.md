@@ -9,8 +9,8 @@ Where every version is pinned, and the constraints between pins that tooling can
 | Liferay product, target platform (and therefore the Docker image and `release.dxp.api`) | `gradle.properties` (`liferay.workspace.product`, `liferay.workspace.target.platform.version`) |
 | Liferay Workspace Gradle plugin | `settings.gradle` |
 | Gradle | `gradle/wrapper/gradle-wrapper.properties` |
-| Spock, Groovy, Playwright (Java) | `gradle.properties` (`test.*`) |
-| Other Java libraries (Datafaker, JUnit, JaCoCo, log4j, logback, commons-configuration, commons-net) | `modules/liferay-dummy-factory/build.gradle`, `integration-test/build.gradle` |
+| Spock, Groovy, Playwright (Java), JaCoCo | `gradle.properties` (`test.*`) |
+| Other Java libraries (Datafaker, JUnit, log4j, logback, commons-configuration, commons-net) | `modules/liferay-dummy-factory/build.gradle`, `integration-test/build.gradle` |
 | Java, Node, Yarn for local shells | `mise.toml` |
 | Java / Node in CI | `.github/workflows/*.yml` |
 | JS dependencies | `modules/liferay-dummy-factory/package.json` (+ root `package.json` `resolutions`), locked in `yarn.lock` |

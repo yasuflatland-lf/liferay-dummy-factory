@@ -20,13 +20,14 @@ repositories {
 	maven { url 'https://repository-cdn.liferay.com/nexus/content/groups/public' }
 }
 
-jacoco {
-	toolVersion = '0.8.16'
-}
-
 def spockVersion = project.property('test.spock.version')
 def groovyVersion = project.property('test.groovy.version')
 def playwrightVersion = project.property('test.playwright.version')
+def jacocoVersion = project.property('test.jacoco.version')
+
+jacoco {
+	toolVersion = jacocoVersion
+}
 
 dependencies {
 	testImplementation "org.apache.groovy:groovy:${groovyVersion}"
@@ -35,8 +36,8 @@ dependencies {
 	testImplementation "com.microsoft.playwright:playwright:${playwrightVersion}"
 	testImplementation 'ch.qos.logback:logback-classic:1.6.10'
 	testImplementation 'commons-net:commons-net:3.13.0'
-	testImplementation 'org.jacoco:org.jacoco.core:0.8.16'
-	testImplementation 'org.jacoco:org.jacoco.agent:0.8.16:runtime'
+	testImplementation "org.jacoco:org.jacoco.core:${jacocoVersion}"
+	testImplementation "org.jacoco:org.jacoco.agent:${jacocoVersion}:runtime"
 }
 
 // ----- License resolution: env var -> configs/local/deploy/activation-key.xml -----
@@ -139,7 +140,7 @@ gradle.projectsEvaluated {
 		if (jacocoJar == null) {
 			throw new GradleException(
 				'jacocoagent.jar not found on testRuntimeClasspath. ' +
-				'Ensure org.jacoco:org.jacoco.agent:0.8.14:runtime is declared as a testImplementation dependency.'
+				"Ensure org.jacoco:org.jacoco.agent:${jacocoVersion}:runtime is declared as a testImplementation dependency."
 			)
 		}
 		// Mount read-only (:ro) so a compromised container cannot tamper with the host-side agent JAR.
