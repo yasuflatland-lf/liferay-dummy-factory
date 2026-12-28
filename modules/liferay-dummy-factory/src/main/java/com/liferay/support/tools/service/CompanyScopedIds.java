@@ -7,6 +7,7 @@ import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
 import com.liferay.journal.service.JournalFolderLocalService;
 import com.liferay.message.boards.service.MBCategoryLocalService;
 import com.liferay.message.boards.service.MBThreadLocalService;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.ShardedModel;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
@@ -15,6 +16,8 @@ import com.liferay.portal.kernel.service.OrganizationLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserGroupLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
+
+import java.util.Locale;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -79,9 +82,18 @@ public class CompanyScopedIds {
 			_organizationLocalService.fetchOrganization(id));
 	}
 
-	public void role(long companyId, String parameter, long id) {
-		_requireCompany(
-			companyId, parameter, id, _roleLocalService.fetchRole(id));
+	public void role(
+		long companyId, String parameter, long id, RoleType expected) {
+
+		Role role = _roleLocalService.fetchRole(id);
+
+		_requireCompany(companyId, parameter, id, role);
+
+		if (role.getType() != expected.toLiferayConstant()) {
+			throw new IllegalArgumentException(
+				parameter + " " + id + " is not a " +
+					expected.name().toLowerCase(Locale.ROOT) + " role");
+		}
 	}
 
 	public void thread(long companyId, String parameter, long id) {
