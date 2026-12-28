@@ -67,6 +67,10 @@
           "value": "sample-workflow-article"
         },
         {
+          "name": "baseArticle",
+          "value": "Sample web content article body."
+        },
+        {
           "name": "groupIds",
           "from": "steps.createSite.items[0].groupId"
         }

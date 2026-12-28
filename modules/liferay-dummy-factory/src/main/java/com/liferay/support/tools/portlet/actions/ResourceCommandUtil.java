@@ -57,6 +57,29 @@ class ResourceCommandUtil {
 		}
 	}
 
+	static String[] readStringList(JSONObject data, String key) {
+		JSONArray array = data.getJSONArray(key);
+
+		if (array == null) {
+			return splitValues(data.getString(key), ",");
+		}
+
+		String[] values = new String[array.length()];
+
+		for (int i = 0; i < values.length; i++) {
+			if (!(array.get(i) instanceof String value) ||
+				value.trim().isBlank()) {
+
+				throw new IllegalArgumentException(
+					key + " entries must be non-blank strings");
+			}
+
+			values[i] = value.trim();
+		}
+
+		return values;
+	}
+
 	static void setErrorResponse(JSONObject responseJson, Throwable throwable) {
 		String message = throwable.getMessage();
 
@@ -142,6 +165,24 @@ class ResourceCommandUtil {
 		catch (NumberFormatException exception) {
 			throw new IllegalArgumentException(
 				key + " must be a long", exception);
+		}
+	}
+
+	static int parseOptionalInt(
+		JSONObject data, String key, int defaultValue) {
+
+		String value = data.getString(key);
+
+		if ((value == null) || value.isBlank()) {
+			return defaultValue;
+		}
+
+		try {
+			return Integer.parseInt(value.trim());
+		}
+		catch (NumberFormatException exception) {
+			throw new IllegalArgumentException(
+				key + " must be an integer", exception);
 		}
 	}
 

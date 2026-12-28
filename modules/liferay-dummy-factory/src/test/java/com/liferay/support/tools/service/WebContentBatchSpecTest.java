@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class WebContentBatchSpecTest {
 
@@ -51,8 +53,22 @@ class WebContentBatchSpecTest {
 	}
 
 	@Test
+	void rejectsDuplicateLocale() {
+		_assertInvalidLocales("en_US", "en_US");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = {"", " \t "})
+	void rejectsBlankLocale(String locale) {
+		_assertInvalidLocales("en_US", locale);
+	}
+
+	@Test
 	void nullBaseArticleNormalisedToEmpty() {
-		WebContentBatchSpec spec = _builder().baseArticle(null).build();
+		WebContentBatchSpec spec = _builder().mode(
+			WebContentMode.DUMMY
+		).baseArticle(null).build();
 
 		assertEquals("", spec.baseArticle());
 	}
@@ -183,6 +199,60 @@ class WebContentBatchSpecTest {
 		assertEquals(0L, spec.ddmTemplateId());
 	}
 
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {"  "})
+	void simpleRejectsBlankArticle(String article) {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _builder().baseArticle(article).build());
+
+		assertEquals(
+			"baseArticle is required when createContentsType is 0",
+			exception.getMessage());
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"0, 1, 0, titleWords must be greater than 0",
+		"-1, 1, 0, titleWords must be greater than 0",
+		"1, 0, 0, totalParagraphs must be greater than 0",
+		"1, -1, 0, totalParagraphs must be greater than 0",
+		"1, 1, -1, randomAmount must be greater than or equal to 0"
+	})
+	void dummyRejectsInvalidNumbers(
+		int words, int paragraphs, int random, String message) {
+
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _builder().mode(WebContentMode.DUMMY).dummySettings(
+				words, paragraphs, random
+			).build());
+
+		assertEquals(message, exception.getMessage());
+	}
+
+	@Test
+	void dummyAcceptsMinimumValuesAndBlankArticle() {
+		WebContentBatchSpec spec = _builder().mode(
+			WebContentMode.DUMMY
+		).baseArticle("  ").dummySettings(1, 1, 0).build();
+
+		assertEquals(1, spec.titleWords());
+		assertEquals(1, spec.totalParagraphs());
+		assertEquals(0, spec.randomAmount());
+	}
+
+	@ParameterizedTest
+	@CsvSource({"SIMPLE, body", "STRUCTURE_TEMPLATE, '  '"})
+	void ignoresInactiveFields(WebContentMode mode, String article) {
+		WebContentBatchSpec spec = _builder().mode(mode).baseArticle(
+			article
+		).dummySettings(-1, -1, -1).build();
+
+		assertEquals(mode, spec.mode());
+	}
+
 	@Test
 	void defaultsForDummyMode() {
 		WebContentBatchSpec spec = new WebContentBatchSpec(
@@ -244,7 +314,7 @@ class WebContentBatchSpecTest {
 			true,
 			true,
 			WebContentMode.SIMPLE,
-			"",
+			"body",
 			5,
 			3,
 			3,
@@ -254,6 +324,16 @@ class WebContentBatchSpecTest {
 			null);
 
 		assertSame(AssetTagNames.EMPTY, spec.tags());
+	}
+
+	private void _assertInvalidLocales(String... locales) {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _builder().locales(locales).build());
+
+		assertEquals(
+			"locales entries must be non-blank and unique",
+			exception.getMessage());
 	}
 
 	private static _Builder _builder() {
@@ -280,6 +360,14 @@ class WebContentBatchSpecTest {
 				_neverReview, _mode, _baseArticle,
 				_titleWords, _totalParagraphs, _randomAmount, _linkLists,
 				_ddmStructureId, _ddmTemplateId, AssetTagNames.EMPTY);
+		}
+
+		_Builder dummySettings(int words, int paragraphs, int random) {
+			_titleWords = words;
+			_totalParagraphs = paragraphs;
+			_randomAmount = random;
+
+			return this;
 		}
 
 		_Builder mode(WebContentMode mode) {

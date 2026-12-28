@@ -20,10 +20,29 @@ class StructureTemplateArticleDraftFactoryTest
 
 	@Test
 	void usesResolvedStructureAndTemplateWithDisplayTitle() throws Exception {
+		_assertDraft(
+			new String[] {"ja_JP", "en_US"},
+			Map.of(Locale.JAPAN, "Display 2", Locale.US, "Display 2"),
+			Map.of(Locale.JAPAN, "Base", Locale.US, "Base"));
+	}
+
+	@Test
+	void usesOnlyJapaneseForSingleLocale() throws Exception {
+		_assertDraft(
+			new String[] {"ja_JP"}, Map.of(Locale.JAPAN, "Display 2"),
+			Map.of(Locale.JAPAN, "Base"));
+	}
+
+	private void _assertDraft(
+			String[] siteLocales, Map<Locale, String> titleMap,
+			Map<Locale, String> descriptionMap)
+		throws Exception {
+
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(2, "Base"), new long[] {20L}, 0L, new String[0],
 			true, true, WebContentMode.STRUCTURE_TEMPLATE, "", 0, 0, 0, "",
 			30L, 50L, AssetTagNames.EMPTY);
+		String[] expectedLocales = siteLocales.clone();
 		JournalUtils journalUtils = new JournalUtils() {
 
 			@Override
@@ -32,7 +51,7 @@ class StructureTemplateArticleDraftFactoryTest
 				Map<String, Serializable> values) {
 
 				assertEquals(20L, groupId);
-				assertArrayEquals(new String[] {"ja_JP", "en_US"}, locales);
+				assertArrayEquals(expectedLocales, locales);
 				assertSame(siteStructure, structure);
 				assertEquals(Map.of("Heading", "Display 2"), values);
 
@@ -51,8 +70,8 @@ class StructureTemplateArticleDraftFactoryTest
 
 		assertEquals(
 			new ArticleDraft(
-				Map.of(Locale.JAPAN, "Display 2"), Map.of(Locale.JAPAN, "Base"),
-				"structure XML", 40L, "news", "summary"),
+				titleMap, descriptionMap, "structure XML", 40L, "news",
+				"summary"),
 			factory.draft("Display 2", 1));
 	}
 

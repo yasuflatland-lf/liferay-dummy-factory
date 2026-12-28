@@ -330,4 +330,29 @@ class SiteCreationSpec extends BaseLiferaySpec {
 		(siteItem.privateLayoutSetPrototypeUuid as String) == expectedPrivUuid
 	}
 
+	def 'lists a child site with its parent path in the site dropdown'() {
+		given:
+		String parentName = "ITDropdownParent${RUN_SUFFIX}"
+		String childName = "ITDropdownChild${RUN_SUFFIX}"
+
+		// These sites stay behind because JSONWS does not expose group/delete-group. Their names are unique per run.
+		long parentGroupId = jsonws.createSite(parentName).groupId as long
+		long childGroupId = jsonws.createSite(
+			childName, 'open', parentGroupId).groupId as long
+
+		Map child = jsonwsGet("group/get-group/group-id/${childGroupId}") as Map
+		assert (child.groupId as long) == childGroupId
+		assert (child.parentGroupId as long) == parentGroupId
+
+		when:
+		Map response = ldf.get('/ldf/data', [type: 'sites'])
+
+		then:
+		assert response.error == null : "Failed to load sites: ${response}"
+		response.result instanceof List
+		Map option = response.result.find { it.value == childGroupId.toString() } as Map
+		assert option != null : "Missing child site ${childGroupId} in ${response.result}"
+		option.label == "${parentName} / ${childName}"
+	}
+
 }

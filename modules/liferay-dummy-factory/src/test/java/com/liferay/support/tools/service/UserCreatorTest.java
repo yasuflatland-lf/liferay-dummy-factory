@@ -1,6 +1,5 @@
 package com.liferay.support.tools.service;
 
-import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
 import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
@@ -13,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.liferay.portal.kernel.exception.UserEmailAddressException;
 import com.liferay.portal.kernel.exception.UserScreenNameException;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.LayoutSetPrototype;
 import com.liferay.portal.kernel.model.Organization;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
@@ -23,10 +24,12 @@ import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.stream.Stream;
 
 import net.datafaker.Faker;
 import net.datafaker.providers.base.Name;
@@ -35,6 +38,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class UserCreatorTest {
@@ -101,13 +106,81 @@ class UserCreatorTest {
 		assertEquals(
 			List.of(
 				"begin", "addUserWithWorkflow foo-1",
+				"addUserGroup [1, 31]", "addUserGroup [1, 32]",
 				"addUserGroupRoles [1, 111, [21]]",
+				"addUserGroupRoles [1, 31, [21]]",
 				"addUserGroupRoles [1, 111, [22]]",
 				"addUserGroupRoles [1, 112, [22]]",
-				"addUserGroup [1, 31]", "addUserGroup [1, 32]",
-				"addUserGroupRoles [1, 31, [21]]", "init 1",
-				"linkUserPersonalSite 1 41 42", "end"),
+				"init 1", "linkUserPersonalSite 1 41 42", "end"),
 			_events);
+	}
+
+	@ParameterizedTest
+	@MethodSource("_wrongRoleTypes")
+	void rejectsWrongRoleTypeBeforeBatch(
+		String parameter, RoleType expected, RoleType actual) {
+
+		_roleTypes.put(23L, actual);
+
+		long[] ids = {23};
+
+		_assertRejected(
+			_roleSpec(
+				1, new long[] {11}, expected == RoleType.REGULAR ? ids : null,
+				expected == RoleType.SITE ? ids : null,
+				expected == RoleType.ORGANIZATION ? ids : null, null),
+			parameter + " 23 is not a " +
+				expected.name().toLowerCase(Locale.ROOT) + " role");
+	}
+
+	@ParameterizedTest
+	@ValueSource(longs = {0, 12, 32})
+	void rejectsSiteRolesWithoutSiteBeforeBatch(long target) {
+		_assertRejected(
+			_roleSpec(
+				1, target == 12 ? new long[] {12} : null, null,
+				new long[] {21}, null, target == 32 ? new long[] {32} : null),
+			"siteRoleIds requires a site in groupIds or an organization " +
+				"with a site in organizationIds");
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void rejectsOrganizationRolesWithoutOrganizationBeforeBatch(boolean site) {
+		_assertRejected(
+			_roleSpec(
+				1, null, null, null, new long[] {22},
+				site ? new long[] {31} : null),
+			"orgRoleIds requires organizationIds");
+	}
+
+	@Test
+	void assignsSiteRolesThroughOrganizationSite() throws Throwable {
+		_assertRoleCall(
+			_roleSpec(1, new long[] {11}, null, new long[] {21}, null, null),
+			"addUserGroupRoles [1, 111, [21]]");
+	}
+
+	@Test
+	void assignsSiteRolesThroughGroup() throws Throwable {
+		_assertRoleCall(
+			_roleSpec(1, null, null, new long[] {21}, null, new long[] {31}),
+			"addUserGroupRoles [1, 31, [21]]");
+	}
+
+	@Test
+	void assignsOrganizationRolesWithoutSite() throws Throwable {
+		_assertRoleCall(
+			_roleSpec(1, new long[] {12}, null, null, new long[] {22}, null),
+			"addUserGroupRoles [1, 112, [22]]");
+	}
+
+	@Test
+	void resolvesRoleTargetsOncePerBatch() throws Throwable {
+		int single = _targetLookupsFor(1);
+
+		assertTrue(single > 0);
+		assertEquals(single, _targetLookupsFor(3));
 	}
 
 	@Test
@@ -293,6 +366,59 @@ class UserCreatorTest {
 		assertEquals(List.of(1L, 2L, 3L), _userIds(result));
 	}
 
+	private void _assertRejected(UserBatchSpec spec, String message) {
+		CreatorTestSupport.recordTransactions(_events);
+
+		IllegalArgumentException error = assertThrows(
+			IllegalArgumentException.class, () -> _create(spec));
+
+		assertEquals(message, error.getMessage());
+		assertTrue(_calls.isEmpty());
+		assertEquals(List.of(), _events);
+	}
+
+	private void _assertRoleCall(UserBatchSpec spec, String expected)
+		throws Throwable {
+
+		BatchResult<User> result = _create(spec);
+
+		assertTrue(result.success(), result.error());
+		assertEquals(
+			List.of(expected),
+			_events.stream().filter(
+				event -> event.startsWith("addUserGroupRoles")
+			).toList());
+	}
+
+	private CompanyScopedIds _companyScopedIds() throws Exception {
+		CompanyScopedIds ids = new CompanyScopedIds();
+
+		injectProxy(
+			ids, "_roleLocalService",
+			(proxy, method, args) -> {
+				assertEquals("fetchRole", method.getName());
+
+				return TestModelProxyUtil.proxy(
+					Role.class,
+					Map.of(
+						"getCompanyId", 10L, "getType",
+						_roleTypes.get(args[0]).toLiferayConstant()));
+			});
+		injectProxy(
+			ids, "_organizationLocalService",
+			(proxy, method, args) -> TestModelProxyUtil.proxy(
+				Organization.class, Map.of("getCompanyId", 10L)));
+		injectProxy(
+			ids, "_groupLocalService",
+			(proxy, method, args) -> _group((long)args[0]));
+		injectProxy(
+			ids, "_layoutSetPrototypeLocalService",
+			(proxy, method, args) -> TestModelProxyUtil.proxy(
+				LayoutSetPrototype.class, Map.of("getCompanyId", 10L)));
+
+		return ids;
+	}
+
 	private BatchResult<User> _create(
 			int count, String baseName, boolean faker)
 		throws Throwable {
@@ -340,11 +466,19 @@ class UserCreatorTest {
 
 			});
 
-		inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", _companyScopedIds());
 		_membershipServices(creator);
 		_layoutServices(creator);
 
 		return creator;
+	}
+
+	private Group _group(long id) {
+		return TestModelProxyUtil.proxy(
+			Group.class,
+			Map.of(
+				"getCompanyId", 10L, "getGroupId", id, "isSite",
+				(id == 111) || (id == 31)));
 	}
 
 	private void _layoutServices(UserCreator creator) throws Exception {
@@ -376,19 +510,6 @@ class UserCreatorTest {
 
 	private void _membershipServices(UserCreator creator) throws Exception {
 		injectProxy(
-			creator, "_organizationLocalService",
-			(proxy, method, args) -> {
-				assertEquals("getOrganization", method.getName());
-
-				long id = (long)args[0];
-				Group group = TestModelProxyUtil.proxy(
-					Group.class, Map.of("isSite", id == 11L));
-
-				return TestModelProxyUtil.proxy(
-					Organization.class,
-					Map.of("getGroup", group, "getGroupId", 100L + id));
-			});
-		injectProxy(
 			creator, "_userGroupRoleLocalService",
 			(proxy, method, args) -> {
 				assertEquals("addUserGroupRoles", method.getName());
@@ -399,9 +520,17 @@ class UserCreatorTest {
 		injectProxy(
 			creator, "_groupLocalService",
 			(proxy, method, args) -> {
-				if (method.getName().equals("fetchGroup")) {
-					return TestModelProxyUtil.proxy(
-						Group.class, Map.of("isSite", args[0].equals(31L)));
+				if (method.getName().equals("getOrganizationGroup")) {
+					assertEquals(10L, args[0]);
+					_targetLookups++;
+
+					return _group(100L + (long)args[1]);
+				}
+
+				if (method.getName().equals("getGroup")) {
+					_targetLookups++;
+
+					return _group((long)args[0]);
 				}
 
 				assertEquals("addUserGroup", method.getName());
@@ -415,8 +544,42 @@ class UserCreatorTest {
 			});
 	}
 
+	private UserBatchSpec _roleSpec(
+		int count, long[] organizations, long[] roles, long[] siteRoles,
+		long[] orgRoles, long[] groups) {
+
+		return new UserBatchSpec(
+			new BatchSpec(count, "Foo"), EmailDomain.of("example.com"), "test",
+			true, "", organizations, roles, null, siteRoles, orgRoles, false,
+			"en_US", false, 0L, 0L, groups);
+	}
+
+	private int _targetLookupsFor(int count) throws Throwable {
+		_targetLookups = 0;
+
+		BatchResult<User> result = _create(
+			_roleSpec(
+				count, new long[] {11}, null, new long[] {21}, new long[] {22},
+				new long[] {31}));
+
+		assertTrue(result.success(), result.error());
+		assertEquals(count, result.count());
+
+		return _targetLookups;
+	}
+
 	private List<Long> _userIds(BatchResult<User> result) {
 		return result.items().stream().map(User::getUserId).toList();
+	}
+
+	private static Stream<Arguments> _wrongRoleTypes() {
+		return Map.of(
+			"roleIds", RoleType.REGULAR, "siteRoleIds", RoleType.SITE,
+			"orgRoleIds", RoleType.ORGANIZATION
+		).entrySet().stream().flatMap(
+			entry -> Arrays.stream(RoleType.values()).filter(
+				type -> type != entry.getValue()
+			).map(type -> Arguments.of(entry.getKey(), entry.getValue(), type)));
 	}
 
 	private final List<Object[]> _calls = new ArrayList<>();
@@ -425,6 +588,9 @@ class UserCreatorTest {
 	private long _failMembershipFor;
 	private Exception _failure;
 	private final List<String> _progress = new ArrayList<>();
+	private final Map<Long, RoleType> _roleTypes = new HashMap<>(
+		Map.of(21L, RoleType.SITE, 22L, RoleType.ORGANIZATION));
+	private int _targetLookups;
 
 	private static class _NameFaker extends Faker {
 

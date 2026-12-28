@@ -303,6 +303,10 @@ const _sampleDefinitions: Array<
 						{name: 'count', value: 1},
 						{name: 'baseName', value: 'sample-workflow-article'},
 						{
+							name: 'baseArticle',
+							value: 'Sample web content article body.',
+						},
+						{
 							name: 'groupIds',
 							from: 'steps.createSite.items[0].groupId',
 						},

@@ -3,6 +3,7 @@ package com.liferay.support.tools.service;
 import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
 import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+import static com.liferay.support.tools.service.CreatorTestSupport.recordTransactions;
 import static com.liferay.support.tools.workflow.adapter.TestModelProxyUtil.proxy;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -37,6 +38,7 @@ import java.io.Serializable;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -66,6 +68,8 @@ class WebContentCreatorTest {
 			proxy(
 				Language.class, Map.of("isAvailableLocale", true)));
 		_previousPortal = PortalUtil.getPortal();
+		_previousLocale = Locale.getDefault();
+		Locale.setDefault(Locale.US);
 		_locale = LocaleThreadLocal.setDefaultLocaleWithSafeCloseable(
 			Locale.US);
 		new TransactionInvokerUtil().setTransactionInvoker(
@@ -74,6 +78,18 @@ class WebContentCreatorTest {
 			proxy(Portal.class, Map.of("getClassNameId", 1L)));
 
 		inject(_creator, "_companyScopedIds", new AcceptingIds());
+		injectProxy(
+			_creator, "_language",
+			(language, method, args) -> {
+				assertEquals("isAvailableLocale", method.getName());
+				assertEquals(2, args.length);
+
+				var check = Map.entry((Long)args[0], (String)args[1]);
+
+				_localeChecks.add(check);
+
+				return !_unavailableLocales.contains(check);
+			});
 		injectProxy(
 			_creator, "_portal",
 			(portal, method, args) -> {
@@ -149,6 +165,7 @@ class WebContentCreatorTest {
 		new LanguageUtil().setLanguage(_previousLanguage);
 		new PortalUtil().setPortal(_previousPortal);
 		_locale.close();
+		Locale.setDefault(_previousLocale);
 	}
 
 	@Test
@@ -234,6 +251,65 @@ class WebContentCreatorTest {
 	@ValueSource(ints = {0, 1, 2})
 	void usesEachSiteDefault(int type) throws Throwable {
 		_assertLocales(type, new String[0], Locale.US, Locale.JAPAN);
+		assertTrue(_localeChecks.isEmpty());
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1, 2})
+	void rejectsUnknownLocaleBeforeCreatingArticles(int type) {
+		_unavailableLocales.add(Map.entry(20L, "zz_ZZ"));
+
+		_assertLocaleRejected(
+			type, new String[] {"zz_ZZ"},
+			"locales entry 'zz_ZZ' is not available in groupId 20", 20L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1, 2})
+	void rejectsLocaleUnavailableAtSecondSite(int type) {
+		_unavailableLocales.add(Map.entry(21L, "fr_FR"));
+
+		_assertLocaleRejected(
+			type, new String[] {"fr_FR"},
+			"locales entry 'fr_FR' is not available in groupId 21", 20L, 21L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1, 2})
+	void rejectsUnavailableSecondLocaleBeforeCreatingArticles(int type) {
+		_unavailableLocales.add(Map.entry(21L, "fr_FR"));
+
+		_assertLocaleRejected(
+			type, new String[] {"en_US", "fr_FR"},
+			"locales entry 'fr_FR' is not available in groupId 21", 20L, 21L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1, 2})
+	void checksEveryExplicitLocaleOnBothSites(int type) throws Throwable {
+		BatchResult<WebContentPerSiteResult> result = _create(
+			type, 1, new String[] {"fr_FR", "en_US"}, 20L, 21L);
+
+		assertTrue(result.success(), result.error());
+		assertEquals(List.of(20L, 21L), _groups);
+		assertEquals(
+			Set.of(
+				Map.entry(20L, "fr_FR"), Map.entry(20L, "en_US"),
+				Map.entry(21L, "fr_FR"), Map.entry(21L, "en_US")),
+			_localeChecks);
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1, 2})
+	void keepsSiteLocaleWhenCompanyRejectsIt(int type) throws Throwable {
+		new LanguageUtil().setLanguage(
+			proxy(Language.class, Map.of("isAvailableLocale", false)));
+
+		_assertLocales(
+			type, new String[] {"fr_FR"}, Locale.FRANCE, Locale.FRANCE);
+		assertEquals(
+			Set.of(Map.entry(20L, "fr_FR"), Map.entry(21L, "fr_FR")),
+			_localeChecks);
 	}
 
 	@ParameterizedTest
@@ -471,6 +547,23 @@ class WebContentCreatorTest {
 		assertEquals(List.of(20L, 20L), _groups);
 	}
 
+	private void _assertLocaleRejected(
+		int type, String[] locales, String message, long... groups) {
+
+		List<String> transactions = new ArrayList<>();
+
+		recordTransactions(transactions);
+
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _create(type, 1, locales, groups));
+
+		assertEquals(message, exception.getMessage());
+		assertTrue(_groups.isEmpty());
+		assertTrue(transactions.isEmpty());
+		assertTrue(_localeLookups.isEmpty());
+	}
+
 	private void _assertLocales(
 			int type, String[] locales, Locale first, Locale second)
 		throws Throwable {
@@ -572,17 +665,21 @@ class WebContentCreatorTest {
 	private Map<String, Serializable> _fieldValues;
 	private final List<Long> _groups = new ArrayList<>();
 	private SafeCloseable _locale;
+	private final Set<Map.Entry<Long, String>> _localeChecks = new HashSet<>();
 	private PortalException _localeFailure;
 	private final List<Long> _localeLookups = new ArrayList<>();
 	private Long _missingStructureGroup;
 	private TransactionInvoker _previousInvoker;
 	private Language _previousLanguage;
+	private Locale _previousLocale;
 	private Portal _previousPortal;
 	private final List<List<Long>> _progress = new ArrayList<>();
 	private RuntimeException _titleFailure;
 	private final List<String> _titleLanguages = new ArrayList<>();
 	private final List<Set<?>> _titles = new ArrayList<>();
 	private boolean _transactionActive;
+	private final Set<Map.Entry<Long, String>> _unavailableLocales =
+		new HashSet<>();
 
 	private class StubGenerator extends RandomizeContentGenerator {
 

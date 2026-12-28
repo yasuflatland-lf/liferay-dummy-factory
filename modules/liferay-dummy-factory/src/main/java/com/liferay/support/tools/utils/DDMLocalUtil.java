@@ -56,12 +56,12 @@ public class DDMLocalUtil {
 			List<Serializable> serializableValues = _getSerializableValues(value);
 
 			for (String languageId : languageIds) {
+				Locale locale = LocaleUtil.fromLanguageId(languageId, false);
+
 				if (serializableValues != null) {
-					Locale locale = LocaleUtil.fromLanguageId(languageId);
 					field.addValues(locale, serializableValues);
 				}
 				else {
-					Locale locale = LocaleUtil.fromLanguageId(languageId);
 					field.addValue(locale, value);
 				}
 			}

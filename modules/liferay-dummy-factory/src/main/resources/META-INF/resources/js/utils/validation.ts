@@ -31,6 +31,7 @@ function runValidator(value: string, validator: Validator): string | null {
 			break;
 		case 'min':
 			if (
+				value.trim() &&
 				validator.value !== undefined &&
 				Number(value) < validator.value
 			) {

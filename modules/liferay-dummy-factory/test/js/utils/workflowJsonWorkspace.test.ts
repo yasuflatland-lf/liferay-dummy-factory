@@ -1,5 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
+import type {WorkflowRequestPayload} from '../../../src/main/resources/META-INF/resources/js/types/workflow';
+
 const mockPostJsonResource = vi.fn();
 
 vi.mock('../../../src/main/resources/META-INF/resources/js/utils/api', () => ({
@@ -271,6 +273,33 @@ describe('resultToneFor', () => {
 });
 
 describe('workflowJsonWorkspace template contracts', () => {
+	it('includes an article body in every simple web content sample step', () => {
+		let checked = 0;
+
+		for (const sample of getWorkflowJsonSamples()) {
+			const {steps} = JSON.parse(sample.json) as WorkflowRequestPayload;
+
+			for (const {id, operation, params} of steps) {
+				if (operation !== 'webContent.create') {
+					continue;
+				}
+
+				const value = (name: string) =>
+					params?.find((param) => param.name === name)?.value;
+
+				if (Number(value('createContentsType') ?? 0) === 0) {
+					expect(
+						value('baseArticle'),
+						`${sample.id} / ${id}`
+					).toEqual(expect.stringMatching(/\S/));
+					checked++;
+				}
+			}
+		}
+
+		expect(checked).toBeGreaterThan(0);
+	});
+
 	it('every baseName param across all samples matches the UserCreator regex', () => {
 		const regex = /^[a-z0-9._-]+$/;
 		let baseNameParamsChecked = 0;
