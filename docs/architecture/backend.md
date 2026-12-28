@@ -74,7 +74,9 @@ History: [ADR-0009](../adr/0009-unified-batch-result.md).
 
 `BatchRunner` owns the entire batch loop for `VocabularyCreator`, `CategoryCreator`, `MBCategoryCreator`, `MBThreadCreator`, `MBReplyCreator`, `RoleCreator`, `OrganizationCreator`, `SiteCreator` and `LayoutCreator`. New Creators delegate to `BatchRunner.run`. The remaining Creators still run their own loops.
 
-The runner resolves each name with `NamingPolicy` and calls the Creator's factory in a separate `BatchTransaction.run` for each entity. It rethrows any `Error`. For other failures, it counts a skip and continues if the `SkipRule` matches. Otherwise it stops and returns a failed batch with the entities already created in `items`. The last four Creators pass a `SkipRule` for exceptions that indicate the generated name is invalid or already taken. The other five use `SkipRule.NONE`. The runner reports progress after each creation or skip.
+The runner resolves each name with `NamingPolicy` and calls the Creator's factory in a separate `BatchTransaction.run` for each entity. It rethrows any `Error`. For other failures, it counts a skip and continues if the `SkipRule` matches. Otherwise it stops and returns a failed batch with the entities already created in `items`. The runner reports progress after each creation or skip.
+
+`RoleCreator` skips only `DuplicateRoleException`. `OrganizationCreator` skips only `DuplicateOrganizationException`. Invalid names (`RoleNameException`, `OrganizationNameException`) stop those two batches. `SiteCreator` skips `DuplicateGroupException` and `GroupKeyException`. `LayoutCreator` skips `LayoutFriendlyURLException` and `LayoutNameException`. All other Creators on `BatchRunner` use `SkipRule.NONE`.
 
 - `BatchTransaction` (in `utils`) owns the transaction configuration (`Propagation.REQUIRED`, rollback on `Exception`). Creators never declare their own `TransactionConfig` or call `TransactionInvokerUtil` directly, so cross-cutting changes happen in one place.
 - One transaction per entity means a failure in the middle of a batch does not roll back the entities already created.
