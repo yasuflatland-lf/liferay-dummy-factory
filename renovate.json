@@ -37,7 +37,10 @@
     {
       "description": "Review each @liferay/prettier-plugin update to align Prettier with its exact dependency in the same commit",
       "matchPackageNames": ["@liferay/prettier-plugin"],
-      "automerge": false
+      "automerge": false,
+      "prBodyNotes": [
+        "If this release changes the exact `prettier` dependency of `@liferay/prettier-plugin`, set the `prettier` pin in `modules/liferay-dummy-factory/package.json` to the same version in this PR. Run `yarn checkFormat` with Yarn classic before merging."
+      ]
     }
   ]
 }

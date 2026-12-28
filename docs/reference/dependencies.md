@@ -20,7 +20,7 @@ Java levels: the bundle compiles for Java 17 (`modules/liferay-dummy-factory/bui
 
 ## Package manager
 
-Yarn only. Use Yarn classic for installs to preserve the format of `yarn.lock`, even if a newer Yarn is on PATH. `package-lock.json` is git-ignored and must never be committed. Never hand-edit `yarn.lock`: resolve a conflict by taking one side wholesale, then run `yarn install` and the tests.
+Yarn only. Use Yarn classic to install dependencies and run package scripts, even if a newer Yarn is on PATH. `yarn.lock` uses the classic format. A newer Yarn stops every script before it starts with the error `This package doesn't seem to be present in your lockfile`. The message suggests running `yarn install`. Do not run that command with the newer Yarn. `package-lock.json` is git-ignored and must never be committed. Never hand-edit `yarn.lock`: resolve a conflict by taking one side wholesale, then run `yarn install` and the tests.
 
 ## Renovate guard-rails
 
@@ -32,8 +32,8 @@ Yarn only. Use Yarn classic for installs to preserve the format of `yarn.lock`, 
 | `typescript` | `< 7` | TypeScript 7 (native compiler) not adopted yet |
 | Groovy | `< 6` | The pinned Spock build does not compile on Groovy 6 |
 | Liferay Workspace plugin | no automerge | Must be bumped together with the target platform |
-| `prettier` | no standalone updates | Must match the exact dependency of `@liferay/prettier-plugin` |
-| `@liferay/prettier-plugin` | no automerge | Must be bumped together with `prettier` |
+| `prettier` | no Renovate updates (bump by hand) | Must match the exact dependency of `@liferay/prettier-plugin` |
+| `@liferay/prettier-plugin` | no automerge | If its exact `prettier` dependency changes, the CLI pin must change in the same commit |
 
 ## Constraints between pins
 
@@ -49,6 +49,7 @@ Yarn only. Use Yarn classic for installs to preserve the format of `yarn.lock`, 
 | module `vite` ↔ root `package.json` `resolutions.vite` | The resolution collapses every transitive `vite` request onto one copy. A nested second copy once pulled in a third `esbuild` line whose post-install check failed (`Expected "0.27.7" but got "0.28.1"`) |
 | `@types/react` ↔ `@types/react-dom` | Use the highest patch published for **both**; skew silently corrupts types such as `ReactNode` |
 | `react` ↔ `react-dom` | Same version |
+| `prettier` ↔ `@liferay/prettier-plugin` | See [Formatter](#formatter) |
 | Playwright Java (`test.playwright.version`) ↔ Maven Central | Confirm the POM exists before bumping ([how](playwright.md#basics)) |
 
 ### TypeScript
@@ -57,7 +58,7 @@ TypeScript 6 rejects `moduleResolution: "node"` and `baseUrl`; `tsconfig.json` u
 
 ### Formatter
 
-Prettier and `@liferay/prettier-plugin` are pinned exactly in the module's `package.json`. Keep the CLI's Prettier pin equal to the plugin's exact dependency so they share one copy. The module's `.prettierrc.js` mirrors liferay-portal's [modules/.prettierrc.js](https://github.com/liferay/liferay-portal/blob/master/modules/.prettierrc.js), with a two-space override for `package.json`. The plugin adds Liferay's comment spacing and block-statement newline rules; `.prettierignore` excludes build output, dependencies, coverage, generated files and non-frontend languages. Formatting commands and scope are in the [development guide](../guides/development.md#format).
+Prettier and `@liferay/prettier-plugin` are pinned exactly in the module's `package.json`. Keep the CLI's Prettier pin equal to the plugin's exact dependency so they share one copy. After changing either pin, run `yarn checkFormat` with [Yarn classic](#package-manager). A mismatch fails every file with `Cannot read properties of undefined (reading 'comments')`. The module's `.prettierrc.js` mirrors liferay-portal's [modules/.prettierrc.js](https://github.com/liferay/liferay-portal/blob/master/modules/.prettierrc.js), with a two-space override for `package.json`. The plugin adds Liferay's comment spacing and block-statement newline rules; `.prettierignore` excludes build output, dependencies, coverage, generated files and non-frontend languages. Formatting commands and scope are in the [development guide](../guides/development.md#format).
 
 ## Upgrading the Liferay target
 
