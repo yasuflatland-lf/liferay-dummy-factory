@@ -76,14 +76,15 @@ const VALID_JSON = JSON.stringify({
 	workflowId: 't',
 });
 
+function validSchemaResponse() {
+	return Response.json({schema: VALID_SCHEMA});
+}
+
 beforeEach(() => {
 	_resetSchemaForTest();
 	vi.stubGlobal(
 		'fetch',
-		vi.fn().mockResolvedValue({
-			json: () => Promise.resolve({schema: VALID_SCHEMA}),
-			ok: true,
-		})
+		vi.fn(async () => validSchemaResponse())
 	);
 });
 
@@ -235,6 +236,32 @@ describe('validateWorkflowJsonText', () => {
 
 		expect((await validateWorkflowJsonText(VALID_JSON)).kind).toBe('ok');
 		expect((await validateWorkflowJsonText('{}')).kind).toBe('invalid');
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it('shares a pending retry and keeps the last error until success', async () => {
+		const retry = Promise.withResolvers<Response>();
+		const fetchMock = vi.mocked(fetch);
+
+		fetchMock
+			.mockRejectedValueOnce(new Error('Network error'))
+			.mockReturnValueOnce(retry.promise);
+
+		expect((await validateWorkflowJsonText(VALID_JSON)).kind).toBe(
+			'invalid'
+		);
+
+		const first = validateWorkflowJsonText(VALID_JSON);
+		const second = validateWorkflowJsonText(VALID_JSON);
+
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(schemaError()).toBe('Network error');
+
+		retry.resolve(validSchemaResponse());
+
+		expect((await first).kind).toBe('ok');
+		expect((await second).kind).toBe('ok');
+		expect(schemaError()).toBeNull();
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 

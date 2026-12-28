@@ -22,13 +22,13 @@ const baseField: FieldDefinition = {
 };
 
 const dependentField: FieldDefinition = {
-	dataSource: '/ldf/data/org-roles',
+	dataSource: '/ldf/data/ddm-templates',
 	dependsOn: {
-		field: 'organizationId',
-		paramName: 'organizationId',
+		field: 'ddmStructureId',
+		paramName: 'structureId',
 	},
-	label: 'organization-role',
-	name: 'orgRoleId',
+	label: 'ddm-template',
+	name: 'ddmTemplateId',
 	required: false,
 	type: 'select',
 };
@@ -74,13 +74,13 @@ describe('DynamicSelect i18n', () => {
 				dependsOnValue={undefined}
 				field={dependentField}
 				onChange={vi.fn()}
-				testId="org-role-select"
+				testId="wcm-ddm-template-id-select"
 				value=""
 			/>
 		);
 
 		const select = screen.getByTestId(
-			'org-role-select'
+			'wcm-ddm-template-id-select'
 		) as HTMLSelectElement;
 
 		expect(select.disabled).toBe(true);
@@ -121,6 +121,7 @@ describe('DynamicSelect i18n', () => {
 		);
 
 		expect(mockUseApiData.mock.calls[0][3]).toBe(true);
+		expect(mockUseApiData.mock.calls[0][2]).toEqual({structureId: '123'});
 		expect(
 			screen.queryByText(
 				Liferay.Language.get('please-select-parent-first')
