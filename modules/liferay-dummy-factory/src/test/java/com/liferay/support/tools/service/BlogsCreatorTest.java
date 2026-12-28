@@ -42,7 +42,7 @@ class BlogsCreatorTest {
 					_titles.add((String)args[1]);
 
 					if (_failAll || (_titles.size() == 2)) {
-						throw new PortalException("boom");
+						throw _exception;
 					}
 
 					return (_titles.size() == 1) ? _first : _third;
@@ -91,6 +91,24 @@ class BlogsCreatorTest {
 			result.error());
 	}
 
+	@Test
+	void skipsSecondEntryOnRuntimeException() throws Throwable {
+		_exception = new IllegalStateException("boom");
+
+		BatchResult<BlogsEntry> result = _creator.create(
+			1L, _spec, ProgressCallback.NOOP);
+
+		assertFalse(result.success());
+		assertEquals(2, result.count());
+		assertEquals(3, result.requested());
+		assertEquals(1, result.skipped());
+		assertEquals(List.of(_first, _third), result.items());
+		assertEquals(List.of("Foo 1", "Foo 2", "Foo 3"), _titles);
+		assertEquals(
+			"Created 2 of 3 blog entries; 1 skipped (last: boom).",
+			result.error());
+	}
+
 	private void _inject(String name, Object value)
 		throws ReflectiveOperationException {
 
@@ -101,6 +119,7 @@ class BlogsCreatorTest {
 	}
 
 	private final BlogsCreator _creator = new BlogsCreator();
+	private Exception _exception = new PortalException("boom");
 	private boolean _failAll;
 	private final BlogsEntry _first = TestModelProxyUtil.proxy(
 		BlogsEntry.class, Map.of());
