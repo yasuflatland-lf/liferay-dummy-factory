@@ -15,12 +15,14 @@ import com.liferay.portal.kernel.repository.LocalRepository;
 import com.liferay.portal.kernel.repository.RepositoryProvider;
 import com.liferay.portal.kernel.repository.RepositoryProviderUtil;
 import com.liferay.portal.kernel.repository.capabilities.TemporaryFileEntriesCapability;
+import com.liferay.portal.kernel.repository.capabilities.TemporaryFileEntriesScope;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.repository.model.Folder;
 import com.liferay.portal.kernel.service.RepositoryLocalService;
 import com.liferay.portal.kernel.service.RepositoryLocalServiceUtil;
 import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.io.InputStream;
@@ -45,7 +47,10 @@ class DocumentCreatorTest {
 		Object[] args = _calls.get(0);
 
 		assertEquals("Report 1.pdf", args[4]);
+		assertEquals("application/pdf", args[5]);
 		assertEquals("Report 1", args[6]);
+		assertSame(_stream, args[10]);
+		assertEquals(12345L, args[11]);
 	}
 
 	@Test
@@ -110,6 +115,17 @@ class DocumentCreatorTest {
 		assertEquals(List.of(_first), result.items());
 		assertEquals(0, result.skipped());
 		assertTrue(result.error().contains(_failure.getMessage()));
+		assertEquals(2, _calls.size());
+		_assertDeletedOnce();
+	}
+
+	@Test
+	void errorOnSecondDocumentDeletesUploadsAndRethrows() {
+		_failure = new Error("storage failed");
+
+		assertSame(
+			_failure,
+			assertThrows(Error.class, () -> _create(3, "a.pdf", "b.pdf")));
 		assertEquals(2, _calls.size());
 		_assertDeletedOnce();
 	}
@@ -198,10 +214,17 @@ class DocumentCreatorTest {
 
 	private RepositoryProvider _provider() {
 		List<FileEntry> entries = new ArrayList<>();
-		Folder folder = TestModelProxyUtil.proxy(Folder.class, Map.of());
+		Folder folder = TestModelProxyUtil.proxy(
+			Folder.class, Map.of("getName", LDFPortletKeys.DOCUMENT_TEMP_FOLDER_NAME));
 		TemporaryFileEntriesCapability capability = _proxy(
 			TemporaryFileEntriesCapability.class,
 			(proxy, method, args) -> {
+				TemporaryFileEntriesScope scope = (TemporaryFileEntriesScope)args[0];
+
+				assertEquals(30L, scope.getUserId());
+				assertEquals(
+					LDFPortletKeys.DOCUMENT_TEMP_FOLDER_NAME, scope.getFolderPath());
+
 				String name = (String)args[1];
 
 				if (method.getName().equals("deleteTemporaryFileEntry")) {
@@ -223,9 +246,9 @@ class DocumentCreatorTest {
 					FileEntry.class,
 					Map.of(
 						"getFileEntryId", entries.size() + 1L, "getTitle", name,
-						"getFolder", folder,
+						"getFolder", folder, "getUserId", 30L,
 						"getExtension", "pdf", "getMimeType", "application/pdf",
-						"getContentStream", InputStream.nullInputStream()));
+						"getContentStream", _stream, "getSize", 12345L));
 
 				entries.add(entry);
 
@@ -255,12 +278,13 @@ class DocumentCreatorTest {
 
 	private final List<Object[]> _calls = new ArrayList<>();
 	private final List<String> _deleted = new ArrayList<>();
-	private Exception _failure;
+	private Throwable _failure;
 	private final FileEntry _first = TestModelProxyUtil.proxy(
 		FileEntry.class, Map.of());
 	private final List<String> _loaded = new ArrayList<>();
 	private final PortalException _missing = new PortalException("expired");
 	private final List<String> _progress = new ArrayList<>();
+	private final InputStream _stream = InputStream.nullInputStream();
 
 	private static class LocalIds extends CompanyScopedIds {
 
