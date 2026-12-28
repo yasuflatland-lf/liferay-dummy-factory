@@ -34,34 +34,6 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		'users-base-name-input'
 	private static final String USERS_SUBMIT_TEST_ID = 'users-submit'
 	private static final String USERS_RESULT_TEST_ID = 'users-result'
-	private static final List<String> WORKFLOW_JSON_ENTRY_SELECTORS = [
-		'[data-testid="app-tab-workflow-json"]',
-		'[data-testid="workflow-json-tab"]',
-		'[data-testid="workspace-tab-WORKFLOW_JSON"]',
-		'[data-testid="app-tab-WORKFLOW_JSON"]',
-		'[role="tab"]:has-text("Workflow JSON")',
-		'[data-testid="entity-selector-WORKFLOW_JSON"]',
-	]
-	private static final List<String> OTHER_ENTITIES_ENTRY_SELECTORS = [
-		'[data-testid="app-tab-create-entities"]',
-		'[data-testid="other-entities-tab"]',
-		'[data-testid="workspace-tab-OTHER_ENTITIES"]',
-		'[data-testid="app-tab-OTHER_ENTITIES"]',
-		'[role="tab"]:has-text("Other Entities")',
-	]
-	private static final List<String> WORKFLOW_JSON_LOAD_SAMPLE_SELECTORS = [
-		'[data-testid="workflow-json-load-sample"]',
-		'[data-testid="workflow-json-sample-load"]',
-	]
-	private static final List<String> WORKFLOW_JSON_RESULT_SUMMARY_SELECTORS = [
-		'[data-testid="workflow-json-result-summary"]',
-		'[data-testid="workflow-json-result-panel"]',
-	]
-	private static final List<String> WORKFLOW_JSON_RESULT_DETAIL_TOGGLE_SELECTORS = [
-		'[data-testid="workflow-json-result-toggle-details"]',
-		'[data-testid="workflow-json-result-details-toggle"]',
-		'[data-testid="workflow-json-result-expand"]',
-	]
 
 	@Shared
 	PlaywrightLifecycle pw
@@ -97,7 +69,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		and: 'a sample is loaded into the editor before any backend action'
 		String initialEditorValue = editor.inputValue()
 
-		_clickFirstVisible(page, WORKFLOW_JSON_LOAD_SAMPLE_SELECTORS)
+		_loadSample(page)
 
 		String editorJson = _waitForEditorJson(editor, initialEditorValue)
 		Map<String, Object> loadedWorkflowRequest = _normalizeWorkflowRequest(
@@ -125,10 +97,11 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		(planResponseBody.plan as Map<String, Object>) != null
 		(((planResponseBody.plan as Map<String, Object>).definition as Map<String, Object>).steps as List).size() > 0
 		page.locator(
-			'[data-testid="workflow-json-result-panel"].alert-success'
+			'[data-testid="workflow-json-result-panel"].alert-success' +
+				':has([data-testid="workflow-json-result-source"].workflow-json-source--plan)'
 		).waitFor(new Locator.WaitForOptions().setTimeout(15_000))
 		_assertResultSummaryUpdated(page, previousResultTitle)
-		_expandResultDetailsIfAvailable(page)
+		_assertResultDetails(page, planResponseBody)
 
 		when: 'execution is triggered from the workspace'
 		previousResultTitle = _readResultTitle(page)
@@ -147,10 +120,11 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 			(it.status as String) == 'SUCCEEDED'
 		}
 		page.locator(
-			'[data-testid="workflow-json-result-panel"].alert-success'
+			'[data-testid="workflow-json-result-panel"].alert-success' +
+				':has([data-testid="workflow-json-result-source"].workflow-json-source--execute)'
 		).waitFor(new Locator.WaitForOptions().setTimeout(15_000))
 		_assertResultSummaryUpdated(page, previousResultTitle)
-		_expandResultDetailsIfAvailable(page)
+		_assertResultDetails(page, executionResponse)
 	}
 
 	def 'Legacy entity form still renders and submits after switching away from Workflow JSON'() {
@@ -163,13 +137,15 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		and: 'the Workflow JSON workspace is visited first'
 		_openWorkflowJsonWorkspace(page)
 
-		and: 'the legacy entities workspace is re-opened when tabbed UI is present'
-		_clickFirstVisibleIfPresent(page, OTHER_ENTITIES_ENTRY_SELECTORS)
+		and: 'the Create entities tab is reopened'
+		Locator createTab = page.locator('[data-testid="app-tab-create-entities"]')
+		createTab.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		createTab.click()
 
 		and: 'the legacy Users form is selected'
-		page.locator(
-			"[data-testid=\"${USERS_SELECTOR_TEST_ID}\"]"
-		).click()
+		Locator users = page.locator("[data-testid=\"${USERS_SELECTOR_TEST_ID}\"]")
+		users.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		users.click()
 		page.locator(
 			"[data-testid=\"${USERS_COUNT_INPUT_TEST_ID}\"]"
 		).waitFor(new Locator.WaitForOptions().setTimeout(30_000))
@@ -180,11 +156,14 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 			"WorkflowJsonLegacyUser${RUN_SUFFIX}"
 		)
 
+		Locator submit = page.locator(
+			"[data-testid=\"${USERS_SUBMIT_TEST_ID}\"]:not([disabled])"
+		)
+		submit.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+
 		Response response = page.waitForResponse(
 			{ Response r -> r.url().contains('p_p_resource_id=%2Fldf%2Fuser') },
-			{
-				page.locator("[data-testid=\"${USERS_SUBMIT_TEST_ID}\"]").click()
-			})
+			{ submit.click() })
 
 		then: 'the legacy form still submits successfully'
 		response.status() == 200
@@ -257,7 +236,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 
 		String initialEditorValue = editor.inputValue()
 
-		_clickFirstVisible(page, WORKFLOW_JSON_LOAD_SAMPLE_SELECTORS)
+		_loadSample(page)
 
 		String editorJson = _waitForEditorJson(editor, initialEditorValue)
 
@@ -270,12 +249,11 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		editor.fill(JsonOutput.prettyPrint(JsonOutput.toJson(loadedWorkflowRequest)))
 
 		and: 'Execute is clicked once the schema is ready'
-		page.locator(
+		Locator executeButton = page.locator(
 			"[data-testid=\"${WORKFLOW_JSON_EXECUTE_TEST_ID}\"]:not([disabled])"
-		).waitFor(new Locator.WaitForOptions().setTimeout(30_000))
-		page.locator(
-			"[data-testid=\"${WORKFLOW_JSON_EXECUTE_TEST_ID}\"]"
-		).click()
+		)
+		executeButton.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		executeButton.click()
 
 		then: 'the progress bar becomes visible while the action is in-flight'
 		page.locator('[data-testid="workflow-json-progress"]').waitFor(
@@ -295,8 +273,18 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		page.waitForLoadState()
 	}
 
+	private static void _loadSample(Page page) {
+		Locator loadSample = page.locator(
+			'[data-testid="workflow-json-load-sample"]:not([disabled])'
+		)
+		loadSample.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		loadSample.click()
+	}
+
 	private static void _openWorkflowJsonWorkspace(Page page) {
-		_clickFirstVisible(page, WORKFLOW_JSON_ENTRY_SELECTORS)
+		Locator workflowTab = page.locator('[data-testid="app-tab-workflow-json"]')
+		workflowTab.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		workflowTab.click()
 
 		page.locator(
 			"[data-testid=\"${WORKFLOW_JSON_EDITOR_TEST_ID}\"]"
@@ -309,9 +297,10 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		// Wait for schema to finish loading: the button is disabled while
 		// schemaStatus === 'loading'. Separating this wait from waitForResponse
 		// gives each phase its own 30-second budget.
-		page.locator(
+		Locator action = page.locator(
 			"[data-testid=\"${actionTestId}\"]:not([disabled])"
-		).waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		)
+		action.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
 
 		return page.waitForResponse(
 			{ Response response ->
@@ -320,127 +309,44 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 						response.url().contains(endpointPath)
 					}
 			},
-			{
-				page.locator(
-					"[data-testid=\"${actionTestId}\"]"
-				).click()
-			}
+			{ action.click() }
 		)
 	}
 
 	private static void _assertResultSummaryUpdated(
 		Page page, String previousResultTitle) {
 
-		_waitForAnyVisibleSelector(page, WORKFLOW_JSON_RESULT_SUMMARY_SELECTORS)
-
 		String currentResultTitle = _readResultTitle(page)
 
+		assert previousResultTitle
 		assert currentResultTitle
-
-		if (previousResultTitle) {
-			assert currentResultTitle != previousResultTitle
-		}
+		assert currentResultTitle != previousResultTitle
 	}
 
 	private static String _readResultTitle(Page page) {
-		Locator titleLocator = page.locator(
+		Locator title = page.locator(
 			"[data-testid=\"${WORKFLOW_JSON_RESULT_TITLE_TEST_ID}\"]"
 		)
+		title.waitFor(new Locator.WaitForOptions().setTimeout(15_000))
 
-		if ((titleLocator.count() > 0) && titleLocator.first().isVisible()) {
-			return titleLocator.first().innerText()?.trim()
-		}
-
-		Locator summaryLocator = page.locator(
-			'[data-testid="workflow-json-result-summary"]'
-		)
-
-		if ((summaryLocator.count() > 0) && summaryLocator.first().isVisible()) {
-			return summaryLocator.first().innerText()?.trim()
-		}
-
-		return null
+		return title.textContent().trim()
 	}
 
-	private static void _expandResultDetailsIfAvailable(Page page) {
-		Locator toggleLocator = _findFirstVisibleLocator(
-			page, WORKFLOW_JSON_RESULT_DETAIL_TOGGLE_SELECTORS)
+	private static void _assertResultDetails(
+		Page page, Map<String, Object> responseBody) {
 
-		if (toggleLocator) {
-			toggleLocator.click(new Locator.ClickOptions().setForce(true))
-		}
+		Locator toggle = page.locator(
+			'[data-testid="workflow-json-result-toggle-details"]'
+		)
+		toggle.waitFor(new Locator.WaitForOptions().setTimeout(10_000))
+		toggle.click()
 
-		Locator bodyLocator = page.locator(
+		Locator body = page.locator(
 			"[data-testid=\"${WORKFLOW_JSON_RESULT_BODY_TEST_ID}\"]"
 		)
+		body.waitFor(new Locator.WaitForOptions().setTimeout(10_000))
 
-		if (bodyLocator.count() > 0) {
-			if (toggleLocator && !bodyLocator.first().isVisible()) {
-				bodyLocator.first().waitFor(
-					new Locator.WaitForOptions().setTimeout(10_000))
-			}
-
-			if (bodyLocator.first().isVisible()) {
-				assert bodyLocator.first().innerText()?.trim()
-			}
-		}
-	}
-
-	private static void _clickFirstVisibleIfPresent(
-		Page page, List<String> selectors) {
-
-		Locator locator = _findFirstVisibleLocator(page, selectors)
-
-		if (locator) {
-			locator.click(new Locator.ClickOptions().setForce(true))
-		}
-	}
-
-	private static void _clickFirstVisible(Page page, List<String> selectors) {
-		Locator locator = _waitForAnyVisibleSelector(page, selectors)
-
-		locator.click(new Locator.ClickOptions().setForce(true))
-	}
-
-	private static Locator _waitForAnyVisibleSelector(
-		Page page, List<String> selectors) {
-
-		long deadline = System.currentTimeMillis() + 30_000L
-
-		while (System.currentTimeMillis() < deadline) {
-			Locator locator = _findFirstVisibleLocator(page, selectors)
-
-			if (locator) {
-				return locator
-			}
-
-			Thread.sleep(200)
-		}
-
-		throw new IllegalStateException(
-			"No visible selector found from: ${selectors.join(', ')}")
-	}
-
-	private static Locator _findFirstVisibleLocator(
-		Page page, List<String> selectors) {
-
-		for (String selector : selectors) {
-			Locator locator = page.locator(selector)
-
-			if (locator.count() <= 0) {
-				continue
-			}
-
-			try {
-				if (locator.first().isVisible()) {
-					return locator.first()
-				}
-			}
-			catch (Exception ignored) {
-			}
-		}
-
-		return null
+		assert new JsonSlurper().parseText(body.textContent()) == responseBody
 	}
 
 	private static Map<String, Object> _normalizeWorkflowRequest(
