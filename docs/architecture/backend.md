@@ -57,7 +57,7 @@ Every batch Creator returns `BatchResult<T>` (record in `service`), and every en
 
 When a batch stops, `count + skipped < requested` because neither the failed entity nor the unattempted entities count as skips.
 
-Construct results with the factories `BatchResult.success(requested, items, skipped)` and `BatchResult.failure(requested, items, skipped, error)`, which derive `count` from `items.size()`. A Creator with a catch-and-continue loop tracks `skipped` itself and passes it in; downstream code never reconstructs it.
+Construct results with the factories `BatchResult.success(requested, items, skipped)` and `BatchResult.failure(requested, items, skipped, error)`, which derive `count` from `items.size()`. The batch loop tracks `skipped` and passes it to the factory. Downstream code never reconstructs it.
 
 The single exception is `WebContentCreator`: it batches across several sites and returns one item per site (`WebContentPerSiteResult {groupId, siteName, created, failed, error}`) so the UI can show "site A succeeded, site B failed". Its `count` is the total number of articles, not `items.size()`, so it uses the canonical constructor. `WebContentPerSiteResult` mirrors the invariant per site: `failed > 0` ⇔ `error` is set.
 
@@ -74,9 +74,9 @@ History: [ADR-0009](../adr/0009-unified-batch-result.md).
 
 ## Creators
 
-`BatchRunner` owns the entire batch loop for `VocabularyCreator`, `CategoryCreator`, `MBCategoryCreator`, `MBThreadCreator` and `MBReplyCreator`. New Creators delegate to `BatchRunner.run`. The remaining Creators still run their own loops.
+`BatchRunner` owns the entire batch loop for `VocabularyCreator`, `CategoryCreator`, `MBCategoryCreator`, `MBThreadCreator`, `MBReplyCreator`, `RoleCreator`, `OrganizationCreator`, `SiteCreator` and `LayoutCreator`. New Creators delegate to `BatchRunner.run`. The remaining Creators still run their own loops.
 
-The runner resolves each name with `NamingPolicy` and calls the Creator's factory in a separate `BatchTransaction.run` for each entity. It rethrows any `Error`. For other failures, it counts a skip and continues if the `SkipRule` matches. Otherwise it stops and returns a failed batch with the entities already created in `items`. All five Creators use `SkipRule.NONE`. The runner reports progress after each creation or skip.
+The runner resolves each name with `NamingPolicy` and calls the Creator's factory in a separate `BatchTransaction.run` for each entity. It rethrows any `Error`. For other failures, it counts a skip and continues if the `SkipRule` matches. Otherwise it stops and returns a failed batch with the entities already created in `items`. The last four Creators pass a `SkipRule` for exceptions that indicate the generated name is invalid or already taken. The other five use `SkipRule.NONE`. The runner reports progress after each creation or skip.
 
 - `BatchTransaction` (in `utils`) owns the transaction configuration (`Propagation.REQUIRED`, rollback on `Exception`). Creators never declare their own `TransactionConfig` or call `TransactionInvokerUtil` directly, so cross-cutting changes happen in one place.
 - One transaction per entity means a failure in the middle of a batch does not roll back the entities already created.
