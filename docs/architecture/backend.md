@@ -79,7 +79,9 @@ Each `*Creator` wraps the per-entity work in `BatchTransaction.run(() -> { … }
 
 ### Generated names
 
-`NamingPolicy.resolve(baseName, index)` takes a zero-based index. The number `n` starts at 1, even when `count` is 1. Within a single policy, different base names never produce the same name because the number is always separated from the base: the first display name is `a 1` for base `a` and `a1 1` for base `a1`.
+`NamingPolicy.resolve(baseName, index)` uses a zero-based index. `n = index + 1`, so even a batch with `count = 1` gets a number. The separator keeps the first display names for `a` and `a1` distinct (`a 1` and `a1 1`).
+
+Within a policy, different `(baseName, index)` pairs give different names. This holds for the exact strings passed to `resolve`. `UserCreator` lowercases the base first, so `Foo` and `foo` both give the screen name `foo-1`. Hostnames that differ only in case can also collide.
 
 | Policy | Format | Values |
 |---|---|---|
