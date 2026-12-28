@@ -305,7 +305,10 @@ final class WorkflowFunctionDescriptors {
 					parameter("folderId", "long", false, "Target folder id.", 0),
 					parameter(
 						"locales", "string[]", false,
-						"Explicit locales. If omitted, the default locale of each target site is used.",
+						"Entries must be non-blank, unique and available in " +
+							"every target site. Otherwise the request is " +
+							"rejected and no articles are created. An empty " +
+							"or omitted list uses each site's default locale.",
 						List.of()),
 					parameter(
 						"neverExpire", "boolean", false,
