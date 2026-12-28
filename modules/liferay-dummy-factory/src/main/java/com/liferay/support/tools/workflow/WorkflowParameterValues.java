@@ -182,8 +182,14 @@ public class WorkflowParameterValues {
 	}
 
 	private Stream<?> _arrayValues(Object value) {
-		if (value instanceof String) {
-			return _splitCommas(value);
+		if ((value instanceof String string) && string.contains(",")) {
+			return Arrays.stream(
+				string.split(",")
+			).filter(
+				token -> !token.isBlank()
+			).map(
+				String::trim
+			);
 		}
 
 		return _flattenValues(value).stream();
@@ -264,29 +270,26 @@ public class WorkflowParameterValues {
 		}
 
 		try {
-			BigDecimal count;
+			BigInteger count;
 
 			if (value instanceof Number number) {
-				count = _asBigDecimal(number);
-
-				if (count.stripTrailingZeros().scale() > 0) {
-					throw _invalid("count", "an integer");
-				}
+				count = _asBigDecimal(number).toBigIntegerExact();
 			}
 			else if (value instanceof String string) {
-				count = new BigDecimal(new BigInteger(string.trim()));
+				count = new BigInteger(string.trim());
 			}
 			else {
 				throw _invalid("count", "an integer");
 			}
 
+			// Clamp so that validateCount reports the limit on int overflow.
 			return count.max(
-				BigDecimal.valueOf(Integer.MIN_VALUE)
+				BigInteger.valueOf(Integer.MIN_VALUE)
 			).min(
-				BigDecimal.valueOf(Integer.MAX_VALUE)
-			).intValueExact();
+				BigInteger.valueOf(Integer.MAX_VALUE)
+			).intValue();
 		}
-		catch (NumberFormatException numberFormatException) {
+		catch (ArithmeticException | NumberFormatException exception) {
 			throw _invalid("count", "an integer");
 		}
 	}
@@ -306,20 +309,6 @@ public class WorkflowParameterValues {
 		}
 
 		throw _invalid(name, expectedType);
-	}
-
-	private Stream<?> _splitCommas(Object rawValue) {
-		if ((rawValue instanceof String string) && string.contains(",")) {
-			return Arrays.stream(
-				string.split(",")
-			).filter(
-				token -> !token.isBlank()
-			).map(
-				String::trim
-			);
-		}
-
-		return Stream.of(rawValue);
 	}
 
 	@FunctionalInterface

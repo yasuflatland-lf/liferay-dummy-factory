@@ -1,7 +1,6 @@
 package com.liferay.support.tools.workflow.adapter.content;
 
 import com.liferay.support.tools.service.AssetTagNames;
-import com.liferay.support.tools.service.BatchSpec;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.workflow.WorkflowParameterValues;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
@@ -9,18 +8,14 @@ import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 record WebContentCreateRequest(long userId, WebContentBatchSpec batchSpec) {
 
 	static WebContentCreateRequest from(
-			WorkflowExecutionContext workflowExecutionContext,
-			WorkflowParameterValues workflowParameterValues) {
-
-		BatchSpec batch = workflowParameterValues.requireBatchInput();
-		long[] groupIds = workflowParameterValues.requirePositiveLongArray(
-			"groupIds");
+		WorkflowExecutionContext workflowExecutionContext,
+		WorkflowParameterValues workflowParameterValues) {
 
 		return new WebContentCreateRequest(
 			workflowExecutionContext.userId(),
 			new WebContentBatchSpec(
-				batch,
-				groupIds,
+				workflowParameterValues.requireBatchInput(),
+				workflowParameterValues.requirePositiveLongArray("groupIds"),
 				workflowParameterValues.optionalLong("folderId", 0L),
 				workflowParameterValues.optionalStringArray("locales"),
 				workflowParameterValues.optionalBoolean("neverExpire", true),

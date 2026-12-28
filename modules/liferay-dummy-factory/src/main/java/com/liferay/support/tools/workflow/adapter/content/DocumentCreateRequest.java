@@ -16,11 +16,9 @@ record DocumentCreateRequest(
 		WorkflowExecutionContext workflowExecutionContext,
 		WorkflowParameterValues workflowParameterValues) {
 
-		BatchSpec batch = workflowParameterValues.requireBatchInput();
-
 		return new DocumentCreateRequest(
 			workflowExecutionContext.userId(),
-			batch,
+			workflowParameterValues.requireBatchInput(),
 			workflowParameterValues.requirePositiveLong("groupId"),
 			workflowParameterValues.optionalLong("folderId", 0L),
 			workflowParameterValues.optionalString("description", ""),
