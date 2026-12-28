@@ -52,6 +52,8 @@ When a field's value changes, `useFormState` clears the values and errors of all
 
 Do not combine `visibleWhen` and `disabledWhen` on the same trigger: if a field is meaningless in a state, hide it; if it is meaningful but locked, disable it.
 
+A field without a data source can also declare `dependsOn` when its value depends on the parent. Example: document uploads belong to the selected site.
+
 Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.target.checked))`, so `formData.fakerEnable` is `'true'`/`'false'`. `isFieldDisabled` compares with `String(...)` on both sides, so configs may write `value: true`; any new comparator must survive the same round-trip.
 
 ### `data-testid` contract

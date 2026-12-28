@@ -1,8 +1,4 @@
-import {
-	ENTITY_DISPLAY_LABELS,
-	ENTITY_LABELS,
-	EntityType,
-} from '../config/constants';
+import {ENTITY_LABELS, EntityType} from '../config/constants';
 import {translate} from '../utils/i18n';
 
 interface EntitySelectorProps {
@@ -18,10 +14,6 @@ function EntitySelector({
 	selected,
 	testId,
 }: EntitySelectorProps) {
-	const getLabel = (entityType: EntityType) =>
-		ENTITY_DISPLAY_LABELS[entityType] ??
-		translate(ENTITY_LABELS[entityType]);
-
 	return (
 		<nav
 			className="menubar menubar-transparent menubar-vertical-expand-md"
@@ -38,7 +30,7 @@ function EntitySelector({
 							onClick={() => onSelect(entityType)}
 							type="button"
 						>
-							{getLabel(entityType)}
+							{translate(ENTITY_LABELS[entityType])}
 						</button>
 					</li>
 				))}

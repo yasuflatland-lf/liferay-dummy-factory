@@ -52,7 +52,3 @@ export const ENTITY_LABELS: Record<EntityType, string> = {
 	VOCABULARY: 'vocabularies',
 	WCM: 'web-content',
 };
-
-export const ENTITY_DISPLAY_LABELS: Partial<Record<EntityType, string>> = {
-	WORKFLOW_JSON: 'Workflow JSON',
-};
