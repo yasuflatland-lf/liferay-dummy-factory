@@ -78,7 +78,8 @@ public class WorkflowReferenceParser {
 		String segments =
 			"(" + _PROPERTY + "(" + _PROPERTY + "|\\[[0-9]+\\])" + repeat + ")?";
 
-		return "(input" + segments + "|steps\\.[A-Za-z0-9_-]+" + segments + ")";
+		return "(input" + segments + "|steps\\." +
+			WorkflowStepDefinition.STEP_ID_GRAMMAR + segments + ")";
 	}
 
 }

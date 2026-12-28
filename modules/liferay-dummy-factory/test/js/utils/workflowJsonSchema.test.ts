@@ -5,6 +5,9 @@ import {
 	schemaError,
 	validateWorkflowJsonText,
 } from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonSchema';
+import {getWorkflowJsonSamples} from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace';
+
+// WorkflowResourceTest locks the served id, idempotencyKey, name and from patterns.
 
 const VALID_SCHEMA = {
 	$schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -16,8 +19,8 @@ const VALID_SCHEMA = {
 			items: {
 				additionalProperties: false,
 				properties: {
-					id: {type: 'string'},
-					idempotencyKey: {type: 'string'},
+					id: {pattern: '^[A-Za-z0-9_-]+$', type: 'string'},
+					idempotencyKey: {pattern: '\\S', type: 'string'},
 					onError: {
 						additionalProperties: false,
 						properties: {
@@ -32,7 +35,7 @@ const VALID_SCHEMA = {
 								{
 									additionalProperties: false,
 									properties: {
-										name: {type: 'string'},
+										name: {pattern: '\\S', type: 'string'},
 										value: {},
 									},
 									required: ['name', 'value'],
@@ -41,8 +44,12 @@ const VALID_SCHEMA = {
 								{
 									additionalProperties: false,
 									properties: {
-										from: {type: 'string'},
-										name: {type: 'string'},
+										from: {
+											pattern:
+												'^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)$',
+											type: 'string',
+										},
+										name: {pattern: '\\S', type: 'string'},
 									},
 									required: ['name', 'from'],
 									type: 'object',
@@ -163,6 +170,38 @@ describe('validateWorkflowJsonText', () => {
 
 		expect(result.kind).toBe('invalid');
 	});
+
+	it.each([
+		{path: '/steps/0/id', step: {id: 'bad id'}},
+		{path: '/steps/0/idempotencyKey', step: {idempotencyKey: '  '}},
+		{
+			path: '/steps/0/params/0/name',
+			step: {params: [{name: '  ', value: 1}]},
+		},
+	])('returns kind=invalid with an error at $path', async ({path, step}) => {
+		const result = await validateWorkflowJsonText(
+			JSON.stringify({
+				schemaVersion: '1.0',
+				steps: [
+					{id: 'a', idempotencyKey: 'x', operation: 'noop', ...step},
+				],
+			})
+		);
+
+		expect(result).toMatchObject({
+			errors: expect.arrayContaining([expect.objectContaining({path})]),
+			kind: 'invalid',
+		});
+	});
+
+	it.each(getWorkflowJsonSamples())(
+		'returns kind=ok for bundled sample $id',
+		async (sample) => {
+			const result = await validateWorkflowJsonText(sample.json);
+
+			expect(result.kind).toBe('ok');
+		}
+	);
 
 	it('returns kind=ok for a minimal valid payload', async () => {
 		const result = await validateWorkflowJsonText(VALID_JSON);
