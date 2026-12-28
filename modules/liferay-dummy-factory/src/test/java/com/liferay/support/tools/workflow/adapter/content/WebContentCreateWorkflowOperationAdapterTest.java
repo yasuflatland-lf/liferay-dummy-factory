@@ -24,10 +24,23 @@ import org.junit.jupiter.api.Test;
 class WebContentCreateWorkflowOperationAdapterTest {
 
 	@Test
+	void executePassesEmptyLocalesWhenOmitted() throws Throwable {
+		_StubWebContentCreator creator = new _StubWebContentCreator();
+		WebContentCreateWorkflowOperationAdapter adapter =
+			new WebContentCreateWorkflowOperationAdapter(creator);
+
+		adapter.execute(
+			new WorkflowExecutionContext(41L),
+			Map.of("count", 3, "baseName", "Article", "groupIds", List.of(201L)));
+
+		assertArrayEquals(new String[0], creator._spec.locales());
+	}
+
+	@Test
 	void executePassesUppercaseNeverExpireToSpec() throws Throwable {
 		_StubWebContentCreator creator = new _StubWebContentCreator();
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		for (String flag : List.of("FALSE", "TRUE")) {
 			adapter.execute(
@@ -44,7 +57,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 	void executeRejectsFractionalGroupIdBeforeCreation() {
 		_StubWebContentCreator creator = new _StubWebContentCreator();
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		IllegalArgumentException exception = assertThrows(
 			IllegalArgumentException.class,
@@ -62,13 +75,13 @@ class WebContentCreateWorkflowOperationAdapterTest {
 	void executePreservesPerSiteItemsWithTotalArticleCount() throws Throwable {
 		_StubWebContentCreator creator = new _StubWebContentCreator();
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(41L),
 			Map.of(
 				"count", 3, "baseName", "Article", "groupIds", List.of(201L),
-				"locales", List.of("en_US"), "createContentsType", 0,
+				"locales", List.of("ja_JP", "en_US"), "createContentsType", 0,
 				"baseArticle", "Workflow body", "folderId", 0));
 
 		assertTrue(result.success());
@@ -86,7 +99,8 @@ class WebContentCreateWorkflowOperationAdapterTest {
 		assertEquals(3, creator._spec.batch().count());
 		assertEquals("Article", creator._spec.batch().baseName());
 		assertArrayEquals(new long[] {201L}, creator._spec.groupIds());
-		assertArrayEquals(new String[] {"en_US"}, creator._spec.locales());
+		assertArrayEquals(
+			new String[] {"ja_JP", "en_US"}, creator._spec.locales());
 		assertSame(ProgressCallback.NOOP, creator._progress);
 	}
 
@@ -102,7 +116,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 						201L, "Site", 0, 2, "No DDMStructure exists")),
 				"No DDMStructure exists"));
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(41L),
