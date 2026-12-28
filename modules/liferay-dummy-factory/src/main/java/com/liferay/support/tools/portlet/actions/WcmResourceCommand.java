@@ -55,7 +55,7 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 				WebContentBatchSpec spec = new WebContentBatchSpec(
 					ResourceCommandUtil.parseBatchSpec(data),
 					groupIds,
-					GetterUtil.getLong(data.getString("folderId")),
+					ResourceCommandUtil.parseOptionalId(data, "folderId"),
 					ResourceCommandUtil.splitValues(
 						data.getString("locales"), ","),
 					ResourceCommandUtil.optBoolean(
@@ -72,8 +72,8 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 					GetterUtil.getInteger(
 						data.getString("randomAmount"), 3),
 					GetterUtil.getString(data.getString("linkLists")),
-					GetterUtil.getLong(data.getString("ddmStructureId")),
-					GetterUtil.getLong(data.getString("ddmTemplateId")),
+					ResourceCommandUtil.parseOptionalId(data, "ddmStructureId"),
+					ResourceCommandUtil.parseOptionalId(data, "ddmTemplateId"),
 					tags);
 
 				BatchResult<WebContentPerSiteResult> result =

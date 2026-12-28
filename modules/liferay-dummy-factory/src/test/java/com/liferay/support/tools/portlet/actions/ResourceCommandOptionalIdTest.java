@@ -16,6 +16,9 @@ import com.liferay.support.tools.service.MBThreadCreator;
 import com.liferay.support.tools.service.OrganizationCreator;
 import com.liferay.support.tools.service.SiteMembershipType;
 import com.liferay.support.tools.service.UserBatchSpec;
+import com.liferay.support.tools.service.WebContentBatchSpec;
+import com.liferay.support.tools.service.WebContentCreator;
+import com.liferay.support.tools.service.WebContentPerSiteResult;
 import com.liferay.support.tools.service.usecase.SiteCreateUseCase;
 import com.liferay.support.tools.service.usecase.SiteItemResult;
 import com.liferay.support.tools.service.usecase.UserCreateUseCase;
@@ -80,6 +83,14 @@ class ResourceCommandOptionalIdTest extends ResourceCommandTestSupport {
 			case "MBThread" -> _check(
 				new MBThreadResourceCommand(), "_mbThreadCreator",
 				new StubThreadCreator(), data);
+			case "Wcm" -> {
+				data.put("groupIds", "20");
+				data.put("locales", "en_US");
+
+				_check(
+					new WcmResourceCommand(), "_webContentCreator",
+					new StubWebContentCreator(), data);
+			}
 			default -> throw new AssertionError(command);
 		}
 	}
@@ -94,7 +105,10 @@ class ResourceCommandOptionalIdTest extends ResourceCommandTestSupport {
 			_ids("User", "publicLayoutSetPrototypeId"),
 			_ids("User", "privateLayoutSetPrototypeId"),
 			_ids("Document", "folderId"),
-			_ids("MBThread", "categoryId")
+			_ids("MBThread", "categoryId"),
+			_ids("Wcm", "folderId"),
+			_ids("Wcm", "ddmStructureId"),
+			_ids("Wcm", "ddmTemplateId")
 		).flatMap(stream -> stream);
 	}
 
@@ -192,6 +206,22 @@ class ResourceCommandOptionalIdTest extends ResourceCommandTestSupport {
 				"publicLayoutSetPrototypeId", spec.publicLayoutSetPrototypeId(),
 				"privateLayoutSetPrototypeId",
 				spec.privateLayoutSetPrototypeId());
+
+			return capture(() -> assertEquals(_expected, ids.get(_field)));
+		}
+
+	}
+
+	private class StubWebContentCreator extends WebContentCreator {
+
+		@Override
+		public BatchResult<WebContentPerSiteResult> create(
+			long userId, WebContentBatchSpec spec, ProgressCallback progress) {
+
+			Map<String, Long> ids = Map.of(
+				"folderId", spec.folderId(),
+				"ddmStructureId", spec.ddmStructureId(),
+				"ddmTemplateId", spec.ddmTemplateId());
 
 			return capture(() -> assertEquals(_expected, ids.get(_field)));
 		}
