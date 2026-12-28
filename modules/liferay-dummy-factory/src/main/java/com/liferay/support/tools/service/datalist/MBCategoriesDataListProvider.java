@@ -1,5 +1,6 @@
 package com.liferay.support.tools.service.datalist;
 
+import com.liferay.message.boards.constants.MBCategoryConstants;
 import com.liferay.message.boards.model.MBCategory;
 import com.liferay.message.boards.service.MBCategoryLocalService;
 import com.liferay.portal.kernel.dao.orm.DynamicQuery;
@@ -7,6 +8,7 @@ import com.liferay.portal.kernel.dao.orm.OrderFactoryUtil;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
+import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.support.tools.service.CompanyScopedIds;
 import com.liferay.support.tools.service.DataListProvider;
@@ -41,6 +43,11 @@ public class MBCategoriesDataListProvider implements DataListProvider {
 		if (groupId > 0) {
 			_companyScopedIds.group(companyId, "groupId", groupId);
 
+			jsonArray.put(
+				createOption(
+					_language.get(httpServletRequest, "root"),
+					MBCategoryConstants.DEFAULT_PARENT_CATEGORY_ID));
+
 			categories = _mbCategoryLocalService.getCategories(groupId);
 		}
 		else {
@@ -72,6 +79,9 @@ public class MBCategoriesDataListProvider implements DataListProvider {
 
 	@Reference
 	private CompanyScopedIds _companyScopedIds;
+
+	@Reference
+	private Language _language;
 
 	@Reference
 	private MBCategoryLocalService _mbCategoryLocalService;
