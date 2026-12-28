@@ -1,5 +1,6 @@
 package com.liferay.support.tools.service.datalist;
 
+import com.liferay.message.boards.model.MBCategory;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.model.MBThread;
 import com.liferay.message.boards.service.MBCategoryLocalService;
@@ -80,9 +81,26 @@ public class MBThreadsDataListProviderTest extends DataListProviderTestSupport {
 				MBThreadLocalService.class,
 				(proxy, method, args) -> {
 					assertEquals("getThreads", method.getName());
+
+					if (args[1].equals(0L)) {
+						assertArrayEquals(
+							new Object[] {
+								20L, 0L, WorkflowConstants.STATUS_ANY,
+								QueryUtil.ALL_POS, QueryUtil.ALL_POS
+							},
+							args);
+
+						return List.of(
+							TestModelProxyUtil.proxy(
+								MBThread.class,
+								Map.of(
+									"getThreadId", 30L,
+									"getRootMessageId", 40L)));
+					}
+
 					assertArrayEquals(
 						new Object[] {
-							20L, 0L, WorkflowConstants.STATUS_ANY,
+							20L, 50L, WorkflowConstants.STATUS_ANY,
 							QueryUtil.ALL_POS, QueryUtil.ALL_POS
 						},
 						args);
@@ -90,7 +108,9 @@ public class MBThreadsDataListProviderTest extends DataListProviderTestSupport {
 					return List.of(
 						TestModelProxyUtil.proxy(
 							MBThread.class,
-							Map.of("getThreadId", 30L, "getRootMessageId", 40L)));
+							Map.of(
+								"getThreadId", 31L,
+								"getRootMessageId", 41L)));
 				}));
 		inject(
 			_provider, "_mbCategoryLocalService",
@@ -100,7 +120,9 @@ public class MBThreadsDataListProviderTest extends DataListProviderTestSupport {
 					assertEquals("getCategories", method.getName());
 					assertArrayEquals(new Object[] {20L}, args);
 
-					return List.of();
+					return List.of(
+						TestModelProxyUtil.proxy(
+							MBCategory.class, Map.of("getCategoryId", 50L)));
 				}));
 		inject(
 			_provider, "_mbMessageLocalService",
@@ -108,16 +130,25 @@ public class MBThreadsDataListProviderTest extends DataListProviderTestSupport {
 				MBMessageLocalService.class,
 				(proxy, method, args) -> {
 					assertEquals("getMessage", method.getName());
-					assertArrayEquals(new Object[] {40L}, args);
+
+					if (args[0].equals(40L)) {
+						assertArrayEquals(new Object[] {40L}, args);
+
+						return TestModelProxyUtil.proxy(
+							MBMessage.class, Map.of("getSubject", "Welcome"));
+					}
+
+					assertArrayEquals(new Object[] {41L}, args);
 
 					return TestModelProxyUtil.proxy(
-						MBMessage.class, Map.of("getSubject", "Welcome"));
+						MBMessage.class, Map.of("getSubject", "Announcements"));
 				}));
 
 		JSONArray options = groupOptions(_provider, groupId);
 
-		assertEquals(1, options.length());
+		assertEquals(2, options.length());
 		assertOption(options, 0, "Welcome", "30");
+		assertOption(options, 1, "Announcements", "31");
 	}
 
 	private final MBThreadsDataListProvider _provider =
