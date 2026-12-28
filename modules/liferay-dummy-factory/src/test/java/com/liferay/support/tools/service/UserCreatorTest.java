@@ -172,6 +172,15 @@ class UserCreatorTest {
 		assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {"My Users", ".a", "a..b"})
+	void fakerIgnoresBaseNameForScreenName(String baseName) throws Throwable {
+		BatchResult<User> result = _create(1, baseName, true);
+
+		assertTrue(result.success(), result.error());
+		assertEquals("ian.smith1", _calls.get(0)[6]);
+	}
+
 	@Test
 	void fakerCommitFailureNamesGeneratedScreenName() throws Throwable {
 		LifecycleTransactionInvoker invoker = new LifecycleTransactionInvoker(
