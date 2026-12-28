@@ -57,14 +57,22 @@ Portlet authorization is described under [Resource commands](../architecture/bac
 
 - `schemaVersion` and `steps` are required; `workflowId` and `input` are optional.
 - Each step requires `id`, `operation` and `idempotencyKey`; `onError` is optional.
-- Each parameter has exactly one of `value` (a literal JSON value) or `from` (a reference). Both together is a validation error.
+- Each parameter has exactly one of `value` (a literal JSON value) or `from` (a reference). A non-null `value` together with `from` triggers `STEP_PARAMETER_VALUE_AND_FROM`. The server treats `"value": null` alongside `from` as absent, although the published schema rejects that combination. A blank or malformed `from` triggers `STEP_PARAMETER_FROM_INVALID`.
 
 ### Reference syntax
 
 ```
-input.<property>[.<property>|[<index>]]…
-steps.<stepId>.<property>[.<property>|[<index>]]…
+input
+steps.<stepId>
+input.<property>
+steps.<stepId>.<property>[<index>]
 ```
+
+On its own, `input` resolves to the whole input object and `steps.<stepId>` resolves to the whole step result. You can append any number of `.<property>` and `[<index>]` segments. An index can only follow a property or another index.
+
+- `<property>` starts with an ASCII letter or `_`. The remaining characters can be ASCII letters, digits, `_` or `-`. You cannot reference input properties such as `page title` or `1st`. Using them in `from` returns `STEP_PARAMETER_FROM_INVALID`.
+- `<stepId>` contains one or more ASCII letters, digits, `_` or `-`.
+- `<index>` is a zero-based decimal number up to `2147483647`.
 
 Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`, `steps.createSite.data.slug`. A reference may only point to an earlier step.
 

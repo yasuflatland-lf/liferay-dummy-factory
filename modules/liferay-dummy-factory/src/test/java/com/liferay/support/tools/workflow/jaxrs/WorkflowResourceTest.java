@@ -6,10 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.security.permission.PermissionChecker;
+import com.liferay.portal.kernel.security.permission.PermissionCheckerFactory;
+import com.liferay.portal.kernel.util.Portal;
+import com.liferay.support.tools.workflow.WorkflowExecutionStatus;
+import com.liferay.support.tools.workflow.WorkflowReferenceParser;
 import com.liferay.support.tools.workflow.WorkflowStepExecutionResult;
 import com.liferay.support.tools.workflow.WorkflowStepStatus;
+import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 import com.liferay.support.tools.workflow.adapter.core.RoleCreateWorkflowOperationAdapter;
+import com.liferay.support.tools.workflow.dto.WorkflowExecuteResponseDto;
 import com.liferay.support.tools.workflow.dto.WorkflowParameterDto;
+import com.liferay.support.tools.workflow.dto.WorkflowPlanResponseDto;
 import com.liferay.support.tools.workflow.dto.WorkflowRequestDto;
 import com.liferay.support.tools.workflow.dto.WorkflowStepDto;
 import com.liferay.support.tools.workflow.dto.WorkflowValidationErrorDto;
@@ -17,13 +26,21 @@ import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 import com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter;
 import com.liferay.support.tools.workflow.spi.WorkflowStepResult;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class WorkflowResourceTest {
 
@@ -186,12 +203,70 @@ class WorkflowResourceTest {
 		assertTrue(errorCodes.contains("STEP_ID_INVALID"));
 	}
 
+	@ParameterizedTest
+	@MethodSource("_invalidParameters")
+	void planRejectsInvalidParameters(
+		WorkflowParameterDto parameter, List<WorkflowValidationErrorDto> expectedErrors) {
+
+		WorkflowResource resource = _resource(_success(), null);
+		WorkflowPlanResponseDto response = resource.plan(_request(parameter));
+
+		assertEquals(expectedErrors, response.errors());
+		assertNull(response.plan());
+	}
+
+	@ParameterizedTest
+	@MethodSource("_invalidParameters")
+	void executeRejectsInvalidParametersBeforeRunningAnyStep(
+			WorkflowParameterDto parameter, List<WorkflowValidationErrorDto> expectedErrors)
+		throws ReflectiveOperationException {
+
+		List<Map<String, Object>> calls = new ArrayList<>();
+		WorkflowResource resource = _resource(_success(), null, calls);
+
+		_signInCompanyAdmin(resource);
+
+		WorkflowExecuteResponseDto response = resource.execute(
+			TestModelProxyUtil.proxy(HttpServletRequest.class, Map.of()),
+			_request(parameter));
+
+		assertEquals(expectedErrors, response.errors());
+		assertNull(response.execution());
+		assertEquals(List.of(), calls);
+	}
+
+	@ParameterizedTest
+	@MethodSource("_validReferences")
+	void planAndExecuteAcceptValidReferences(String from, Object expectedDescription)
+		throws ReflectiveOperationException {
+
+		List<Map<String, Object>> calls = new ArrayList<>();
+		WorkflowResource resource = _resource(_success(), null, calls);
+		WorkflowRequestDto request = _request(
+			new WorkflowParameterDto("description", null, from));
+
+		WorkflowPlanResponseDto plan = resource.plan(request);
+
+		assertEquals(List.of(), plan.errors());
+		assertNotNull(plan.plan());
+
+		_signInCompanyAdmin(resource);
+
+		WorkflowExecuteResponseDto response = resource.execute(
+			TestModelProxyUtil.proxy(HttpServletRequest.class, Map.of()), request);
+
+		assertEquals(List.of(), response.errors());
+		assertEquals(WorkflowExecutionStatus.SUCCEEDED, response.execution().status());
+		assertEquals(2, calls.size());
+		assertEquals(expectedDescription, calls.get(1).get("description"));
+	}
+
 	@Test
-	void schemaRejectsStepRootIndexInReferencePattern() {
+	void schemaUsesParserReferencePattern() {
 		WorkflowResource workflowResource = new WorkflowResource();
 
 		assertEquals(
-			"^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)$",
+			WorkflowReferenceParser.REFERENCE_PATTERN.pattern(),
 			_referencePattern(workflowResource.schema()));
 	}
 
@@ -400,8 +475,71 @@ class WorkflowResourceTest {
 			"errors");
 	}
 
+	private static Stream<Arguments> _invalidParameters() {
+		WorkflowValidationErrorDto both = new WorkflowValidationErrorDto(
+			"STEP_PARAMETER_VALUE_AND_FROM", "/steps/1/params/2",
+			"A parameter must have either value or from, not both.");
+		WorkflowValidationErrorDto blank = new WorkflowValidationErrorDto(
+			"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
+			"from must not be blank.");
+
+		return Stream.of(
+			Arguments.of(
+				new WorkflowParameterDto("description", "Literal", "input.description"),
+				List.of(both)),
+			Arguments.of(
+				new WorkflowParameterDto("description", null, "   "), List.of(blank)),
+			Arguments.of(
+				new WorkflowParameterDto("description", false, "   "),
+				List.of(both, blank)),
+			Arguments.of(
+				new WorkflowParameterDto("description", null, "input[0]"),
+				List.of(
+					new WorkflowValidationErrorDto(
+						"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
+						"invalid reference segment: [0]"))),
+			Arguments.of(
+				new WorkflowParameterDto("description", null, "input.items[2147483648]"),
+				List.of(
+					new WorkflowValidationErrorDto(
+						"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
+						"reference index is too large"))));
+	}
+
+	private static Stream<Arguments> _validReferences() {
+		return Stream.of(
+			Arguments.of("input.description", "From input"),
+			Arguments.of("steps.step-1.items[0].roleId", 1L));
+	}
+
+	private static WorkflowRequestDto _request(WorkflowParameterDto parameter) {
+		return new WorkflowRequestDto(
+			"1.0", "wf-1", Map.of("description", "From input"),
+			List.of(
+				new WorkflowStepDto(
+					"step-1", "role.create", "idem-1",
+					List.of(
+						new WorkflowParameterDto("count", 1, null),
+						new WorkflowParameterDto("baseName", "First", null)),
+					null),
+				new WorkflowStepDto(
+					"step-2", "role.create", "idem-2",
+					List.of(
+						new WorkflowParameterDto("count", 1, null),
+						new WorkflowParameterDto("baseName", "Second", null),
+						parameter),
+					null)));
+	}
+
 	private static WorkflowResource _resource(
 		WorkflowStepResult result, RuntimeException exception) {
+
+		return _resource(result, exception, new ArrayList<>());
+	}
+
+	private static WorkflowResource _resource(
+		WorkflowStepResult result, RuntimeException exception,
+		List<Map<String, Object>> calls) {
 
 		WorkflowResource resource = new WorkflowResource();
 
@@ -410,6 +548,8 @@ class WorkflowResourceTest {
 			@Override
 			public WorkflowStepResult execute(
 				WorkflowExecutionContext context, Map<String, Object> parameters) {
+
+				calls.add(parameters);
 
 				assertEquals(1L, context.userId());
 				assertEquals(1L, context.companyId());
@@ -429,6 +569,33 @@ class WorkflowResourceTest {
 		});
 
 		return resource;
+	}
+
+	private static void _signInCompanyAdmin(WorkflowResource resource)
+		throws ReflectiveOperationException {
+
+		User user = TestModelProxyUtil.proxy(
+			User.class, Map.of("getUserId", 1L, "getCompanyId", 1L, "isGuestUser", false));
+		PermissionChecker checker = TestModelProxyUtil.proxy(
+			PermissionChecker.class, Map.of("isCompanyAdmin", true));
+
+		_setField(
+			resource, "_portal",
+			TestModelProxyUtil.proxy(Portal.class, Map.of("getUser", user)));
+		_setField(
+			resource, "_permissionCheckerFactory",
+			TestModelProxyUtil.proxy(
+				PermissionCheckerFactory.class, Map.of("create", checker)));
+	}
+
+	private static void _setField(
+			WorkflowResource resource, String name, Object value)
+		throws ReflectiveOperationException {
+
+		Field field = WorkflowResource.class.getDeclaredField(name);
+
+		field.setAccessible(true);
+		field.set(resource, value);
 	}
 
 	private static WorkflowStepResult _success() {

@@ -392,7 +392,7 @@ public class WorkflowResource {
 						Map.of(
 							"type", "string",
 							"pattern",
-							"^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?|steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)$")),
+							WorkflowReferenceParser.REFERENCE_PATTERN.pattern())),
 					"additionalProperties", false)));
 
 		Map<String, Object> schema = new LinkedHashMap<>();
@@ -586,8 +586,7 @@ public class WorkflowResource {
 			workflowParameters.add(
 				new WorkflowParameter(
 					workflowParameterDto.name(),
-					((workflowParameterDto.from() != null) &&
-					 !workflowParameterDto.from().isBlank()) ?
+					(workflowParameterDto.from() != null) ?
 						new WorkflowReferenceValue(
 							_workflowReferenceParser.parse(workflowParameterDto.from())) :
 						new WorkflowLiteralValue(workflowParameterDto.value())));
@@ -721,11 +720,12 @@ public class WorkflowResource {
 			for (int j = 0; j < workflowStepDto.params().size(); j++) {
 				WorkflowParameterDto workflowParameterDto =
 					workflowStepDto.params().get(j);
+				String parameterPath = "/steps/" + i + "/params/" + j;
 
 				if (workflowParameterDto == null) {
 					errors.add(
 						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_REQUIRED", "/steps/" + i + "/params/" + j,
+							"STEP_PARAMETER_REQUIRED", parameterPath,
 							"A workflow parameter is required."));
 
 					continue;
@@ -736,26 +736,39 @@ public class WorkflowResource {
 
 					errors.add(
 						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_NAME_REQUIRED",
-							"/steps/" + i + "/params/" + j + "/name",
-						"Parameter name is required."));
+							"STEP_PARAMETER_NAME_REQUIRED", parameterPath + "/name",
+							"Parameter name is required."));
 				}
 
-				boolean hasFrom = (workflowParameterDto.from() != null) &&
-					!workflowParameterDto.from().isBlank();
+				String from = workflowParameterDto.from();
 
-				if (!hasFrom) {
+				if (from == null) {
+					continue;
+				}
+
+				if (workflowParameterDto.value() != null) {
+					errors.add(
+						new WorkflowValidationErrorDto(
+							"STEP_PARAMETER_VALUE_AND_FROM", parameterPath,
+							"A parameter must have either value or from, not both."));
+				}
+
+				if (from.isBlank()) {
+					errors.add(
+						new WorkflowValidationErrorDto(
+							"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
+							"from must not be blank."));
+
 					continue;
 				}
 
 				try {
-					_workflowReferenceParser.parse(workflowParameterDto.from());
+					_workflowReferenceParser.parse(from);
 				}
 				catch (IllegalArgumentException illegalArgumentException) {
 					errors.add(
 						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_FROM_INVALID",
-							"/steps/" + i + "/params/" + j + "/from",
+							"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
 							illegalArgumentException.getMessage()));
 				}
 			}
