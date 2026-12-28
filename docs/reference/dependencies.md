@@ -20,7 +20,7 @@ Java levels: the bundle compiles for Java 17 (`modules/liferay-dummy-factory/bui
 
 ## Package manager
 
-Yarn only. Use Yarn classic to install dependencies and run package scripts, even if a newer Yarn is on PATH. `yarn.lock` uses the classic format. A newer Yarn stops every script before it starts with the error `This package doesn't seem to be present in your lockfile`. The message suggests running `yarn install`. Do not run that command with the newer Yarn. `package-lock.json` is git-ignored and must never be committed. Never hand-edit `yarn.lock`: resolve a conflict by taking one side wholesale, then run `yarn install` and the tests.
+Yarn only. Use Yarn classic, pinned in `mise.toml`, to install dependencies and run package scripts, even if a newer Yarn is on PATH. `yarn.lock` uses the classic format. A newer Yarn stops every script before it starts with the error `This package doesn't seem to be present in your lockfile`. The message suggests running `yarn install`. Do not run that command with the newer Yarn. `package-lock.json` is git-ignored and must never be committed. Never hand-edit `yarn.lock`: resolve a conflict by taking one side wholesale, then run `yarn install` and the tests.
 
 ## Renovate guard-rails
 
@@ -31,6 +31,7 @@ Yarn only. Use Yarn classic to install dependencies and run package scripts, eve
 | Gradle wrapper | `< 8.6` | Newer Gradle breaks the Liferay Gradle plugins |
 | `typescript` | `< 7` | TypeScript 7 (native compiler) not adopted yet |
 | Groovy | `< 6` | The pinned Spock build does not compile on Groovy 6 |
+| Yarn | `1.x` | Newer Yarn cannot run scripts with the classic lockfile format |
 | Liferay Workspace plugin | no automerge | Must be bumped together with the target platform |
 | `prettier` | no Renovate updates (bump by hand) | Must match the exact dependency of `@liferay/prettier-plugin` |
 | `@liferay/prettier-plugin` | no automerge | If its exact `prettier` dependency changes, the CLI pin must change in the same commit |
