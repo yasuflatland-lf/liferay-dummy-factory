@@ -37,7 +37,7 @@ describe('entity config i18n', () => {
 	it.each(collectEntityKeys())(
 		'%s resolves via Language.properties',
 		(key) => {
-			const text = Liferay.Language.get(key);
+			const text = Liferay.Language.get(key).trim();
 			expect(text).not.toBe(key);
 			expect(text.length).toBeGreaterThan(0);
 		}
