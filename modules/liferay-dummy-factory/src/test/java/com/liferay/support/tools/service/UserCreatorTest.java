@@ -173,6 +173,54 @@ class UserCreatorTest {
 	}
 
 	@Test
+	void fakerCommitFailureNamesGeneratedScreenName() throws Throwable {
+		LifecycleTransactionInvoker invoker = new LifecycleTransactionInvoker(
+			2, new IllegalStateException("commit failed"));
+
+		invoker.failBeforeCommit = true;
+		new TransactionInvokerUtil().setTransactionInvoker(invoker);
+
+		BatchResult<User> result = _create(3, "Foo", true);
+
+		assertFalse(result.success());
+		assertEquals(1, result.count());
+		assertEquals(3, result.requested());
+		assertEquals(0, result.skipped());
+		assertEquals(List.of(1L), _userIds(result));
+		assertTrue(result.error().contains("commit failed"), result.error());
+		assertTrue(result.error().contains("ian.smith2"), result.error());
+	}
+
+	@Test
+	void fakerFailureBeforeFactoryOmitsPreviousScreenName() throws Throwable {
+		new TransactionInvokerUtil().setTransactionInvoker(
+			new DirectTransactionInvoker() {
+
+				@Override
+				public <T> T invoke(TransactionConfig config, Callable<T> callable)
+					throws Throwable {
+
+					if (++_invocations == 2) {
+						throw new IllegalStateException("transaction failed");
+					}
+
+					return super.invoke(config, callable);
+				}
+
+				private int _invocations;
+
+			});
+
+		BatchResult<User> result = _create(3, "Foo", true);
+
+		assertFalse(result.success());
+		assertEquals(List.of(1L), _userIds(result));
+		assertEquals(1, _calls.size());
+		assertTrue(result.error().contains("transaction failed"), result.error());
+		assertFalse(result.error().contains("ian.smith1"), result.error());
+	}
+
+	@Test
 	void fakerFailureNamesGeneratedScreenNameAndCause() throws Throwable {
 		_failAt = 2;
 		_failure = new IllegalStateException("service unavailable");

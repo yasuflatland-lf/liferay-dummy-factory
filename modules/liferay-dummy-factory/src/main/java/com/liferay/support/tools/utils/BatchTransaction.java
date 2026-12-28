@@ -14,9 +14,9 @@ import java.util.concurrent.Callable;
  * single transaction configuration used by every Creator in this module
  * ({@code Propagation.REQUIRED} + rollback on {@code Exception.class}).
  *
- * BatchRunner calls {@link #run(Callable)} once per entity. Only
- * WebContentCreator, which runs its own loop, and CompanyCreator, which
- * supplies its own transaction boundary, call it directly.
+ * BatchRunner calls {@link #run(Callable)} once per entity by default.
+ * CompanyCreator and UserCreator call it directly in their transaction
+ * boundaries. WebContentCreator calls it directly in its own loop.
  */
 public final class BatchTransaction {
 

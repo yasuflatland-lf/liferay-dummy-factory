@@ -53,7 +53,7 @@ public class LifecycleTransactionInvoker implements TransactionInvoker {
 		return value;
 	}
 
-	boolean failBeforeCommit;
+	public boolean failBeforeCommit;
 	boolean join;
 
 	private final TransactionAttribute _attribute = TestModelProxyUtil.proxy(

@@ -11,12 +11,14 @@ import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.support.tools.utils.BatchTransaction;
 import com.liferay.support.tools.utils.CommonUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.utils.ScreenNameSanitizer;
 
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.concurrent.Callable;
 
 import net.datafaker.Faker;
 
@@ -91,6 +93,7 @@ public class UserCreator {
 
 		Faker faker = spec.fakerEnable() ?
 			_commonUtil.createFaker(spec.locale()) : null;
+		UserTransaction transaction = new UserTransaction();
 
 		return BatchRunner.run(
 			batchSpec, NamingPolicy.IDENTIFIER, "users",
@@ -109,19 +112,13 @@ public class UserCreator {
 					(firstName + "." + lastName + (index + 1)).toLowerCase(
 						Locale.ROOT));
 
-				try {
-					return _addUser(
-						creatorUserId, companyId, spec, screenName, firstName,
-						lastName);
-				}
-				catch (UserScreenNameException.MustNotBeDuplicate e) {
-					throw e;
-				}
-				catch (Exception e) {
-					throw new Exception(
-						"generated screen name '" + screenName + "': " + e, e);
-				}
-			});
+				transaction._screenName = screenName;
+
+				return _addUser(
+					creatorUserId, companyId, spec, screenName, firstName,
+					lastName);
+			},
+			transaction);
 	}
 
 	private void _addMembershipsAndRoles(User user, UserBatchSpec spec)
@@ -223,5 +220,33 @@ public class UserCreator {
 
 	@Reference
 	private UserLocalService _userLocalService;
+
+	// Commit can fail after the factory returns.
+	private static class UserTransaction
+		implements BatchRunner.TransactionBoundary {
+
+		@Override
+		public <T> T run(Callable<T> callable) throws Throwable {
+			_screenName = null;
+
+			try {
+				return BatchTransaction.run(callable);
+			}
+			catch (UserScreenNameException.MustNotBeDuplicate e) {
+				throw e;
+			}
+			catch (Exception e) {
+				if (_screenName == null) {
+					throw e;
+				}
+
+				throw new Exception(
+					"generated screen name '" + _screenName + "': " + e, e);
+			}
+		}
+
+		private String _screenName;
+
+	}
 
 }
