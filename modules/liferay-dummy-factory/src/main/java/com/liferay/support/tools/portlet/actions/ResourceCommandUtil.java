@@ -7,6 +7,7 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.BatchSpec;
 
+import java.util.Arrays;
 import java.util.function.Function;
 
 class ResourceCommandUtil {
@@ -41,6 +42,18 @@ class ResourceCommandUtil {
 			"error",
 			(message != null) ? message : "An unexpected error occurred");
 		responseJson.put("success", false);
+	}
+
+	static String[] splitValues(String value, String separatorRegex) {
+		return Arrays.stream(
+			value.split(separatorRegex)
+		).map(
+			String::trim
+		).filter(
+			token -> !token.isBlank()
+		).toArray(
+			String[]::new
+		);
 	}
 
 	static <T> JSONObject toJson(
