@@ -20,6 +20,8 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 
 	private static final String WORKFLOW_JSON_EDITOR_TEST_ID =
 		'workflow-json-textarea'
+	private static final String WORKFLOW_JSON_LOAD_SAMPLE_TEST_ID =
+		'workflow-json-load-sample'
 	private static final String WORKFLOW_JSON_PLAN_TEST_ID =
 		'workflow-json-plan'
 	private static final String WORKFLOW_JSON_EXECUTE_TEST_ID =
@@ -69,7 +71,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		and: 'a sample is loaded into the editor before any backend action'
 		String initialEditorValue = editor.inputValue()
 
-		_loadSample(page)
+		_waitForEnabled(page, WORKFLOW_JSON_LOAD_SAMPLE_TEST_ID).click()
 
 		String editorJson = _waitForEditorJson(editor, initialEditorValue)
 		Map<String, Object> loadedWorkflowRequest = _normalizeWorkflowRequest(
@@ -138,14 +140,10 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		_openWorkflowJsonWorkspace(page)
 
 		and: 'the Create entities tab is reopened'
-		Locator createTab = page.locator('[data-testid="app-tab-create-entities"]')
-		createTab.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
-		createTab.click()
+		_waitForEnabled(page, 'app-tab-create-entities').click()
 
 		and: 'the legacy Users form is selected'
-		Locator users = page.locator("[data-testid=\"${USERS_SELECTOR_TEST_ID}\"]")
-		users.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
-		users.click()
+		_waitForEnabled(page, USERS_SELECTOR_TEST_ID).click()
 		page.locator(
 			"[data-testid=\"${USERS_COUNT_INPUT_TEST_ID}\"]"
 		).waitFor(new Locator.WaitForOptions().setTimeout(30_000))
@@ -156,10 +154,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 			"WorkflowJsonLegacyUser${RUN_SUFFIX}"
 		)
 
-		Locator submit = page.locator(
-			"[data-testid=\"${USERS_SUBMIT_TEST_ID}\"]:not([disabled])"
-		)
-		submit.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		Locator submit = _waitForEnabled(page, USERS_SUBMIT_TEST_ID)
 
 		Response response = page.waitForResponse(
 			{ Response r -> r.url().contains('p_p_resource_id=%2Fldf%2Fuser') },
@@ -193,11 +188,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		editor.fill('')
 
 		and: 'Execute becomes enabled after the schema loads, then is clicked'
-		Locator executeButton = page.locator(
-			"[data-testid=\"${WORKFLOW_JSON_EXECUTE_TEST_ID}\"]:not([disabled])"
-		)
-		executeButton.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
-		executeButton.click()
+		_waitForEnabled(page, WORKFLOW_JSON_EXECUTE_TEST_ID).click()
 
 		then: 'the result pane appears with an Ajv source badge'
 		Locator resultPanel = page.locator(
@@ -236,7 +227,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 
 		String initialEditorValue = editor.inputValue()
 
-		_loadSample(page)
+		_waitForEnabled(page, WORKFLOW_JSON_LOAD_SAMPLE_TEST_ID).click()
 
 		String editorJson = _waitForEditorJson(editor, initialEditorValue)
 
@@ -249,11 +240,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		editor.fill(JsonOutput.prettyPrint(JsonOutput.toJson(loadedWorkflowRequest)))
 
 		and: 'Execute is clicked once the schema is ready'
-		Locator executeButton = page.locator(
-			"[data-testid=\"${WORKFLOW_JSON_EXECUTE_TEST_ID}\"]:not([disabled])"
-		)
-		executeButton.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
-		executeButton.click()
+		_waitForEnabled(page, WORKFLOW_JSON_EXECUTE_TEST_ID).click()
 
 		then: 'the progress bar becomes visible while the action is in-flight'
 		page.locator('[data-testid="workflow-json-progress"]').waitFor(
@@ -273,18 +260,17 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		page.waitForLoadState()
 	}
 
-	private static void _loadSample(Page page) {
-		Locator loadSample = page.locator(
-			'[data-testid="workflow-json-load-sample"]:not([disabled])'
+	private static Locator _waitForEnabled(Page page, String testId) {
+		Locator control = page.locator(
+			"[data-testid=\"${testId}\"]:not([disabled])"
 		)
-		loadSample.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
-		loadSample.click()
+		control.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+
+		return control
 	}
 
 	private static void _openWorkflowJsonWorkspace(Page page) {
-		Locator workflowTab = page.locator('[data-testid="app-tab-workflow-json"]')
-		workflowTab.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
-		workflowTab.click()
+		_waitForEnabled(page, 'app-tab-workflow-json').click()
 
 		page.locator(
 			"[data-testid=\"${WORKFLOW_JSON_EDITOR_TEST_ID}\"]"
@@ -297,10 +283,7 @@ class WorkflowJsonWorkspaceSpec extends BaseLiferaySpec {
 		// Wait for schema to finish loading: the button is disabled while
 		// schemaStatus === 'loading'. Separating this wait from waitForResponse
 		// gives each phase its own 30-second budget.
-		Locator action = page.locator(
-			"[data-testid=\"${actionTestId}\"]:not([disabled])"
-		)
-		action.waitFor(new Locator.WaitForOptions().setTimeout(30_000))
+		Locator action = _waitForEnabled(page, actionTestId)
 
 		return page.waitForResponse(
 			{ Response response ->

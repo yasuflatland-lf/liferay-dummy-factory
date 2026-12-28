@@ -13,20 +13,8 @@ function i18n(key: string): string {
 	return text;
 }
 
-async function waitForEnabled(testId: string) {
-	const button = screen.getByTestId<HTMLButtonElement>(testId);
-
-	await waitFor(() => {
-		expect(button.disabled).toBe(false);
-	});
-
-	return button;
-}
-
-async function renderForExecute(value = MINIMAL_WORKFLOW_JSON) {
-	render(<WorkflowJsonEditor {...defaultProps} value={value} />);
-
-	return waitForEnabled('workflow-json-execute');
+function actionTitle(titleKey: string, actionKey: string): string {
+	return i18n(titleKey).replace('{0}', i18n(actionKey));
 }
 
 const MINIMAL_WORKFLOW_JSON =
@@ -160,6 +148,52 @@ function stubFetch(
 			return actionHandler(url);
 		})
 	);
+}
+
+function postUrls() {
+	return vi
+		.mocked(fetch)
+		.mock.calls.filter(([, init]) => init?.method === 'POST')
+		.map(([url]) => url);
+}
+
+function failedExecutionResponse() {
+	return Response.json({
+		errors: [],
+		execution: {
+			failedStepId: 'a',
+			status: 'FAILED',
+			steps: [
+				{
+					stepId: 'a',
+					operation: 'noop',
+					status: 'FAILED',
+					result: null,
+					error: {
+						code: 'STEP_EXECUTION_FAILED',
+						message: 'Noop step failed',
+					},
+				},
+			],
+			workflowId: 't',
+		},
+	});
+}
+
+async function waitForEnabled(testId: string) {
+	const button = screen.getByTestId<HTMLButtonElement>(testId);
+
+	await waitFor(() => {
+		expect(button.disabled).toBe(false);
+	});
+
+	return button;
+}
+
+async function renderForExecute(value = MINIMAL_WORKFLOW_JSON) {
+	render(<WorkflowJsonEditor {...defaultProps} value={value} />);
+
+	return waitForEnabled('workflow-json-execute');
 }
 
 beforeEach(() => {
@@ -337,13 +371,7 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 
 	it('shows Ajv result in the result pane when Execute is clicked with invalid JSON, without calling the server', async () => {
-		render(
-			<WorkflowJsonEditor {...defaultProps} value='{"not valid json' />
-		);
-
-		await waitForEnabled('workflow-json-execute');
-
-		fireEvent.click(screen.getByTestId('workflow-json-execute'));
+		fireEvent.click(await renderForExecute('{"not valid json'));
 
 		await waitFor(() => {
 			const panel = screen.getByTestId('workflow-json-result-panel');
@@ -365,11 +393,7 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 
 	it('shows Ajv empty-variant result when Execute is clicked with empty editor', async () => {
-		render(<WorkflowJsonEditor {...defaultProps} value="" />);
-
-		await waitForEnabled('workflow-json-execute');
-
-		fireEvent.click(screen.getByTestId('workflow-json-execute'));
+		fireEvent.click(await renderForExecute(''));
 
 		await waitFor(() => {
 			const panel = screen.getByTestId('workflow-json-result-panel');
@@ -486,12 +510,7 @@ describe('WorkflowJsonEditor layout', () => {
 		expect(panel.classList).not.toContain('alert-success');
 		expect(
 			screen.getByTestId('workflow-json-result-title').textContent
-		).toBe(
-			i18n('workflow-json-action-failed').replace(
-				'{0}',
-				i18n('execute-json')
-			)
-		);
+		).toBe(actionTitle('workflow-json-action-failed', 'execute-json'));
 
 		fireEvent.click(
 			screen.getByTestId('workflow-json-result-toggle-details')
@@ -512,12 +531,7 @@ describe('WorkflowJsonEditor layout', () => {
 		expect(panel.classList).toContain('alert-success');
 		expect(
 			screen.getByTestId('workflow-json-result-title').textContent
-		).toBe(
-			i18n('workflow-json-action-completed').replace(
-				'{0}',
-				i18n('execute-json')
-			)
-		);
+		).toBe(actionTitle('workflow-json-action-completed', 'execute-json'));
 	});
 
 	it('reports a 403 authorization message in the danger result summary', async () => {
@@ -578,9 +592,9 @@ describe('WorkflowJsonEditor layout', () => {
 			expect(
 				screen.getByTestId('workflow-json-result-title').textContent
 			).toBe(
-				i18n('workflow-json-action-completed-with-warnings').replace(
-					'{0}',
-					i18n('plan-json')
+				actionTitle(
+					'workflow-json-action-completed-with-warnings',
+					'plan-json'
 				)
 			);
 		});
@@ -696,36 +710,6 @@ describe('WorkflowJsonEditor layout', () => {
 		});
 	});
 });
-
-function postUrls() {
-	return vi
-		.mocked(fetch)
-		.mock.calls.filter(([, init]) => init?.method === 'POST')
-		.map(([url]) => url);
-}
-
-function failedExecutionResponse() {
-	return Response.json({
-		errors: [],
-		execution: {
-			failedStepId: 'a',
-			status: 'FAILED',
-			steps: [
-				{
-					stepId: 'a',
-					operation: 'noop',
-					status: 'FAILED',
-					result: null,
-					error: {
-						code: 'STEP_EXECUTION_FAILED',
-						message: 'Noop step failed',
-					},
-				},
-			],
-			workflowId: 't',
-		},
-	});
-}
 
 describe('WorkflowJsonEditor schema loading', () => {
 	beforeEach(() => {
@@ -913,12 +897,7 @@ describe('WorkflowJsonEditor actions', () => {
 		expect.soft(panel.classList).toContain('alert-danger');
 		expect
 			.soft(screen.getByTestId('workflow-json-result-title').textContent)
-			.toBe(
-				i18n('workflow-json-action-failed').replace(
-					'{0}',
-					i18n('execute-json')
-				)
-			);
+			.toBe(actionTitle('workflow-json-action-failed', 'execute-json'));
 		expect(
 			screen.getByTestId('workflow-json-result-errors').textContent
 		).toContain(error.message);

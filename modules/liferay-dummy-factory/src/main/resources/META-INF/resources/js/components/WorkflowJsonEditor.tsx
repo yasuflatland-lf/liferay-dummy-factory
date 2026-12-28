@@ -168,6 +168,9 @@ function WorkflowJsonEditor({
 		_debounceRef.current = setTimeout(async () => {
 			const outcome = await validateWorkflowJsonText(draftValue);
 
+			// An empty draft never waits for the schema, so it cannot report
+			// the load status. A superseded validation still can.
+
 			if (outcome.kind !== 'empty') {
 				setSchemaStatus(_getSchemaStatus());
 			}

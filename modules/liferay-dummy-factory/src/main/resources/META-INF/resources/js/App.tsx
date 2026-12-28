@@ -36,7 +36,6 @@ function App({
 	const [selectedEntity, setSelectedEntity] = useState<EntityType>(
 		ENTITY_TYPES.ORGANIZATION
 	);
-
 	const [workflowOpened, setWorkflowOpened] = useState(false);
 
 	const entityConfig = getEntityConfig(selectedEntity);

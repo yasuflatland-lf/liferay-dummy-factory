@@ -49,6 +49,10 @@ function sampleExecutionResponse({steps, workflowId}: WorkflowRequestPayload) {
 	});
 }
 
+function executeButton() {
+	return screen.getByTestId<HTMLButtonElement>('workflow-json-execute');
+}
+
 function textarea() {
 	return screen.getByTestId<HTMLTextAreaElement>('workflow-json-textarea');
 }
@@ -85,12 +89,7 @@ describe('App workflow tab', () => {
 		expect(vi.mocked(fetch)).not.toHaveBeenCalled();
 		openWorkflow();
 		expect(textarea().closest('[hidden]')).toBeNull();
-		await waitFor(() =>
-			expect(
-				screen.getByTestId<HTMLButtonElement>('workflow-json-execute')
-					.disabled
-			).toBe(false)
-		);
+		await waitFor(() => expect(executeButton().disabled).toBe(false));
 		expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
 			schemaURL,
 		]);
@@ -110,10 +109,8 @@ describe('App workflow tab', () => {
 		const sample = textarea().value;
 		const pending = Promise.withResolvers<Response>();
 		vi.mocked(fetch).mockReturnValueOnce(pending.promise);
-		const execute = () =>
-			screen.getByTestId<HTMLButtonElement>('workflow-json-execute');
-		await waitFor(() => expect(execute().disabled).toBe(false));
-		fireEvent.click(execute());
+		await waitFor(() => expect(executeButton().disabled).toBe(false));
+		fireEvent.click(executeButton());
 		await screen.findByTestId('workflow-json-progress');
 		openEntities();
 		const workspace = document.querySelector('.workflow-json-workspace');
@@ -121,7 +118,7 @@ describe('App workflow tab', () => {
 		await act(async () => {
 			openWorkflow();
 		});
-		expect.soft(execute().disabled).toBe(true);
+		expect.soft(executeButton().disabled).toBe(true);
 		openEntities();
 		await act(async () => {
 			pending.resolve(sampleExecutionResponse(JSON.parse(sample)));
