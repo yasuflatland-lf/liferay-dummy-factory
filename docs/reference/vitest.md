@@ -72,5 +72,6 @@ vi.mock('../src/api', () => ({fetch: mockFetch}));
 
 ## Locking contracts in unit tests
 
+- **Java ↔ TypeScript constant parity.** Use `constants.parity.test.ts` as the model for checking that a TypeScript constant matches its Java counterpart.
 - **JAX-RS fetch auth.** Every new `fetch` to `/o/<app>/` gets a test asserting `init.credentials === 'include'` and `init.headers['x-csrf-token'] === Liferay.authToken` (reference: `test/js/utils/workflowJsonSchema.test.ts`).
 - **TS ↔ Groovy JSON fixture parity.** When TypeScript code and a Spock spec must use identical JSON, the fixture file under `integration-test/src/test/resources/<domain>/` is the single source. The Spock spec loads it from the classpath; a Vitest test reads it with `readFileSync` and asserts `expect(JSON.parse(tsValue)).toEqual(JSON.parse(fixture))` (deep-equal: key order is free, names, array order and field count are locked). Canonical instance: `workflowJsonWorkspace.parity.test.ts` for `workflow-samples/`.

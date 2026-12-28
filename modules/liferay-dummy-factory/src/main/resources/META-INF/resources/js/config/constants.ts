@@ -1,3 +1,7 @@
+// Mirrors BatchSpec.MAX_COUNT.
+
+export const MAX_COUNT = 1000;
+
 export const ENTITY_TYPES = {
 	WORKFLOW_JSON: 'WORKFLOW_JSON',
 	ORGANIZATION: 'ORG',

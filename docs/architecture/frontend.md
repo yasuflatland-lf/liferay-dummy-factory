@@ -22,7 +22,7 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 | Path | Role |
 |---|---|
 | `App.tsx` | Two tabs: **Create entities** (per-entity forms) and **Workflow JSON** |
-| `config/constants.ts` | `ENTITY_TYPES`, `APP_TABS` |
+| `config/constants.ts` | `ENTITY_TYPES`, `APP_TABS`, `MAX_COUNT` |
 | `config/entities.ts` | One `EntityFormConfig` per entity: fields, labels, endpoints |
 | `components/EntityForm.tsx` | Renders a form from its config, derives `data-testid`s, submits |
 | `components/FormField.tsx`, `DynamicSelect.tsx`, `FileUploadArea.tsx` | Field widgets |
