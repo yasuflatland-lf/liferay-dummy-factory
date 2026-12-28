@@ -20,10 +20,6 @@ public class WorkflowParameterValues {
 			(parameters == null) ? Map.of() : parameters);
 	}
 
-	public Object get(String name) {
-		return _parameters.get(name);
-	}
-
 	public int optionalInt(String name, int defaultValue) {
 		Object value = _parameters.get(name);
 
@@ -128,7 +124,7 @@ public class WorkflowParameterValues {
 	}
 
 	public String[] optionalStringArray(String name) {
-		Object value = get(name);
+		Object value = _parameters.get(name);
 
 		if (value == null) {
 			return new String[0];

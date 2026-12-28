@@ -108,14 +108,6 @@ class WorkflowParameterValuesTest {
 	}
 
 	@ParameterizedTest
-	@MethodSource("_getCases")
-	void get(Object raw, Object expected) {
-		WorkflowParameterValues values = _values("value", raw);
-
-		_assertResult(expected, () -> values.get("value"));
-	}
-
-	@ParameterizedTest
 	@MethodSource("_requireCountCases")
 	void requireCount(Object raw, Object expected) {
 		WorkflowParameterValues values = _values("count", raw);
@@ -534,22 +526,6 @@ class WorkflowParameterValuesTest {
 			arguments(new long[] {1L, 2L}, invalid),
 			arguments(List.of(), new String[0]),
 			arguments(List.of(0), invalid));
-	}
-
-	private static Stream<Arguments> _getCases() {
-		return Stream.of(
-			arguments(true, true),
-			arguments("true", "true"),
-			arguments("TRUE", "TRUE"),
-			arguments(" true ", " true "),
-			arguments("", ""),
-			arguments(null, null),
-			arguments(1, 1),
-			arguments(1.0, 1.0),
-			arguments(1.1, 1.1),
-			arguments(1e30, 1e30),
-			arguments("12", "12"),
-			arguments("abc", "abc"));
 	}
 
 	private static Stream<Arguments> _requireCountCases() {
