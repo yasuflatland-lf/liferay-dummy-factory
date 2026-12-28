@@ -17,6 +17,8 @@ public final class BatchResultContractCases {
 		return Stream.of(
 			Arguments.of(false, -1, 3, 0, "error", false),
 			Arguments.of(false, 1, 3, -1, "error", false),
+			Arguments.of(false, 0, 3, 0, "error", true),
+			Arguments.of(false, 0, 3, 3, "error", true),
 			Arguments.of(false, 1, 3, 2, "error", true),
 			Arguments.of(false, 1, 3, 0, "error", true),
 			Arguments.of(false, 1, 3, 3, "error", false),
@@ -26,9 +28,13 @@ public final class BatchResultContractCases {
 				false, 1, Integer.MAX_VALUE, Integer.MAX_VALUE, "error", false),
 			Arguments.of(true, 2, 3, 1, null, false),
 			Arguments.of(false, 3, 3, 0, "error", false),
+			Arguments.of(false, 0, 3, 0, null, false),
+			Arguments.of(false, 0, 3, 0, "", false),
 			Arguments.of(false, 0, 3, 3, null, false),
 			Arguments.of(false, 0, 3, 3, "", false),
 			Arguments.of(false, 0, 3, 3, "  ", false),
+			Arguments.of(false, 1, 3, 0, null, false),
+			Arguments.of(false, 1, 3, 0, "", false),
 			Arguments.of(true, 3, 3, 0, "error", false),
 			Arguments.of(true, 3, 3, 0, null, true),
 			Arguments.of(true, 3, 3, 0, "  ", true));

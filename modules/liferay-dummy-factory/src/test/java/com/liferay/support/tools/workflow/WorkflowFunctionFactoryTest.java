@@ -56,6 +56,7 @@ class WorkflowFunctionFactoryTest {
 		assertEquals(count, result.count());
 		assertEquals(requested, result.requested());
 		assertEquals(skipped, result.skipped());
+		assertEquals(List.of(Map.of("name", "item")), result.items());
 		assertEquals(success ? null : error, result.error());
 	}
 
