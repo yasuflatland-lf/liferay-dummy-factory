@@ -164,3 +164,13 @@ describe('Java properties parsing', () => {
 		expect(properties.get('key')).toBe('second');
 	});
 });
+
+describe('Liferay.Language.get', () => {
+	it('decodes the em dash in partial-execution', () => {
+		const key = 'partial-execution';
+		const text = Liferay.Language.get(key);
+
+		expect(text).not.toBe(key);
+		expect(text).toContain('\u2014');
+	});
+});
