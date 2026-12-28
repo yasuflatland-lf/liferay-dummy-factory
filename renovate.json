@@ -20,9 +20,10 @@
       "allowedVersions": "<7.0.0"
     },
     {
-      "description": "yarn.lock uses the classic format. Newer Yarn cannot run package scripts with this lockfile.",
+      "description": "yarn.lock uses the classic format. Newer Yarn cannot run package scripts with this lockfile. Yarn Classic is published on npm as yarn, while Renovate's mise manager looks up @yarnpkg/cli.",
       "matchManagers": ["mise"],
       "matchDepNames": ["yarn"],
+      "overridePackageName": "yarn",
       "allowedVersions": "<2.0.0"
     },
     {
