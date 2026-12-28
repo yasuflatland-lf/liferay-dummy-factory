@@ -11,15 +11,15 @@ import java.util.Map;
  */
 public record WorkflowStepResult(
 	boolean success,
-	long requested,
-	long count,
-	long skipped,
+	int requested,
+	int count,
+	int skipped,
 	List<Map<String, Object>> items,
 	String error,
 	Map<String, Object> data) {
 
 	public WorkflowStepResult(
-		boolean success, long requested, long count, long skipped,
+		boolean success, int requested, int count, int skipped,
 		List<Map<String, Object>> items, String error) {
 
 		this(success, requested, count, skipped, items, error, Map.of());
