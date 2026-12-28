@@ -30,6 +30,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 class ResourceCommandTestSupport {
@@ -92,6 +93,11 @@ class ResourceCommandTestSupport {
 				case "getCompanyId", "getUserId" -> 1L;
 				case "getHttpServletRequest", "getOriginalServletRequest" ->
 					servletRequest;
+				case "getSiteDefaultLocale" -> {
+					assertEquals(20L, args[0]);
+
+					yield Locale.JAPAN;
+				}
 				default -> throw new UnsupportedOperationException(
 					method.getName());
 			});
