@@ -7,8 +7,7 @@ import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.support.tools.utils.BatchTransaction;
 import com.liferay.support.tools.utils.ProgressCallback;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.concurrent.Callable;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -28,35 +27,34 @@ public class CompanyCreator {
 			int maxUsers, boolean active, ProgressCallback progress)
 		throws Throwable {
 
-		List<Company> companies = new ArrayList<>(count);
+		BatchSpec batchSpec = new BatchSpec(count, webId);
 
-		for (int i = 0; i < count; i++) {
-			String numberedWebId = NamingPolicy.HOST_PREFIX.resolve(webId, i);
-			String numberedHostname = NamingPolicy.HOST_PREFIX.resolve(
-				virtualHostname, i);
-			String numberedMx = NamingPolicy.HOST_PREFIX.resolve(mx, i);
+		return BatchRunner.run(
+			batchSpec, NamingPolicy.HOST_PREFIX, "companies",
+			BatchRunner.SkipRule.NONE, progress,
+			(name, index) -> _companyLocalService.addCompany(
+				null, name,
+				NamingPolicy.HOST_PREFIX.resolve(virtualHostname, index),
+				NamingPolicy.HOST_PREFIX.resolve(mx, index), maxUsers, active,
+				false, null, null, null, null, null, null),
+			CompanyCreator::_runWithEmptyServiceContext);
+	}
 
-			// Layout indexing during addCompany renders pages with the thread's
-			// ServiceContext response, which a CMS fragment redirects. An empty
-			// context makes Liferay use a dummy response.
-			ServiceContextThreadLocal.pushServiceContext(new ServiceContext());
+	private static <T> T _runWithEmptyServiceContext(Callable<T> callable)
+		throws Throwable {
 
-			try {
-				companies.add(
-					BatchTransaction.run(
-						() -> _companyLocalService.addCompany(
-							null, numberedWebId, numberedHostname,
-							numberedMx, maxUsers, active, false, null, null,
-							null, null, null, null)));
-			}
-			finally {
-				ServiceContextThreadLocal.popServiceContext();
-			}
+		// Layout indexing during addCompany renders pages with the thread's
+		// ServiceContext response, which a CMS fragment redirects. An empty
+		// context makes Liferay use a dummy response. The push wraps the whole
+		// transaction because Liferay indexes at commit.
+		ServiceContextThreadLocal.pushServiceContext(new ServiceContext());
 
-			progress.onProgress(i + 1, count);
+		try {
+			return BatchTransaction.run(callable);
 		}
-
-		return BatchResult.success(count, companies, 0);
+		finally {
+			ServiceContextThreadLocal.popServiceContext();
+		}
 	}
 
 	@Reference
