@@ -16,18 +16,20 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class UserCreateWorkflowOperationAdapterTest {
 
 	@Test
 	void executeMapsGroupIdAndLayoutUuidsWhenPresent() throws Throwable {
+		UserItemResult item = new UserItemResult(
+			"testuser-1@liferay.com", "testuser-1", 101L,
+			201L, "pub-uuid-1", "priv-uuid-1");
 		UserCreateWorkflowOperationAdapter adapter =
 			new UserCreateWorkflowOperationAdapter(
 				new _StubUserCreateUseCase(
-					List.of(
-						new UserItemResult(
-							"testuser-1@liferay.com", "testuser-1", 101L,
-							201L, "pub-uuid-1", "priv-uuid-1"))));
+					BatchResult.success(1, List.of(item), 0)));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
@@ -54,13 +56,13 @@ class UserCreateWorkflowOperationAdapterTest {
 
 	@Test
 	void executeOmitsGroupIdAndUuidsWhenNotGenerated() throws Throwable {
+		UserItemResult item = new UserItemResult(
+			"testuser-1@liferay.com", "testuser-1", 101L,
+			0L, null, null);
 		UserCreateWorkflowOperationAdapter adapter =
 			new UserCreateWorkflowOperationAdapter(
 				new _StubUserCreateUseCase(
-					List.of(
-						new UserItemResult(
-							"testuser-1@liferay.com", "testuser-1", 101L,
-							0L, null, null))));
+					BatchResult.success(1, List.of(item), 0)));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
@@ -76,26 +78,35 @@ class UserCreateWorkflowOperationAdapterTest {
 			result.items());
 	}
 
-	@Test
-	void executeSetsSkippedForPartialResults() throws Throwable {
+	@ParameterizedTest
+	@CsvSource(
+		delimiter = '|',
+		value = {
+			"2|1|Created 1 of 2 users; 1 skipped (last: duplicate screen name).",
+			"3|0|Created 1 of 3 users; 'testuser-2' failed: duplicate email"
+		})
+	void executePreservesSkippedAndStoppedResults(
+			int requested, int skipped, String error)
+		throws Throwable {
+
+		UserItemResult item = new UserItemResult(
+			"testuser-1@liferay.com", "testuser-1", 101L, 0L, null, null);
 		UserCreateWorkflowOperationAdapter adapter =
 			new UserCreateWorkflowOperationAdapter(
 				new _StubUserCreateUseCase(
-					List.of(
-						new UserItemResult(
-							"testuser-1@liferay.com", "testuser-1", 101L,
-							0L, null, null))));
+					BatchResult.failure(requested, List.of(item), skipped, error)));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
-			Map.of("count", 2, "baseName", "testuser"));
+			Map.of("count", requested, "baseName", "testuser"));
 
-		assertEquals(2, result.requested());
-		assertEquals(1, result.count());
-		assertEquals(1, result.skipped());
 		assertFalse(result.success());
-		assertEquals(
-			"Only 1 of 2 users were created.", result.error());
+		assertEquals(requested, result.requested());
+		assertEquals(1, result.count());
+		assertEquals(skipped, result.skipped());
+		assertEquals(error, result.error());
+		assertEquals(1, result.items().size());
+		assertEquals(101L, result.items().get(0).get("userId"));
 	}
 
 	private static class _StubUserCreateUseCase extends UserCreateUseCase {
@@ -105,25 +116,16 @@ class UserCreateWorkflowOperationAdapterTest {
 			long creatorUserId, long companyId, UserBatchSpec spec,
 			ProgressCallback progress) {
 
-			int requested = spec.batch().count();
+			assertEquals(_result.requested(), spec.batch().count());
 
-			if (_items.size() == requested) {
-				return BatchResult.success(requested, _items, 0);
-			}
-
-			int skipped = requested - _items.size();
-
-			return BatchResult.failure(
-				requested, _items, skipped,
-				"Only " + _items.size() + " of " + requested +
-					" users were created.");
+			return _result;
 		}
 
-		private _StubUserCreateUseCase(List<UserItemResult> items) {
-			_items = items;
+		private _StubUserCreateUseCase(BatchResult<UserItemResult> result) {
+			_result = result;
 		}
 
-		private final List<UserItemResult> _items;
+		private final BatchResult<UserItemResult> _result;
 
 	}
 
