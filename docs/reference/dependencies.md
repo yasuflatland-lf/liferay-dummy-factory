@@ -10,7 +10,7 @@ Where every version is pinned, and the constraints between pins that tooling can
 | Liferay Workspace Gradle plugin | `settings.gradle` |
 | Gradle | `gradle/wrapper/gradle-wrapper.properties` |
 | Spock, Groovy, Playwright (Java) | `gradle.properties` (`test.*`) |
-| Other Java libraries (Datafaker, JUnit, JaCoCo, log4j, logback, commons-configuration, commons-lang, commons-net) | `modules/liferay-dummy-factory/build.gradle`, `integration-test/build.gradle` |
+| Other Java libraries (Datafaker, JUnit, JaCoCo, log4j, logback, commons-configuration, commons-net) | `modules/liferay-dummy-factory/build.gradle`, `integration-test/build.gradle` |
 | Java, Node, Yarn for local shells | `mise.toml` |
 | Java / Node in CI | `.github/workflows/*.yml` |
 | JS dependencies | `modules/liferay-dummy-factory/package.json` (+ root `package.json` `resolutions`), locked in `yarn.lock` |
