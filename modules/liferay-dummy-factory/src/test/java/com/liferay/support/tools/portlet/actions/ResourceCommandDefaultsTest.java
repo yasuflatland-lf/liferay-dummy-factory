@@ -3,12 +3,12 @@ package com.liferay.support.tools.portlet.actions;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.blogs.model.BlogsEntry;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Layout;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.support.tools.service.BatchResult;
@@ -24,16 +24,17 @@ import com.liferay.support.tools.service.MBThreadBatchSpec;
 import com.liferay.support.tools.service.MBThreadCreator;
 import com.liferay.support.tools.service.RoleCreator;
 import com.liferay.support.tools.service.RoleType;
+import com.liferay.support.tools.service.SiteCreator;
 import com.liferay.support.tools.service.SiteMembershipType;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
 import com.liferay.support.tools.service.usecase.SiteCreateUseCase;
-import com.liferay.support.tools.service.usecase.SiteItemResult;
 import com.liferay.support.tools.utils.ProgressCallback;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -58,6 +59,112 @@ class ResourceCommandDefaultsTest {
 
 	@Test
 	void companyDefaultsToActive() throws Exception {
+		_assertCompany(_data(), true);
+	}
+
+	@Test
+	void companyPassesInactiveToCreator() throws Exception {
+		_assertCompany(_data().put("active", false), false);
+	}
+
+	@Test
+	void layoutDefaultsToPortlet() throws Exception {
+		_assertLayout(_data(), "portlet");
+	}
+
+	@Test
+	void layoutPassesContentTypeToCreator() throws Exception {
+		_assertLayout(_data().put("type", "content"), "content");
+	}
+
+	@Test
+	void mbReplyDefaultsBodyFormatAndLocale() throws Exception {
+		_assertMBReply(_data(), "This is a test reply.", "html", "en_US");
+	}
+
+	@Test
+	void mbReplyPassesBodyFormatAndLocaleToCreator() throws Exception {
+		JSONObject data = _data();
+
+		data.put("body", "Reply text");
+		data.put("format", "bbcode");
+		data.put("locale", "ja_JP");
+
+		_assertMBReply(data, "Reply text", "bbcode", "ja_JP");
+	}
+
+	@Test
+	void mbThreadDefaultsBodyAndFormat() throws Exception {
+		_assertMBThread(_data(), "This is a test message.", "html");
+	}
+
+	@Test
+	void mbThreadPassesBodyAndFormatToCreator() throws Exception {
+		JSONObject data = _data();
+
+		data.put("body", "Thread text");
+		data.put("format", "bbcode");
+
+		_assertMBThread(data, "Thread text", "bbcode");
+	}
+
+	@Test
+	void roleDefaultsToRegularWithEmptyDescription() throws Exception {
+		_assertRole(_data(), RoleType.REGULAR, "");
+	}
+
+	@Test
+	void rolePassesSiteTypeAndDescriptionToCreator() throws Exception {
+		JSONObject data = _data();
+
+		data.put("roleType", "site");
+		data.put("description", "Site editor");
+
+		_assertRole(data, RoleType.SITE, "Site editor");
+	}
+
+	@Test
+	void siteDefaultsToOpenManualMembershipAndActive() throws Exception {
+		_assertSite(_data(), SiteMembershipType.OPEN, true, true);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"manualMembership, false, true", "active, true, false"})
+	void sitePassesRestrictedMembershipAndOneFalseFlagToCreator(
+			String key, boolean expectedManualMembership,
+			boolean expectedActive)
+		throws Exception {
+
+		JSONObject data = _data();
+
+		data.put("membershipType", "restricted");
+		data.put(key, false);
+
+		_assertSite(
+			data, SiteMembershipType.RESTRICTED, expectedManualMembership,
+			expectedActive);
+	}
+
+	@Test
+	void wcmDefaultsToNeverExpireAndNeverReview() throws Exception {
+		_assertWcm(_data(), true, true);
+	}
+
+	@ParameterizedTest
+	@CsvSource({"neverExpire, false, true", "neverReview, true, false"})
+	void wcmPassesOneFalseFlagToCreator(
+			String key, boolean expectedNeverExpire,
+			boolean expectedNeverReview)
+		throws Exception {
+
+		_assertWcm(
+			_data().put(key, false), expectedNeverExpire, expectedNeverReview);
+	}
+
+	private void _assertCompany(
+			JSONObject data, boolean expectedActive)
+		throws Exception {
+
 		CompanyCreator creator = new CompanyCreator() {
 
 			@Override
@@ -65,12 +172,11 @@ class ResourceCommandDefaultsTest {
 				int count, String webId, String virtualHostname, String mx,
 				int maxUsers, boolean active, ProgressCallback progress) {
 
-				return _support.capture(() -> assertTrue(active, "active"));
+				return _support.capture(
+					() -> assertEquals(expectedActive, active, "active"));
 			}
 
 		};
-
-		JSONObject data = _data();
 
 		data.put("webId", "example.com");
 		data.put("virtualHostname", "example.com");
@@ -80,8 +186,10 @@ class ResourceCommandDefaultsTest {
 			new CompanyResourceCommand(), "_companyCreator", creator, data);
 	}
 
-	@Test
-	void layoutDefaultsToPortlet() throws Exception {
+	private void _assertLayout(
+			JSONObject data, String expectedType)
+		throws Exception {
+
 		LayoutCreator creator = new LayoutCreator() {
 
 			@Override
@@ -90,17 +198,20 @@ class ResourceCommandDefaultsTest {
 				boolean privateLayout, boolean hidden,
 				ProgressCallback progress) {
 
-				return _support.capture(() -> assertEquals("portlet", type));
+				return _support.capture(() -> assertEquals(expectedType, type));
 			}
 
 		};
 
 		_support.serve(
-			new LayoutResourceCommand(), "_layoutCreator", creator, _data());
+			new LayoutResourceCommand(), "_layoutCreator", creator, data);
 	}
 
-	@Test
-	void mbReplyDefaultsBodyFormatAndLocale() throws Exception {
+	private void _assertMBReply(
+			JSONObject data, String expectedBody, String expectedFormat,
+			String expectedLocale)
+		throws Exception {
+
 		MBReplyCreator creator = new MBReplyCreator() {
 
 			@Override
@@ -109,20 +220,22 @@ class ResourceCommandDefaultsTest {
 
 				return _support.capture(
 					() -> assertAll(
-						() -> assertEquals("This is a test reply.", spec.body()),
-						() -> assertEquals("html", spec.format()),
-						() -> assertEquals("en_US", spec.locale())));
+						() -> assertEquals(expectedBody, spec.body()),
+						() -> assertEquals(expectedFormat, spec.format()),
+						() -> assertEquals(expectedLocale, spec.locale())));
 			}
 
 		};
 
 		_support.serve(
 			new MBReplyResourceCommand(), "_mbReplyCreator", creator,
-			_data().put("threadId", "1"));
+			data.put("threadId", "1"));
 	}
 
-	@Test
-	void mbThreadDefaultsBodyAndFormat() throws Exception {
+	private void _assertMBThread(
+			JSONObject data, String expectedBody, String expectedFormat)
+		throws Exception {
+
 		MBThreadCreator creator = new MBThreadCreator() {
 
 			@Override
@@ -132,20 +245,22 @@ class ResourceCommandDefaultsTest {
 
 				return _support.capture(
 					() -> assertAll(
-						() -> assertEquals(
-							"This is a test message.", spec.body()),
-						() -> assertEquals("html", spec.format())));
+						() -> assertEquals(expectedBody, spec.body()),
+						() -> assertEquals(expectedFormat, spec.format())));
 			}
 
 		};
 
 		_support.serve(
 			new MBThreadResourceCommand(), "_mbThreadCreator", creator,
-			_data().put("categoryId", "1"));
+			data.put("categoryId", "1"));
 	}
 
-	@Test
-	void roleDefaultsToRegularWithEmptyDescription() throws Exception {
+	private void _assertRole(
+			JSONObject data, RoleType expectedRoleType,
+			String expectedDescription)
+		throws Exception {
+
 		RoleCreator creator = new RoleCreator() {
 
 			@Override
@@ -155,22 +270,25 @@ class ResourceCommandDefaultsTest {
 
 				return _support.capture(
 					() -> assertAll(
-						() -> assertEquals(RoleType.REGULAR, roleType),
-						() -> assertEquals("", description)));
+						() -> assertEquals(expectedRoleType, roleType),
+						() -> assertEquals(expectedDescription, description)));
 			}
 
 		};
 
 		_support.serve(
-			new RoleResourceCommand(), "_roleCreator", creator, _data());
+			new RoleResourceCommand(), "_roleCreator", creator, data);
 	}
 
-	@Test
-	void siteDefaultsToOpenManualMembershipAndActive() throws Exception {
-		SiteCreateUseCase useCase = new SiteCreateUseCase() {
+	private void _assertSite(
+			JSONObject data, SiteMembershipType expectedMembershipType,
+			boolean expectedManualMembership, boolean expectedActive)
+		throws Exception {
+
+		SiteCreator creator = new SiteCreator() {
 
 			@Override
-			public BatchResult<SiteItemResult> create(
+			public BatchResult<Group> create(
 				long userId, long companyId, BatchSpec batchSpec,
 				SiteMembershipType membershipType, long parentGroupId,
 				long siteTemplateId, boolean manualMembership,
@@ -181,19 +299,27 @@ class ResourceCommandDefaultsTest {
 				return _support.capture(
 					() -> assertAll(
 						() -> assertEquals(
-							SiteMembershipType.OPEN, membershipType),
-						() -> assertTrue(manualMembership, "manualMembership"),
-						() -> assertTrue(active, "active")));
+							expectedMembershipType, membershipType),
+						() -> assertEquals(
+							expectedManualMembership, manualMembership,
+							"manualMembership"),
+						() -> assertEquals(expectedActive, active, "active")));
 			}
 
 		};
 
+		SiteCreateUseCase useCase = new SiteCreateUseCase();
+
+		_support.inject(useCase, "_siteCreator", creator);
 		_support.serve(
-			new SiteResourceCommand(), "_siteCreateUseCase", useCase, _data());
+			new SiteResourceCommand(), "_siteCreateUseCase", useCase, data);
 	}
 
-	@Test
-	void wcmDefaultsToNeverExpireAndNeverReview() throws Exception {
+	private void _assertWcm(
+			JSONObject data, boolean expectedNeverExpire,
+			boolean expectedNeverReview)
+		throws Exception {
+
 		WebContentCreator creator = new WebContentCreator() {
 
 			@Override
@@ -203,15 +329,19 @@ class ResourceCommandDefaultsTest {
 
 				return _support.capture(
 					() -> assertAll(
-						() -> assertTrue(spec.neverExpire(), "neverExpire"),
-						() -> assertTrue(spec.neverReview(), "neverReview")));
+						() -> assertEquals(
+							expectedNeverExpire, spec.neverExpire(),
+							"neverExpire"),
+						() -> assertEquals(
+							expectedNeverReview, spec.neverReview(),
+							"neverReview")));
 			}
 
 		};
 
 		_support.serve(
 			new WcmResourceCommand(), "_webContentCreator", creator,
-			_data().put("locales", "en_US"));
+			data.put("locales", "en_US"));
 	}
 
 	private void _assertTrackbacks(String input, String[] expected)
