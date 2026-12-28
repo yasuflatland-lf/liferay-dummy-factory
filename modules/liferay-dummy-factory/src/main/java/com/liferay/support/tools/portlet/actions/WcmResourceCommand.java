@@ -19,6 +19,8 @@ import com.liferay.support.tools.service.WebContentPerSiteResult;
 import jakarta.portlet.ResourceRequest;
 import jakarta.portlet.ResourceResponse;
 
+import java.util.Arrays;
+
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -123,16 +125,13 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 			return groupIds;
 		}
 
-		String[] tokens = ResourceCommandUtil.splitValues(
-			data.getString("groupIds"), ",");
+		long[] groupIds = Arrays.stream(
+			ResourceCommandUtil.splitValues(data.getString("groupIds"), ",")
+		).mapToLong(
+			this::_parseGroupId
+		).toArray();
 
-		if (tokens.length > 0) {
-			long[] groupIds = new long[tokens.length];
-
-			for (int i = 0; i < tokens.length; i++) {
-				groupIds[i] = _parseGroupId(tokens[i]);
-			}
-
+		if (groupIds.length > 0) {
 			return groupIds;
 		}
 
