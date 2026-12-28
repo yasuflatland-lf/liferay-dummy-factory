@@ -29,7 +29,9 @@ public class JournalUtils {
 	 * Build content field
 	 *
 	 * @param groupId Company group ID
-	 * @param locales locales
+	 * @param locales language IDs. The array must not be empty. The first
+	 *        language ID sets the content's default language, so the article's
+	 *        title map must contain a title in that language.
 	 * @param baseArticle content data
 	 * @return DDMStructure applied content XML strings
 	 * @throws Exception
@@ -56,7 +58,9 @@ public class JournalUtils {
 	 *
 	 * @param groupId Company group ID
 	 * @param ddmStructure DDM structure
-	 * @param locales locales
+	 * @param locales language IDs. The array must not be empty. The first
+	 *        language ID sets the content's default language, so the article's
+	 *        title map must contain a title in that language.
 	 * @return DDMStructure applied content XML strings
 	 * @throws Exception
 	 */

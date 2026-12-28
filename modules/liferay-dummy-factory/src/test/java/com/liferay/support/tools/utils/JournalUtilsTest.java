@@ -3,7 +3,6 @@ package com.liferay.support.tools.utils;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
@@ -20,6 +19,8 @@ import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -75,7 +76,7 @@ class JournalUtilsTest {
 
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
-	void usesJapaneseForEveryField(boolean structured) throws Exception {
+	void usesJapaneseForContent(boolean structured) throws Exception {
 		_assertFields(structured, Locale.JAPAN, "ja_JP");
 	}
 
@@ -97,18 +98,24 @@ class JournalUtilsTest {
 		}
 
 		assertEquals(Set.of("content", "_fieldsDisplay"), _fields.getNames());
+		Map<Locale, List<String>> values = new HashMap<>();
+
+		for (String languageId : locales) {
+			values.put(
+				Locale.forLanguageTag(languageId.replace('_', '-')),
+				List.of(structured ? "" : "body"));
+		}
+
+		var fieldsDisplay = _fields.get("_fieldsDisplay");
+
 		assertAll(
 			() -> assertEquals(expected, _fields.getDefaultLocale()),
 			() -> assertEquals(
 				expected, _fields.get("content").getDefaultLocale(), "content"),
-			() -> assertEquals(
-				expected, _fields.get("_fieldsDisplay").getDefaultLocale(),
-				"_fieldsDisplay"),
-			// getValues can fall back to the site locale.
-			() -> assertTrue(
-				_fields.get("_fieldsDisplay").getValuesMap().containsKey(expected)),
+			() -> assertEquals(values, _fields.get("content").getValuesMap()),
 			() -> assertFalse(
-				_fields.get("_fieldsDisplay").getValues(expected).isEmpty()));
+				fieldsDisplay.getValues(
+					fieldsDisplay.getDefaultLocale()).isEmpty()));
 	}
 
 	private void _inject(String name, Object value)

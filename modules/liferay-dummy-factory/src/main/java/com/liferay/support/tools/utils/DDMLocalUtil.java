@@ -66,6 +66,9 @@ public class DDMLocalUtil {
 				}
 			}
 
+			// Liferay takes the content's default language from this field
+			// and rejects the article if the title map has no title in that
+			// language.
 			field.setDefaultLocale(defaultLocale);
 
 			fields.put(field);
@@ -87,13 +90,9 @@ public class DDMLocalUtil {
 				fieldsDisplayFieldSB.setIndex(fieldsDisplayFieldSB.index() - 1);
 			}
 
-			// Liferay reads the default language from the content and rejects
-			// the article if the title map has no title in that language.
 			fieldsDisplayField = new Field(
 				ddmStructureId, _FIELDS_DISPLAY_NAME,
-				List.of(fieldsDisplayFieldSB.toString()), defaultLocale);
-
-			fieldsDisplayField.setDefaultLocale(defaultLocale);
+				fieldsDisplayFieldSB.toString());
 
 			fields.put(fieldsDisplayField);
 		}
