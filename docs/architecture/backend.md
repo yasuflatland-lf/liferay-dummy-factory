@@ -78,7 +78,7 @@ History: [ADR-0009](../adr/0009-unified-batch-result.md).
 Both `/ldf/wcm` and `webContent.create` pass `locales` to `WebContentBatchSpec` and call `WebContentCreator`. They report the same validation errors. Either error rejects the entire batch before the first transaction, so no site receives any articles.
 
 - The request parsers omit blank tokens. Each entry in the resulting array must be non-blank and unique. The constructor rejects null, blank or duplicate entries with `locales entries must be non-blank and unique`.
-- Every language ID must be available in every target site. The Creator checks all sites and reports `locales entry '<id>' is not available in groupId <groupId>` on the first failure. Article creation uses the validated IDs directly, even when the company locale list excludes them.
+- Every language ID must be available in every target site. The Creator checks all sites and reports `locales entry '<id>' is not available in groupId <groupId>` on the first failure. The plugin converts the validated IDs without the company-level check of `LocaleUtil.fromLanguageId`, which substitutes the portal default. Liferay's Journal services still apply that check, so a site language that the company no longer offers is not guaranteed to be stored.
 
 An empty array uses each target site's default locale without an availability check. Missing or blank input also produces an empty array. If the default locale lookup throws an exception, that site reports a failure and the other sites continue. For a missing group or an invalid configured language, Liferay returns the portal default.
 
