@@ -93,14 +93,16 @@ class CompanyCreatorTest {
 
 					throw new UnsupportedOperationException(method.getName());
 				}));
-		ProgressCallback progress = (current, total) -> {};
+		List<String> progress = new ArrayList<>();
 
 		BatchResult<Company> result = creator.create(
 			count, "webid", "vhost.example.com", "mx.example.com", 0, true,
-			progress);
+			(current, total) -> progress.add(current + "/" + total));
 
 		assertTrue(result.success());
 		assertEquals(count, result.count());
+		assertEquals(
+			(count == 1) ? List.of("1/1") : List.of("1/2", "2/2"), progress);
 		assertEquals(count, contexts.size());
 		assertEquals(count, _commitContexts.size());
 
