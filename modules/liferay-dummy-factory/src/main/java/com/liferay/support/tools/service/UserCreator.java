@@ -1,12 +1,9 @@
 package com.liferay.support.tools.service;
 
 import com.liferay.portal.kernel.exception.UserScreenNameException;
-import com.liferay.portal.kernel.model.Group;
-import com.liferay.portal.kernel.model.Organization;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserConstants;
 import com.liferay.portal.kernel.service.GroupLocalService;
-import com.liferay.portal.kernel.service.OrganizationLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
@@ -38,15 +35,18 @@ public class UserCreator {
 		}
 
 		for (long id : spec.roleIds()) {
-			_companyScopedIds.role(companyId, "roleIds", id);
+			_companyScopedIds.role(
+				companyId, "roleIds", id, RoleType.REGULAR);
 		}
 
 		for (long id : spec.siteRoleIds()) {
-			_companyScopedIds.role(companyId, "siteRoleIds", id);
+			_companyScopedIds.role(
+				companyId, "siteRoleIds", id, RoleType.SITE);
 		}
 
 		for (long id : spec.orgRoleIds()) {
-			_companyScopedIds.role(companyId, "orgRoleIds", id);
+			_companyScopedIds.role(
+				companyId, "orgRoleIds", id, RoleType.ORGANIZATION);
 		}
 
 		for (long id : spec.userGroupIds()) {
@@ -95,6 +95,9 @@ public class UserCreator {
 			_commonUtil.createFaker(spec.locale()) : null;
 		UserTransaction transaction = new UserTransaction();
 
+		UserRoleTargets targets = UserRoleTargets.resolve(
+			_groupLocalService, companyId, spec);
+
 		return BatchRunner.run(
 			batchSpec, NamingPolicy.IDENTIFIER, "users",
 			BatchRunner.SkipRule.of(UserScreenNameException.MustNotBeDuplicate.class),
@@ -102,7 +105,7 @@ public class UserCreator {
 			(name, index) -> {
 				if (!spec.fakerEnable()) {
 					return _addUser(
-						creatorUserId, companyId, spec, name, baseName,
+						creatorUserId, companyId, spec, targets, name, baseName,
 						String.valueOf(index + 1));
 				}
 
@@ -115,59 +118,35 @@ public class UserCreator {
 				transaction._screenName = screenName;
 
 				return _addUser(
-					creatorUserId, companyId, spec, screenName, firstName,
-					lastName);
+					creatorUserId, companyId, spec, targets, screenName,
+					firstName, lastName);
 			},
 			transaction);
 	}
 
-	private void _addMembershipsAndRoles(User user, UserBatchSpec spec)
+	private void _addMembershipsAndRoles(
+			User user, UserBatchSpec spec, UserRoleTargets targets)
 		throws Exception {
-
-		long[] siteRoleIds = spec.siteRoleIds();
-		long[] orgRoleIds = spec.orgRoleIds();
-
-		if ((siteRoleIds.length > 0) || (orgRoleIds.length > 0)) {
-			for (long orgId : spec.organizationIds()) {
-				Organization org = _organizationLocalService.getOrganization(
-					orgId);
-
-				Group group = org.getGroup();
-				long groupId = org.getGroupId();
-
-				if ((siteRoleIds.length > 0) && (group != null) &&
-					group.isSite() && (groupId > 0)) {
-
-					_userGroupRoleLocalService.addUserGroupRoles(
-						user.getUserId(), groupId, siteRoleIds);
-				}
-
-				if ((orgRoleIds.length > 0) && (groupId > 0)) {
-					_userGroupRoleLocalService.addUserGroupRoles(
-						user.getUserId(), groupId, orgRoleIds);
-				}
-			}
-		}
 
 		for (long groupId : spec.groupIds()) {
 			_groupLocalService.addUserGroup(user.getUserId(), groupId);
 		}
 
-		if (siteRoleIds.length > 0) {
-			for (long groupId : spec.groupIds()) {
-				Group group = _groupLocalService.fetchGroup(groupId);
+		for (long groupId : targets.siteRoleGroupIds()) {
+			_userGroupRoleLocalService.addUserGroupRoles(
+				user.getUserId(), groupId, spec.siteRoleIds());
+		}
 
-				if ((group != null) && group.isSite()) {
-					_userGroupRoleLocalService.addUserGroupRoles(
-						user.getUserId(), groupId, siteRoleIds);
-				}
-			}
+		for (long groupId : targets.orgRoleGroupIds()) {
+			_userGroupRoleLocalService.addUserGroupRoles(
+				user.getUserId(), groupId, spec.orgRoleIds());
 		}
 	}
 
 	private User _addUser(
 			long creatorUserId, long companyId, UserBatchSpec spec,
-			String screenName, String firstName, String lastName)
+			UserRoleTargets targets, String screenName, String firstName,
+			String lastName)
 		throws Exception {
 
 		String emailAddress = spec.emailDomain().toEmailAddress(screenName);
@@ -185,7 +164,7 @@ public class UserCreator {
 			spec.organizationIds(), spec.roleIds(), spec.userGroupIds(), false,
 			serviceContext);
 
-		_addMembershipsAndRoles(user, spec);
+		_addMembershipsAndRoles(user, spec, targets);
 
 		if (spec.generatePersonalSiteLayouts()) {
 			_userLayoutInitializer.init(user);
@@ -208,9 +187,6 @@ public class UserCreator {
 
 	@Reference
 	private LayoutSetPrototypeLinker _layoutSetPrototypeLinker;
-
-	@Reference
-	private OrganizationLocalService _organizationLocalService;
 
 	@Reference
 	private UserGroupRoleLocalService _userGroupRoleLocalService;

@@ -1,5 +1,6 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 
+import {parseFileNames, serializeFileNames} from '../utils/fileNames';
 import {translate} from '../utils/i18n';
 
 interface FileUploadAreaProps {
@@ -42,7 +43,7 @@ function FileUploadArea({
 		}
 	}, [onPendingChange, pending]);
 
-	const fileNames = value ? value.split(',').filter(Boolean) : [];
+	const fileNames = parseFileNames(value);
 
 	const uploadFile = async (file: File) => {
 		const formData = new FormData();
@@ -104,7 +105,7 @@ function FileUploadArea({
 				}
 
 				onUpdate((current) =>
-					current ? `${current},${fileName}` : fileName
+					serializeFileNames([...parseFileNames(current), fileName])
 				);
 			}
 			catch (error) {
@@ -149,10 +150,11 @@ function FileUploadArea({
 
 			if (response.ok && data.success) {
 				onUpdate((current) =>
-					current
-						.split(',')
-						.filter((name) => name !== fileName)
-						.join(',')
+					serializeFileNames(
+						parseFileNames(current).filter(
+							(name) => name !== fileName
+						)
+					)
 				);
 			}
 			else {
