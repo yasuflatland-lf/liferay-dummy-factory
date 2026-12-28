@@ -5,6 +5,7 @@ import static com.liferay.support.tools.service.CreatorTestSupport.inject;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.blogs.model.BlogsEntry;
@@ -114,7 +115,88 @@ class BlogsCreatorTest {
 			result.error());
 	}
 
+	@Test
+	void storesTrackbacksInEachEntryTransaction() throws Throwable {
+		BatchResult<BlogsEntry> result = _createWithTrackbacks(true, _urls);
+
+		assertTrue(result.success(), result.error());
+		assertEquals(
+			List.of(
+				"begin", "addEntry", "updateBlogsEntry", "end",
+				"begin", "addEntry", "updateBlogsEntry", "end"),
+			_events);
+		assertSame(_first, result.items().get(0));
+		assertSame(_third, result.items().get(1));
+	}
+
+	@Test
+	void ignoresUrlsWhenTrackbacksAreDisabled() throws Throwable {
+		_assertNoUpdate(_createWithTrackbacks(false, _urls));
+	}
+
+	@Test
+	void skipsUpdateWithoutUrls() throws Throwable {
+		_assertNoUpdate(_createWithTrackbacks(true, new String[0]));
+	}
+
+	private void _assertNoUpdate(BatchResult<BlogsEntry> result) {
+		assertTrue(result.success(), result.error());
+		assertEquals(
+			List.of("begin", "addEntry", "end", "begin", "addEntry", "end"),
+			_events);
+		assertTrue(_trackbacks.isEmpty());
+	}
+
+	private BatchResult<BlogsEntry> _createWithTrackbacks(
+			boolean enabled, String[] urls)
+		throws Throwable {
+
+		CreatorTestSupport.recordTransactions(_events);
+
+		List<BlogsEntry> added = new ArrayList<>();
+
+		CreatorTestSupport.injectProxy(
+			_creator, "_blogsEntryLocalService",
+			(proxy, method, args) -> {
+				_events.add(method.getName());
+
+				if (method.getName().equals("addEntry")) {
+					BlogsEntry entry = (BlogsEntry)Proxy.newProxyInstance(
+						BlogsEntry.class.getClassLoader(),
+						new Class<?>[] {BlogsEntry.class},
+						(model, setter, values) -> {
+							assertEquals("setTrackbacks", setter.getName());
+							assertSame(added.get(_trackbacks.size()), model);
+							_trackbacks.add((String)values[0]);
+
+							return null;
+						});
+
+					added.add(entry);
+
+					return entry;
+				}
+
+				assertEquals("updateBlogsEntry", method.getName());
+				assertSame(added.get(added.size() - 1), args[0]);
+				assertEquals(added.size(), _trackbacks.size());
+				assertEquals(
+					"https://a.example/tb,https://b.example/tb",
+					_trackbacks.get(added.size() - 1));
+
+				return (added.size() == 1) ? _first : _third;
+			});
+
+		return _creator.create(
+			1L,
+			new BlogsBatchSpec(
+				new BatchSpec(2, "Foo"), 2L, "body", "", "", false, enabled,
+				urls),
+			ProgressCallback.NOOP);
+	}
+
 	private final BlogsCreator _creator = new BlogsCreator();
+	private final List<String> _events = new ArrayList<>();
 	private Exception _exception = new PortalException("boom");
 	private boolean _failAll;
 	private final BlogsEntry _first = TestModelProxyUtil.proxy(
@@ -124,5 +206,9 @@ class BlogsCreatorTest {
 	private final BlogsEntry _third = TestModelProxyUtil.proxy(
 		BlogsEntry.class, Map.of());
 	private final List<String> _titles = new ArrayList<>();
+	private final List<String> _trackbacks = new ArrayList<>();
+	private final String[] _urls = {
+		"https://a.example/tb", "https://b.example/tb"
+	};
 
 }

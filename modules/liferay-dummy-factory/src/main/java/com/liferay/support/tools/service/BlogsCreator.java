@@ -31,11 +31,24 @@ public class BlogsCreator {
 		return BatchRunner.run(
 			spec.batch(), NamingPolicy.DISPLAY, "blog entries",
 			BatchRunner.SkipRule.of(Exception.class), progress,
-			(name, index) -> _blogsEntryLocalService.addEntry(
-				userId, name, spec.subtitle(), spec.description(),
-				spec.content(), displayDate, spec.allowPingbacks(),
-				spec.allowTrackbacks(), spec.trackbackURLs(),
-				StringPool.BLANK, null, null, serviceContext));
+			(name, index) -> {
+				BlogsEntry entry = _blogsEntryLocalService.addEntry(
+					userId, name, spec.subtitle(), spec.description(),
+					spec.content(), displayDate, spec.allowPingbacks(),
+					spec.allowTrackbacks(), spec.trackbackURLs(),
+					StringPool.BLANK, null, null, serviceContext);
+
+				// addEntry only passes URLs to the ping, which needs a request.
+				if (spec.allowTrackbacks() &&
+					(spec.trackbackURLs().length > 0)) {
+
+					entry.setTrackbacks(String.join(",", spec.trackbackURLs()));
+
+					return _blogsEntryLocalService.updateBlogsEntry(entry);
+				}
+
+				return entry;
+			});
 	}
 
 	@Reference
