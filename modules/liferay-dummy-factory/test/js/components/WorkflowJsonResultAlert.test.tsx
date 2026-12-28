@@ -136,6 +136,30 @@ describe('WorkflowJsonResultAlert', () => {
 		expect(screen.queryByTestId('workflow-json-result-body')).toBeNull();
 	});
 
+	it('keeps a click made after the alert mounts but before passive effects run', () => {
+		const result = buildResult();
+
+		// The parent ref runs after DOM insertion, before useEffect.
+
+		render(
+			<div
+				ref={(node) => {
+					if (node) {
+						screen
+							.getByTestId('workflow-json-result-toggle-details')
+							.click();
+					}
+				}}
+			>
+				<WorkflowJsonResultAlert result={result} />
+			</div>
+		);
+
+		expect(
+			screen.getByTestId('workflow-json-result-body').textContent
+		).toBe(result.body);
+	});
+
 	it('toggles details body when toggle button clicked', () => {
 		render(
 			<WorkflowJsonResultAlert
