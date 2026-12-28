@@ -125,6 +125,28 @@ function succeededExecutionResponse() {
 	});
 }
 
+function succeededPlanResponse() {
+	return Response.json({
+		errors: [],
+		plan: {
+			definition: {
+				input: {},
+				schemaVersion: '1.0',
+				steps: [
+					{
+						id: 'a',
+						idempotencyKey: 'x',
+						onErrorPolicy: 'FAIL_FAST',
+						operation: 'noop',
+						parameters: [],
+					},
+				],
+				workflowId: 't',
+			},
+		},
+	});
+}
+
 function stubFetch(
 	actionHandler: (url: string) => Response | Promise<Response>
 ) {
@@ -149,25 +171,7 @@ beforeEach(() => {
 
 		expect(url).toBe(defaultProps.planResourceURL);
 
-		return Response.json({
-			errors: [],
-			plan: {
-				definition: {
-					input: {},
-					schemaVersion: '1.0',
-					steps: [
-						{
-							id: 'a',
-							idempotencyKey: 'x',
-							onErrorPolicy: 'FAIL_FAST',
-							operation: 'noop',
-							parameters: [],
-						},
-					],
-					workflowId: 't',
-				},
-			},
-		});
+		return succeededPlanResponse();
 	});
 });
 
@@ -693,6 +697,36 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 });
 
+function postUrls() {
+	return vi
+		.mocked(fetch)
+		.mock.calls.filter(([, init]) => init?.method === 'POST')
+		.map(([url]) => url);
+}
+
+function failedExecutionResponse() {
+	return Response.json({
+		errors: [],
+		execution: {
+			failedStepId: 'a',
+			status: 'FAILED',
+			steps: [
+				{
+					stepId: 'a',
+					operation: 'noop',
+					status: 'FAILED',
+					result: null,
+					error: {
+						code: 'STEP_EXECUTION_FAILED',
+						message: 'Noop step failed',
+					},
+				},
+			],
+			workflowId: 't',
+		},
+	});
+}
+
 describe('WorkflowJsonEditor schema loading', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -760,6 +794,134 @@ describe('WorkflowJsonEditor schema loading', () => {
 			schema.resolve(Response.json({schema: VALID_SCHEMA}));
 		});
 		expectActionsDisabled(false);
+	});
+});
+
+describe('WorkflowJsonEditor actions', () => {
+	it('sends one POST for two Execute clicks in one act', async () => {
+		const execute = await renderForExecute();
+		await act(async () => {
+			execute.click();
+			execute.click();
+		});
+		expect(postUrls()).toEqual([defaultProps.executeResourceURL]);
+	});
+
+	it('only sends Plan when Plan and Execute are clicked in that order', async () => {
+		const execute = await renderForExecute();
+		const plan = await waitForEnabled('workflow-json-plan');
+		await act(async () => {
+			plan.click();
+			execute.click();
+		});
+		expect(postUrls()).toEqual([defaultProps.planResourceURL]);
+	});
+
+	it('keeps the failed Execute result and ignores a same-act Plan click', async () => {
+		const planResponse = Promise.withResolvers<Response>();
+		stubFetch((url) =>
+			url === defaultProps.planResourceURL
+				? planResponse.promise
+				: failedExecutionResponse()
+		);
+		const execute = await renderForExecute();
+		const plan = await waitForEnabled('workflow-json-plan');
+		await act(async () => {
+			execute.click();
+			plan.click();
+		});
+		expect(
+			screen.getByTestId('workflow-json-result-panel').classList
+		).toContain('alert-danger');
+		await act(async () => {
+			planResponse.resolve(succeededPlanResponse());
+		});
+		expect.soft(postUrls()).toEqual([defaultProps.executeResourceURL]);
+		expect(
+			screen.getByTestId('workflow-json-result-panel').classList
+		).toContain('alert-danger');
+		expect(
+			screen.getByTestId('workflow-json-result-source').classList
+		).toContain('workflow-json-source--execute');
+	});
+
+	it('ignores Load sample clicked immediately after Execute in one act', async () => {
+		const pending = Promise.withResolvers<Response>();
+		stubFetch(() => pending.promise);
+		const execute = await renderForExecute();
+		const load = screen.getByTestId('workflow-json-load-sample');
+		const textarea = screen.getByTestId<HTMLTextAreaElement>(
+			'workflow-json-textarea'
+		);
+		await act(async () => {
+			execute.click();
+			load.click();
+		});
+		expect.soft(textarea.value).toBe(MINIMAL_WORKFLOW_JSON);
+		expect
+			.soft(screen.queryByTestId('workflow-json-result-panel'))
+			.toBeNull();
+		await act(async () => {
+			pending.resolve(succeededExecutionResponse());
+		});
+		expect(
+			screen.getByTestId('workflow-json-result-source').classList
+		).toContain('workflow-json-source--execute');
+		expect(
+			screen.getByTestId('workflow-json-result-panel').classList
+		).toContain('alert-success');
+		expect(textarea.value).toBe(MINIMAL_WORKFLOW_JSON);
+	});
+
+	it('replaces the previous success with the placeholder while a second Execute is pending', async () => {
+		const execute = await renderForExecute();
+		fireEvent.click(execute);
+		expect(
+			(await screen.findByTestId('workflow-json-result-panel')).classList
+		).toContain('alert-success');
+		const pending = Promise.withResolvers<Response>();
+		vi.mocked(fetch).mockReturnValueOnce(pending.promise);
+		fireEvent.click(execute);
+		await screen.findByTestId('workflow-json-progress');
+		expect.soft(document.querySelector('.alert-success')).toBeNull();
+		expect
+			.soft(screen.queryByTestId('workflow-json-result-panel'))
+			.toBeNull();
+		expect
+			.soft(screen.queryByTestId('workflow-json-result-placeholder'))
+			.not.toBeNull();
+		await act(async () => {
+			pending.resolve(failedExecutionResponse());
+		});
+		expect(
+			screen.getByTestId('workflow-json-result-panel').classList
+		).toContain('alert-danger');
+		expect(
+			screen.queryByTestId('workflow-json-result-placeholder')
+		).toBeNull();
+	});
+
+	it('shows Execute rejected by server validation on HTTP 200 as failed', async () => {
+		const error = {
+			code: 'UNKNOWN_OPERATION',
+			message: 'Unknown workflow operation: noop',
+			path: '/steps/0/operation',
+		};
+		stubFetch(() => Response.json({execution: null, errors: [error]}));
+		fireEvent.click(await renderForExecute());
+		const panel = await screen.findByTestId('workflow-json-result-panel');
+		expect.soft(panel.classList).toContain('alert-danger');
+		expect
+			.soft(screen.getByTestId('workflow-json-result-title').textContent)
+			.toBe(
+				i18n('workflow-json-action-failed').replace(
+					'{0}',
+					i18n('execute-json')
+				)
+			);
+		expect(
+			screen.getByTestId('workflow-json-result-errors').textContent
+		).toContain(error.message);
 	});
 });
 

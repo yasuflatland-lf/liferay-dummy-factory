@@ -145,6 +145,7 @@ function WorkflowJsonEditor({
 	const [schemaStatus, setSchemaStatus] = useState<
 		'error' | 'loading' | 'ready'
 	>('loading');
+	const _actionInProgress = useRef(false);
 	const _debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
@@ -214,6 +215,10 @@ function WorkflowJsonEditor({
 	}
 
 	function _handleLoadSample() {
+		if (_actionInProgress.current) {
+			return;
+		}
+
 		if (!selectedSample) {
 			_setResult(
 				'load',
@@ -253,34 +258,40 @@ function WorkflowJsonEditor({
 		action: 'execute' | 'plan',
 		resourceURL?: string
 	) {
-		const outcome = await validateWorkflowJsonText(draftValue);
-
-		if (outcome.kind !== 'ok') {
-			setResult(_ajvResultFromOutcome(outcome));
+		if (_actionInProgress.current) {
 			return;
 		}
 
 		const actionLabel = _getActionLabel(action);
 
-		if (!resourceURL) {
-			_setResult(
-				action,
-				_format(
-					translate('workflow-json-action-unavailable'),
-					actionLabel
-				),
-				_format(
-					translate('workflow-json-action-endpoint-missing'),
-					actionLabel
-				),
-				'danger'
-			);
-			return;
-		}
-
+		_actionInProgress.current = true;
 		setBusyAction(action);
+		setResult(null);
 
 		try {
+			const outcome = await validateWorkflowJsonText(draftValue);
+
+			if (outcome.kind !== 'ok') {
+				setResult(_ajvResultFromOutcome(outcome));
+				return;
+			}
+
+			if (!resourceURL) {
+				_setResult(
+					action,
+					_format(
+						translate('workflow-json-action-unavailable'),
+						actionLabel
+					),
+					_format(
+						translate('workflow-json-action-endpoint-missing'),
+						actionLabel
+					),
+					'danger'
+				);
+				return;
+			}
+
 			const response =
 				action === 'execute'
 					? await executeWorkflowJson(resourceURL, draftValue)
@@ -322,6 +333,7 @@ function WorkflowJsonEditor({
 			);
 		}
 		finally {
+			_actionInProgress.current = false;
 			setBusyAction(null);
 		}
 	}
