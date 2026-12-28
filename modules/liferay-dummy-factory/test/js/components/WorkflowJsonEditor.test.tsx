@@ -13,19 +13,24 @@ function i18n(key: string): string {
 	return text;
 }
 
-async function renderForExecute(value: string) {
-	render(<WorkflowJsonEditor {...defaultProps} value={value} />);
-
-	const execute = screen.getByTestId(
-		'workflow-json-execute'
-	) as HTMLButtonElement;
+async function waitForEnabled(testId: string) {
+	const button = screen.getByTestId<HTMLButtonElement>(testId);
 
 	await waitFor(() => {
-		expect(execute.disabled).toBe(false);
+		expect(button.disabled).toBe(false);
 	});
 
-	return execute;
+	return button;
 }
+
+async function renderForExecute(value = MINIMAL_WORKFLOW_JSON) {
+	render(<WorkflowJsonEditor {...defaultProps} value={value} />);
+
+	return waitForEnabled('workflow-json-execute');
+}
+
+const MINIMAL_WORKFLOW_JSON =
+	'{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}';
 
 const defaultProps = {
 	executeResourceURL: '/o/ldf-workflow/execute',
@@ -108,24 +113,62 @@ const VALID_SCHEMA = {
 	type: 'object',
 };
 
-beforeEach(() => {
-	_resetSchemaForTest();
+function succeededExecutionResponse() {
+	return Response.json({
+		errors: [],
+		execution: {
+			failedStepId: null,
+			status: 'SUCCEEDED',
+			steps: [succeededStep],
+			workflowId: 't',
+		},
+	});
+}
+
+function stubFetch(
+	actionHandler: (url: string) => Response | Promise<Response>
+) {
 	vi.stubGlobal(
 		'fetch',
-		vi.fn().mockImplementation((url: string) => {
+		vi.fn(async (url: string) => {
 			if (url === '/o/ldf-workflow/schema') {
-				return Promise.resolve({
-					json: () => Promise.resolve({schema: VALID_SCHEMA}),
-					ok: true,
-				});
+				return Response.json({schema: VALID_SCHEMA});
 			}
 
-			return Promise.resolve({
-				json: async () => ({data: {errors: []}, success: true}),
-				ok: true,
-			});
+			return actionHandler(url);
 		})
 	);
+}
+
+beforeEach(() => {
+	_resetSchemaForTest();
+	stubFetch((url) => {
+		if (url === defaultProps.executeResourceURL) {
+			return succeededExecutionResponse();
+		}
+
+		expect(url).toBe(defaultProps.planResourceURL);
+
+		return Response.json({
+			errors: [],
+			plan: {
+				definition: {
+					input: {},
+					schemaVersion: '1.0',
+					steps: [
+						{
+							id: 'a',
+							idempotencyKey: 'x',
+							onErrorPolicy: 'FAIL_FAST',
+							operation: 'noop',
+							parameters: [],
+						},
+					],
+					workflowId: 't',
+				},
+			},
+		});
+	});
 });
 
 afterEach(() => {
@@ -206,20 +249,38 @@ describe('WorkflowJsonEditor layout', () => {
 		expect(handleChange).toHaveBeenCalledWith('{"changed": true}');
 	});
 
-	it('disables Load sample when no sample is available', () => {
-		const original = (window as unknown as {_samplesOverride?: unknown})
-			._samplesOverride;
+	it('disables Load sample when no sample is available', async () => {
+		vi.resetModules();
 
-		render(<WorkflowJsonEditor {...defaultProps} />);
+		try {
+			vi.doMock(
+				'../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace',
+				async (importOriginal) => ({
+					...(await importOriginal<
+						typeof import('../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace')
+					>()),
+					getWorkflowJsonSamples: () => [],
+				})
+			);
 
-		const loadButton = screen.getByTestId(
-			'workflow-json-load-sample'
-		) as HTMLButtonElement;
+			const {default: Editor} = await import(
+				'../../../src/main/resources/META-INF/resources/js/components/WorkflowJsonEditor'
+			);
 
-		expect(loadButton.disabled).toBe(false);
+			render(<Editor {...defaultProps} />);
 
-		(window as unknown as {_samplesOverride?: unknown})._samplesOverride =
-			original;
+			const loadButton = screen.getByTestId<HTMLButtonElement>(
+				'workflow-json-load-sample'
+			);
+
+			expect(loadButton.disabled).toBe(true);
+		}
+		finally {
+			vi.doUnmock(
+				'../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace'
+			);
+			vi.resetModules();
+		}
 	});
 
 	it('loads the selected sample into the textarea via Load sample button', () => {
@@ -239,30 +300,30 @@ describe('WorkflowJsonEditor layout', () => {
 		expect(loadedValue).toContain('"steps"');
 	});
 
-	it('does not pass schemaResourceURL — prop is removed', () => {
-		const props = defaultProps as Record<string, unknown>;
+	it('fetches the workflow schema from the fixed endpoint even when given a schemaResourceURL', async () => {
+		const props = {...defaultProps, schemaResourceURL: '/unused-schema'};
 
-		expect('schemaResourceURL' in props).toBe(false);
+		render(<WorkflowJsonEditor {...props} />);
+
+		await waitForEnabled('workflow-json-plan');
+
+		const urls = vi.mocked(fetch).mock.calls.map(([url]) => url);
+
+		expect(urls).toContain('/o/ldf-workflow/schema');
+		expect(urls).not.toContain(props.schemaResourceURL);
 	});
 
 	it('renders the result alert panel only after an action completes', async () => {
 		render(
 			<WorkflowJsonEditor
 				{...defaultProps}
-				value='{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
+				value={MINIMAL_WORKFLOW_JSON}
 			/>
 		);
 
 		expect(screen.queryByTestId('workflow-json-result-panel')).toBeNull();
 
-		await waitFor(() => {
-			expect(
-				(screen.getByTestId('workflow-json-plan') as HTMLButtonElement)
-					.disabled
-			).toBe(false);
-		});
-
-		fireEvent.click(screen.getByTestId('workflow-json-plan'));
+		fireEvent.click(await waitForEnabled('workflow-json-plan'));
 
 		await waitFor(() => {
 			expect(
@@ -276,15 +337,7 @@ describe('WorkflowJsonEditor layout', () => {
 			<WorkflowJsonEditor {...defaultProps} value='{"not valid json' />
 		);
 
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-		});
+		await waitForEnabled('workflow-json-execute');
 
 		fireEvent.click(screen.getByTestId('workflow-json-execute'));
 
@@ -310,15 +363,7 @@ describe('WorkflowJsonEditor layout', () => {
 	it('shows Ajv empty-variant result when Execute is clicked with empty editor', async () => {
 		render(<WorkflowJsonEditor {...defaultProps} value="" />);
 
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-		});
+		await waitForEnabled('workflow-json-execute');
 
 		fireEvent.click(screen.getByTestId('workflow-json-execute'));
 
@@ -339,19 +384,7 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 
 	it('links textarea aria-describedby and marks aria-invalid without is-invalid when latest result is Ajv', async () => {
-		render(<WorkflowJsonEditor {...defaultProps} value="" />);
-
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-		});
-
-		fireEvent.click(screen.getByTestId('workflow-json-execute'));
+		fireEvent.click(await renderForExecute(''));
 
 		await waitFor(() => {
 			const panel = screen.getByTestId('workflow-json-result-panel');
@@ -364,19 +397,7 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 
 	it('clears aria-describedby once the user starts typing again', async () => {
-		render(<WorkflowJsonEditor {...defaultProps} value="" />);
-
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-		});
-
-		fireEvent.click(screen.getByTestId('workflow-json-execute'));
+		fireEvent.click(await renderForExecute(''));
 
 		await waitFor(() => {
 			expect(
@@ -401,51 +422,18 @@ describe('WorkflowJsonEditor layout', () => {
 		expect(screen.queryByText('Edit raw workflow JSON here.')).toBeNull();
 	});
 
-	it('reports a failed response in the danger tone with the server error body', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockImplementation((url: string) => {
-				if (url === '/o/ldf-workflow/schema') {
-					return Promise.resolve({
-						json: () => Promise.resolve({schema: VALID_SCHEMA}),
-						ok: true,
-					});
-				}
+	it('reports an empty HTTP 500 response from Execute in the danger result summary', async () => {
+		stubFetch(() => new Response('', {status: 500}));
 
-				return Promise.resolve({
-					json: async () => ({
-						error: 'Simulated backend failure',
-						success: false,
-					}),
-					ok: true,
-				});
-			})
-		);
-
-		render(
-			<WorkflowJsonEditor
-				{...defaultProps}
-				value='{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
-			/>
-		);
-
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-		});
-
-		fireEvent.click(screen.getByTestId('workflow-json-execute'));
+		fireEvent.click(await renderForExecute());
 
 		await waitFor(() => {
 			const panel = screen.getByTestId('workflow-json-result-panel');
 
 			expect(panel.className).toContain('alert-danger');
-			expect(panel.textContent).toContain('Simulated backend failure');
+			expect(
+				screen.getByTestId('workflow-json-result-summary').textContent
+			).toContain('Server error: 500');
 		});
 	});
 
@@ -473,23 +461,11 @@ describe('WorkflowJsonEditor layout', () => {
 			errors: [],
 		};
 
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockImplementation((url: string) => {
-				if (url === '/o/ldf-workflow/schema') {
-					return Promise.resolve({
-						json: () => Promise.resolve({schema: VALID_SCHEMA}),
-						ok: true,
-					});
-				}
+		stubFetch((url) => {
+			expect(url).toBe(defaultProps.executeResourceURL);
 
-				expect(url).toBe('/o/ldf-workflow/execute');
-
-				return Promise.resolve(
-					new Response(JSON.stringify(response), {status: 200})
-				);
-			})
-		);
+			return Response.json(response);
+		});
 
 		const execute = await renderForExecute(
 			'{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"},{"id":"b","operation":"noop","idempotencyKey":"y"}]}'
@@ -525,26 +501,7 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 
 	it('shows a successful execution as a success alert on HTTP 200', async () => {
-		const execute = await renderForExecute(
-			'{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
-		);
-
-		vi.mocked(fetch).mockResolvedValueOnce(
-			new Response(
-				JSON.stringify({
-					execution: {
-						workflowId: 't',
-						status: 'SUCCEEDED',
-						steps: [succeededStep],
-						failedStepId: null,
-					},
-					errors: [],
-				}),
-				{status: 200}
-			)
-		);
-
-		fireEvent.click(execute);
+		fireEvent.click(await renderForExecute());
 
 		const panel = await screen.findByTestId('workflow-json-result-panel');
 
@@ -560,52 +517,22 @@ describe('WorkflowJsonEditor layout', () => {
 	});
 
 	it('reports a 403 authorization message in the danger result summary', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockImplementation((url: string) => {
-				if (url === '/o/ldf-workflow/schema') {
-					return Promise.resolve({
-						json: () => Promise.resolve({schema: VALID_SCHEMA}),
-						ok: true,
-					});
-				}
-
-				return Promise.resolve(
-					new Response(
-						JSON.stringify({
-							errors: [
-								{
-									code: 'FORBIDDEN',
-									message:
-										'company.create requires an omniadmin.',
-									path: '/',
-								},
-							],
-						}),
-						{status: 403}
-					)
-				);
-			})
+		stubFetch(() =>
+			Response.json(
+				{
+					errors: [
+						{
+							code: 'FORBIDDEN',
+							message: 'company.create requires an omniadmin.',
+							path: '/',
+						},
+					],
+				},
+				{status: 403}
+			)
 		);
 
-		render(
-			<WorkflowJsonEditor
-				{...defaultProps}
-				value='{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
-			/>
-		);
-
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-		});
-
-		fireEvent.click(screen.getByTestId('workflow-json-execute'));
+		fireEvent.click(await renderForExecute());
 
 		await waitFor(() => {
 			const panel = screen.getByTestId('workflow-json-result-panel');
@@ -617,42 +544,28 @@ describe('WorkflowJsonEditor layout', () => {
 		});
 	});
 
-	it('reports warning tone when response data errors is non-empty', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockImplementation((url: string) => {
-				if (url === '/o/ldf-workflow/schema') {
-					return Promise.resolve({
-						json: () => Promise.resolve({schema: VALID_SCHEMA}),
-						ok: true,
-					});
-				}
-
-				return Promise.resolve({
-					json: async () => ({
-						errors: ['step 2 warning'],
-						success: true,
-					}),
-					ok: true,
-				});
+	it('reports warning tone when Plan returns validation errors on HTTP 200', async () => {
+		stubFetch(() =>
+			Response.json({
+				errors: [
+					{
+						code: 'UNKNOWN_OPERATION',
+						message: 'Unknown workflow operation: noop',
+						path: '/steps/0/operation',
+					},
+				],
+				plan: null,
 			})
 		);
 
 		render(
 			<WorkflowJsonEditor
 				{...defaultProps}
-				value='{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
+				value={MINIMAL_WORKFLOW_JSON}
 			/>
 		);
 
-		await waitFor(() => {
-			expect(
-				(screen.getByTestId('workflow-json-plan') as HTMLButtonElement)
-					.disabled
-			).toBe(false);
-		});
-
-		fireEvent.click(screen.getByTestId('workflow-json-plan'));
+		fireEvent.click(await waitForEnabled('workflow-json-plan'));
 
 		await waitFor(() => {
 			const panel = screen.getByTestId('workflow-json-result-panel');
@@ -700,38 +613,9 @@ describe('WorkflowJsonEditor layout', () => {
 			resolveFetch = resolve;
 		});
 
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockImplementation((url: string) => {
-				if (url === '/o/ldf-workflow/schema') {
-					return Promise.resolve({
-						json: () => Promise.resolve({schema: VALID_SCHEMA}),
-						ok: true,
-					});
-				}
+		stubFetch(() => pending);
 
-				return pending;
-			})
-		);
-
-		render(
-			<WorkflowJsonEditor
-				{...defaultProps}
-				value='{"schemaVersion":"1.0","workflowId":"t","steps":[{"id":"a","operation":"noop","idempotencyKey":"x"}]}'
-			/>
-		);
-
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-		});
-
-		fireEvent.click(screen.getByTestId('workflow-json-execute'));
+		fireEvent.click(await renderForExecute());
 
 		await waitFor(() => {
 			expect(
@@ -761,44 +645,28 @@ describe('WorkflowJsonEditor layout', () => {
 			expect(workspace?.className).toContain('workflow-json-workspace');
 		});
 
-		resolveFetch!({
-			json: async () => ({data: {}, success: true}),
-			ok: true,
-		} as unknown as Response);
+		resolveFetch!(succeededExecutionResponse());
 
-		await waitFor(() => {
-			expect(
-				(
-					screen.getByTestId(
-						'workflow-json-execute'
-					) as HTMLButtonElement
-				).disabled
-			).toBe(false);
-			expect(screen.queryByTestId('workflow-json-progress')).toBeNull();
+		await waitForEnabled('workflow-json-execute');
 
-			const textareaAfter = screen.getByTestId(
-				'workflow-json-textarea'
-			) as HTMLTextAreaElement;
+		expect(screen.queryByTestId('workflow-json-progress')).toBeNull();
 
-			expect(textareaAfter.readOnly).toBe(false);
+		const textareaAfter = screen.getByTestId(
+			'workflow-json-textarea'
+		) as HTMLTextAreaElement;
 
-			const workspaceAfter = screen
-				.getByTestId('workflow-json-execute')
-				.closest('[aria-busy]');
+		expect(textareaAfter.readOnly).toBe(false);
 
-			expect(workspaceAfter?.getAttribute('aria-busy')).toBe('false');
-			expect(workspaceAfter?.className).toContain(
-				'workflow-json-workspace'
-			);
-		});
+		const workspaceAfter = screen
+			.getByTestId('workflow-json-execute')
+			.closest('[aria-busy]');
+
+		expect(workspaceAfter?.getAttribute('aria-busy')).toBe('false');
+		expect(workspaceAfter?.className).toContain('workflow-json-workspace');
 	});
 
 	it('disables plan and execute when schema fetch fails', async () => {
-		_resetSchemaForTest();
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockRejectedValue(new Error('Network error'))
-		);
+		vi.mocked(fetch).mockRejectedValue(new Error('Network error'));
 
 		render(<WorkflowJsonEditor {...defaultProps} />);
 

@@ -4,6 +4,14 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import DynamicSelect from '../../../src/main/resources/META-INF/resources/js/components/DynamicSelect';
 import {FieldDefinition} from '../../../src/main/resources/META-INF/resources/js/types';
 
+function i18n(key: string): string {
+	const text = Liferay.Language.get(key);
+
+	expect(text).not.toBe(key);
+
+	return text;
+}
+
 const mockUseApiData = vi.fn();
 
 vi.mock(
@@ -61,7 +69,7 @@ describe('DynamicSelect i18n', () => {
 
 		expect(mockUseApiData.mock.calls[0][3]).toBe(false);
 		expect(
-			screen.getByText(Liferay.Language.get('please-select-parent-first'))
+			screen.getByText(i18n('please-select-parent-first'))
 		).not.toBeNull();
 	});
 
@@ -99,7 +107,7 @@ describe('DynamicSelect i18n', () => {
 		);
 
 		const option = screen.getByRole('option', {
-			name: Liferay.Language.get('select'),
+			name: i18n('select'),
 		}) as HTMLOptionElement;
 
 		expect(mockUseApiData.mock.calls[0][3]).toBe(true);
@@ -123,9 +131,7 @@ describe('DynamicSelect i18n', () => {
 		expect(mockUseApiData.mock.calls[0][3]).toBe(true);
 		expect(mockUseApiData.mock.calls[0][2]).toEqual({structureId: '123'});
 		expect(
-			screen.queryByText(
-				Liferay.Language.get('please-select-parent-first')
-			)
+			screen.queryByText(i18n('please-select-parent-first'))
 		).toBeNull();
 	});
 
