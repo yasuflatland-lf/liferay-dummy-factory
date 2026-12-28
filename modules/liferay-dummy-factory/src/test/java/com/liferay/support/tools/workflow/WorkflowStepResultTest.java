@@ -210,20 +210,36 @@ class WorkflowStepResultTest {
 	}
 
 	@Test
-	void constructorCopiesItemIntoUnmodifiableMap() {
+	void constructorCopiesItemAndDataIntoUnmodifiableMaps() {
 		Map<String, Object> item = new LinkedHashMap<>();
+		Map<String, Object> data = new LinkedHashMap<>();
 
 		item.put("title", "original");
+		data.put("slug", "demo");
 
 		WorkflowStepResult result = new WorkflowStepResult(
-			true, 1, 1, 0, null, List.of(item), Map.of());
+			true, 1, 1, 0, null, List.of(item), data);
 
 		item.clear();
+		data.clear();
 
 		Map<String, Object> copy = result.items().get(0);
 
 		assertEquals(Map.of("title", "original"), copy);
 		assertThrows(UnsupportedOperationException.class, copy::clear);
+		assertEquals(Map.of("slug", "demo"), result.data());
+		assertThrows(UnsupportedOperationException.class, result.data()::clear);
+	}
+
+	@Test
+	void constructorConvertsNullDataToEmptyUnmodifiableMap() {
+		WorkflowStepResult result = new WorkflowStepResult(
+			true, 1, 1, 0, null, List.of(), null);
+
+		assertTrue(result.data().isEmpty());
+		assertThrows(
+			UnsupportedOperationException.class,
+			() -> result.data().put("slug", "demo"));
 	}
 
 	@Test

@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.UserLocalService;
-import com.liferay.portal.kernel.transaction.TransactionConfig;
-import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
@@ -15,7 +13,6 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,17 +23,7 @@ class UserCreatorTest {
 	@BeforeEach
 	void setUp() {
 		new TransactionInvokerUtil().setTransactionInvoker(
-			new TransactionInvoker() {
-
-				@Override
-				public <T> T invoke(
-						TransactionConfig transactionConfig, Callable<T> callable)
-					throws Throwable {
-
-					return callable.call();
-				}
-
-			});
+			new DirectTransactionInvoker());
 	}
 
 	@AfterEach

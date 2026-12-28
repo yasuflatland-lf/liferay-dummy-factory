@@ -190,19 +190,11 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 		String path = "/o/headless-admin-taxonomy/v1.0/sites/${guestGroupId}" +
 			'/taxonomy-vocabularies'
 		def batchVocabularies = {
-			List matches = []
-			int page = 1
-			Map listing
-
-			do {
-				listing = headlessGet("${path}?pageSize=100&page=${page}")
-				matches.addAll(listing.items.findAll {
-					it.name in ['ITVocabStop 1', 'ITVocabStop 2', 'ITVocabStop 3']
-				})
-				page++
-			} while (page <= listing.lastPage)
-
-			return matches
+			jsonwsGet(
+				"assetvocabulary/get-group-vocabularies/group-id/${guestGroupId}"
+			).findAll {
+				it.name in ['itvocabstop 1', 'itvocabstop 2', 'itvocabstop 3']
+			}
 		}
 
 		assert batchVocabularies().isEmpty() : 'Batch names already in use'
@@ -230,7 +222,7 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 			// A stopped batch may have committed rows even if items is missing.
 			stored = batchVocabularies()
 			createdVocabularyIds.addAll(
-				stored.collect { it.id as Long } - createdVocabularyIds)
+				stored.collect { it.vocabularyId as Long } - createdVocabularyIds)
 		}
 
 		then:
@@ -245,15 +237,15 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 		response.requested == 3
 		response.skipped == 0
 		response.items.size() == 1
-		response.items[0].name == 'ITVocabStop 1'
+		response.items[0].name == 'itvocabstop 1'
 		response.error.startsWith("Created 1 of 3 vocabularies; 'ITVocabStop 2' failed: ")
 
 		and: 'the reported vocabulary exists and the third was never created'
-		stored.any {
-			it.name == 'ITVocabStop 1' &&
-				(it.id as Long) == (response.items[0].vocabularyId as Long)
-		}
-		!stored.any { it.name == 'ITVocabStop 3' }
+		stored*.name.sort() == ['itvocabstop 1', 'itvocabstop 2']
+		(stored.find { it.name == 'itvocabstop 1' }.vocabularyId as Long) ==
+			(response.items[0].vocabularyId as Long)
+		(stored.find { it.name == 'itvocabstop 2' }.vocabularyId as Long) ==
+			(duplicate.id as Long)
 	}
 
 }
