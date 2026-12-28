@@ -1,6 +1,7 @@
 package com.liferay.support.tools.portlet.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.Company;
@@ -14,6 +15,7 @@ import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
 import java.util.function.Consumer;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -52,6 +54,36 @@ class ResourceCommandInputTest {
 				new CompanyResourceCommand(), "_companyCreator", creator, data,
 				error),
 			() -> _assertWcmRejected(_data().put("count", count), error));
+	}
+
+	@Test
+	void wcmRejectsInvalidGroupIdToken() throws Exception {
+		_assertWcmRejected(
+			_data().put("groupIds", "20,abc"),
+			"groupIds entries must be positive");
+	}
+
+	@Test
+	void wcmRejectsZeroInGroupIdArray() throws Exception {
+		_assertWcmRejected(
+			_data().put("groupIds", TestJsonObjects.array().put(20).put(0)),
+			"groupIds entries must be positive");
+	}
+
+	@Test
+	void wcmRejectsEmptyGroupIdArray() throws Exception {
+		_assertWcmRejected(
+			_data().put("groupIds", TestJsonObjects.array()).put("groupId", "5"),
+			"groupIds must contain at least one positive group id");
+	}
+
+	@Test
+	void wcmDropsBlankGroupIdTokens() throws Exception {
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(
+				spec -> assertArrayEquals(new long[] {20, 21}, spec.groupIds())),
+			_data().put("groupIds", "20, ,21"));
 	}
 
 	private void _assertWcmRejected(JSONObject data, String error)

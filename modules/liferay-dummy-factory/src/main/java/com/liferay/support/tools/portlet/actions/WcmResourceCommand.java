@@ -119,28 +119,27 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 	private long[] _parseGroupIds(JSONObject data) {
 		JSONArray jsonArray = data.getJSONArray("groupIds");
 
-		if ((jsonArray != null) && (jsonArray.length() > 0)) {
-			List<Long> parsed = new ArrayList<>();
+		if (jsonArray != null) {
+			long[] groupIds = new long[jsonArray.length()];
 
-			for (int i = 0; i < jsonArray.length(); i++) {
-				_addParsedGroupId(parsed, jsonArray.get(i));
+			for (int i = 0; i < groupIds.length; i++) {
+				groupIds[i] = _parseGroupId(jsonArray.get(i));
 			}
 
-			return _toLongArray(parsed);
+			return groupIds;
 		}
 
-		String groupIdsString = data.getString("groupIds");
+		String[] tokens = ResourceCommandUtil.splitValues(
+			data.getString("groupIds"), ",");
 
-		if (Validator.isNotNull(groupIdsString)) {
-			List<Long> parsed = new ArrayList<>();
+		if (tokens.length > 0) {
+			long[] groupIds = new long[tokens.length];
 
-			for (String token : groupIdsString.split(",")) {
-				if ((token != null) && !token.trim().isEmpty()) {
-					_addParsedGroupId(parsed, token.trim());
-				}
+			for (int i = 0; i < tokens.length; i++) {
+				groupIds[i] = _parseGroupId(tokens[i]);
 			}
 
-			return _toLongArray(parsed);
+			return groupIds;
 		}
 
 		long legacyGroupId = GetterUtil.getLong(data.getString("groupId"));
@@ -152,18 +151,22 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 		return new long[0];
 	}
 
-	private void _addParsedGroupId(List<Long> parsed, Object rawToken) {
-		long value = GetterUtil.getLong(rawToken);
+	private long _parseGroupId(Object rawToken) {
+		NumberFormatException cause = null;
 
-		if (value <= 0) {
-			_log.warn(
-				"Dropped unparseable or non-positive groupIds entry: " +
-					rawToken);
+		try {
+			long groupId = Long.parseLong(String.valueOf(rawToken).trim());
 
-			return;
+			if (groupId > 0) {
+				return groupId;
+			}
+		}
+		catch (NumberFormatException numberFormatException) {
+			cause = numberFormatException;
 		}
 
-		parsed.add(value);
+		throw new IllegalArgumentException(
+			"groupIds entries must be positive", cause);
 	}
 
 	private String[] _parseLocales(String localesCsv, long groupId) {
@@ -196,16 +199,6 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 				LocaleUtil.toLanguageId(LocaleUtil.getDefault())
 			};
 		}
-	}
-
-	private long[] _toLongArray(List<Long> values) {
-		long[] result = new long[values.size()];
-
-		for (int i = 0; i < values.size(); i++) {
-			result[i] = values.get(i);
-		}
-
-		return result;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
