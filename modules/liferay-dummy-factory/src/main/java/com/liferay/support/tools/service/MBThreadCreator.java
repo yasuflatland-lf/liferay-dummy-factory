@@ -4,12 +4,9 @@ import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.service.MBMessageLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalService;
-import com.liferay.support.tools.utils.BatchTransaction;
 import com.liferay.support.tools.utils.ProgressCallback;
 
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -25,7 +22,6 @@ public class MBThreadCreator {
 		long categoryId = spec.categoryId();
 		String body = spec.body();
 		String format = spec.format();
-		BatchSpec batchSpec = spec.batch();
 
 		long companyId = _companyScopedIds.companyId(userId);
 
@@ -34,8 +30,6 @@ public class MBThreadCreator {
 		if (categoryId != 0) {
 			_companyScopedIds.mbCategory(companyId, "categoryId", categoryId);
 		}
-
-		int count = batchSpec.count();
 
 		String userName = _userLocalService.getUser(userId).getFullName();
 
@@ -48,23 +42,13 @@ public class MBThreadCreator {
 			serviceContext.setAssetTagNames(spec.tags().toArray());
 		}
 
-		List<MBMessage> messages = new ArrayList<>(count);
-
-		for (int i = 0; i < count; i++) {
-			String subject = NamingPolicy.DISPLAY.resolve(
-				batchSpec.baseName(), i);
-
-			messages.add(
-				BatchTransaction.run(
-					() -> _mbMessageLocalService.addMessage(
-						null, userId, userName, groupId, categoryId, 0L, 0L,
-						subject, body, format, Collections.emptyList(), false,
-						0.0, false, serviceContext)));
-
-			progress.onProgress(i + 1, count);
-		}
-
-		return BatchResult.success(count, messages, 0);
+		return BatchRunner.run(
+			spec.batch(), NamingPolicy.DISPLAY, "message board threads",
+			BatchRunner.SkipRule.NONE, progress,
+			(name, index) -> _mbMessageLocalService.addMessage(
+				null, userId, userName, groupId, categoryId, 0L, 0L, name,
+				body, format, Collections.emptyList(), false, 0.0, false,
+				serviceContext));
 	}
 
 	@Reference

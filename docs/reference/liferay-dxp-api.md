@@ -151,16 +151,17 @@ Before writing verification or cleanup for a new entity, check both: does a remo
 
 ### Known endpoint behaviour
 
-| Endpoint                        | Behaviour                                                           | Do this instead                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `group/get-group`               | `name` is locale XML (`<?xml …><root …><Name …>site</Name></root>`) | Assert on `nameCurrentValue` or `descriptiveName`                                                    |
-| `group/delete-group`            | 404 — not exposed                                                   | No JSONWS cleanup for groups; give per-run unique names                                              |
-| `assetentry/get-entry`          | Omits derived collections such as `tagNames` (reading it NPEs)      | `classname/fetch-class-name-id?value=<class>` then `assettag/get-tags?classNameId=<id>&classPK=<pk>` |
-| `organization/add-organization` | Still exposed                                                       | Headless Admin User `POST /o/headless-admin-user/v1.0/organizations` is the recommended path         |
+| Endpoint                                 | Behaviour                                                           | Do this instead                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `group/get-group`                        | `name` is locale XML (`<?xml …><root …><Name …>site</Name></root>`) | Assert on `nameCurrentValue` or `descriptiveName`                                                    |
+| `group/delete-group`                     | 404 — not exposed                                                   | No JSONWS cleanup for groups; give per-run unique names                                              |
+| `assetentry/get-entry`                   | Omits derived collections such as `tagNames` (reading it NPEs)      | `classname/fetch-class-name-id?value=<class>` then `assettag/get-tags?classNameId=<id>&classPK=<pk>` |
+| `assetvocabulary/get-group-vocabularies` | `name` is stored in lower case. The title keeps its case.           | Compare the lower-case `name` or `titleCurrentValue`                                                 |
+| `organization/add-organization`          | Still exposed                                                       | Headless Admin User `POST /o/headless-admin-user/v1.0/organizations` is the recommended path         |
 
 ## Headless REST (`/o/headless-*`)
 
-- **`?search=` goes through Elasticsearch** and lags behind writes (seconds, longer under load). For post-create assertions fetch `?pageSize=100` and filter client-side. The `message-board-sections` listing without `search` is database-backed.
+- **`?search=` goes through Elasticsearch** and lags behind writes (seconds, longer under load). For post-create assertions fetch `?pageSize=100` and filter client-side. The `message-board-sections` listing without `search` is database-backed. The `taxonomy-vocabularies` listing uses the search index even without `search`. Verify vocabularies with `assetvocabulary/get-group-vocabularies`.
 - **Message-board naming differs between layers;** ids are shared, so create with one and verify with the other:
 
 | Java API     | Headless API            |
