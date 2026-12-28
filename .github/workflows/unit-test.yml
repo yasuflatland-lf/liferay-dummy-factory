@@ -41,6 +41,10 @@ jobs:
         working-directory: modules/liferay-dummy-factory
         run: npx vitest run --coverage
 
+      - name: Check formatting
+        working-directory: modules/liferay-dummy-factory
+        run: yarn checkFormat
+
       - name: Upload coverage to Codecov
         if: always()
         uses: codecov/codecov-action@v7
