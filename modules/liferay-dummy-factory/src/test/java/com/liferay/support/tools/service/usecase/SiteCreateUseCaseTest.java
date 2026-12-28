@@ -137,14 +137,17 @@ class SiteCreateUseCaseTest {
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),
-			_failingSiteCreator(List.of(mockGroup), 2, "Only 1 of 2 sites created"));
+			_failingSiteCreator(
+				List.of(mockGroup), 2,
+				"Created 1 of 2 sites; 1 skipped (last: duplicate)."));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 2);
 
 		assertFalse(result.success());
 		assertEquals(2, result.requested());
 		assertEquals(1, result.skipped());
-		assertEquals("Only 1 of 2 sites created", result.error());
+		assertEquals(
+			"Created 1 of 2 sites; 1 skipped (last: duplicate).", result.error());
 		assertEquals(1, result.items().size());
 	}
 

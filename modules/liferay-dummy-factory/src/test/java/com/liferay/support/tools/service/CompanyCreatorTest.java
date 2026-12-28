@@ -15,7 +15,6 @@ import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
-import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
@@ -40,14 +39,14 @@ class CompanyCreatorTest {
 	@BeforeEach
 	void setUp() {
 		new TransactionInvokerUtil().setTransactionInvoker(
-			new TransactionInvoker() {
+			new DirectTransactionInvoker() {
 
 				@Override
 				public <T> T invoke(
 						TransactionConfig transactionConfig, Callable<T> callable)
 					throws Throwable {
 
-					T result = callable.call();
+					T result = super.invoke(transactionConfig, callable);
 
 					// Simulate commit work after the transaction body returns.
 					_commitContexts.add(

@@ -36,7 +36,7 @@ class BlogsCreateWorkflowOperationAdapterTest {
 	}
 
 	@Test
-	void executeKeepsItemFieldOrder() throws Throwable {
+	void executeKeepsItemFieldOrderAndValues() throws Throwable {
 		BlogsCreateWorkflowOperationAdapter adapter =
 			new BlogsCreateWorkflowOperationAdapter(
 				new StubBlogsCreator(
@@ -46,9 +46,10 @@ class BlogsCreateWorkflowOperationAdapterTest {
 			new WorkflowExecutionContext(51L),
 			Map.of("baseName", "Blog", "count", 1, "groupId", 801L));
 
-		assertEquals(
-			List.of("entryId", "title"),
-			List.copyOf(result.items().get(0).keySet()));
+		Map<String, Object> item = result.items().get(0);
+
+		assertEquals(List.of("entryId", "title"), List.copyOf(item.keySet()));
+		assertEquals(Map.of("entryId", 701L, "title", "Blog 1"), item);
 	}
 
 	@Test

@@ -1,5 +1,6 @@
 package com.liferay.support.tools.it.spec
 
+import com.liferay.support.tools.it.util.LdfResourceClient
 import com.liferay.support.tools.it.util.PlaywrightLifecycle
 
 import com.microsoft.playwright.Locator
@@ -166,6 +167,40 @@ class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 
 		and: 'exactly two new organizations were committed by the batch'
 		newlyCreated.size() == 2
+	}
+
+	def 'Repeating the batch reports all three organizations as skipped'() {
+		given:
+		assert preExistingOrgId && createdOrganizationIds.size() == 2 :
+			'The preceding features must create all three organizations'
+		def ldf = new LdfResourceClient(liferay.baseUrl)
+		ldf.login()
+
+		when:
+		Map response = ldf.post('/ldf/org', [
+			count: ORG_COUNT, baseName: BASE_ORG_NAME,
+			parentOrganizationId: 0, site: false
+		])
+		response.items?.each { item ->
+			createdOrganizationIds.add(item.organizationId as Long)
+		}
+
+		then:
+		response.containsKey('success')
+		response.containsKey('count')
+		response.containsKey('requested')
+		response.containsKey('skipped')
+		response.containsKey('items')
+		response.containsKey('error')
+		response.success == false
+		response.count == 0
+		response.requested == 3
+		response.skipped == 3
+		response.items == []
+		response.error.startsWith('Created 0 of 3 organizations; 3 skipped (last: ')
+
+		cleanup:
+		ldf?.close()
 	}
 
 }

@@ -70,6 +70,8 @@ class CompanyFunctionalSpec extends BaseLiferaySpec {
 		page.locator('[data-testid="company-mx-input"]').fill(COMPANY_MX)
 
 		and: 'click Run button'
+		// addCompany runs the site initializers synchronously (about 10 s
+		// locally, 40-70 s on CI runners), so leave headroom for slower ones.
 		Response response = page.waitForResponse(
 			{ Response r -> r.url().contains('p_p_resource_id=%2Fldf%2Fcompany') },
 			new Page.WaitForResponseOptions().setTimeout(120_000),
@@ -78,12 +80,19 @@ class CompanyFunctionalSpec extends BaseLiferaySpec {
 
 		then: 'the resource returns the numbered web id'
 		assert result.error == null : "company creation failed: ${result}"
+		result.containsKey('success')
+		result.containsKey('count')
+		result.containsKey('requested')
+		result.containsKey('skipped')
+		result.containsKey('items')
 		result.success == true
+		result.count == COMPANY_COUNT
+		result.requested == COMPANY_COUNT
+		result.skipped == 0
+		(result.items[0].companyId as Long) > 0
 		result.items*.webId == ["1-${COMPANY_WEB_ID}" as String]
 
 		and: 'success alert appears'
-		// addCompany runs the site initializers synchronously (about 10 s
-		// locally, 40-70 s on CI runners), so leave headroom for slower ones.
 		page.locator('[data-testid="company-result"].alert-success').waitFor(
 			new Locator.WaitForOptions().setTimeout(120_000)
 		)

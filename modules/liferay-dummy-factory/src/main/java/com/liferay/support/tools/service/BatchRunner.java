@@ -72,15 +72,19 @@ public final class BatchRunner {
 		for (int i = 0; i < count; i++) {
 			int index = i;
 			String name = namingPolicy.resolve(batchSpec.baseName(), index);
-			T item;
 
 			try {
-				item = transaction.run(() -> _create(factory, name, index));
+				items.add(
+					transaction.run(() -> _create(factory, name, index)));
 			}
 			catch (Error error) {
 				throw error;
 			}
 			catch (Throwable throwable) {
+				if (throwable instanceof PlainThrowableException) {
+					throwable = throwable.getCause();
+				}
+
 				String message = throwable.getMessage();
 
 				if ((message == null) || message.isBlank()) {
@@ -101,13 +105,8 @@ public final class BatchRunner {
 				lastSkip = message;
 
 				_log.warn(entityLabel + " '" + name + "' skipped: " + message);
-
-				progress.onProgress(index + 1, count);
-
-				continue;
 			}
 
-			items.add(item);
 			progress.onProgress(index + 1, count);
 		}
 
@@ -136,10 +135,18 @@ public final class BatchRunner {
 		}
 		catch (Throwable throwable) {
 			// BatchTransaction rolls back on Exception.
-			throw new Exception(throwable.getMessage(), throwable);
+			throw new PlainThrowableException(throwable);
 		}
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(BatchRunner.class);
+
+	private static final class PlainThrowableException extends Exception {
+
+		private PlainThrowableException(Throwable throwable) {
+			super(throwable.getMessage(), throwable);
+		}
+
+	}
 
 }
