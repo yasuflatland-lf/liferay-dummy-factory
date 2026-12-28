@@ -25,8 +25,7 @@ class WorkflowFunctionFactoryTest {
 	@MethodSource(
 		"com.liferay.support.tools.service.BatchResultContractCases#accepted")
 	void createPreservesAcceptedBatchResults(
-			boolean success, int count, int requested, int skipped, String error,
-			boolean accepted)
+			boolean success, int count, int requested, int skipped, String error)
 		throws Exception {
 
 		BatchResult<String> batch = new BatchResult<>(
@@ -53,14 +52,11 @@ class WorkflowFunctionFactoryTest {
 				"w-1", "s-1", adapter.operationName(), "idem-1", Map.of(),
 				new DefaultWorkflowExecutionContext(Map.of(), 1001L, 2002L)));
 
-		assertEquals(batch.success(), result.success());
-		assertEquals(batch.count(), result.count());
-		assertEquals(batch.requested(), result.requested());
-		assertEquals(batch.skipped(), result.skipped());
-		assertEquals(
-			((batch.error() != null) && batch.error().isBlank()) ?
-				null : batch.error(),
-			result.error());
+		assertEquals(success, result.success());
+		assertEquals(count, result.count());
+		assertEquals(requested, result.requested());
+		assertEquals(skipped, result.skipped());
+		assertEquals(success ? null : error, result.error());
 	}
 
 	@Test

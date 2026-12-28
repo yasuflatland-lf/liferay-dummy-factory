@@ -10,6 +10,9 @@ public final class BatchResultContractCases {
 		return all().filter(row -> (boolean)row.get()[5]);
 	}
 
+	/**
+	 * Columns: success, count, requested, skipped, error, accepted.
+	 */
 	public static Stream<Arguments> all() {
 		return Stream.of(
 			Arguments.of(false, -1, 3, 0, "error", false),

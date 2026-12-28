@@ -47,15 +47,13 @@ Every batch Creator returns `BatchResult<T>` (record in `service`), and every en
 | `items` | The created entities. The key is always `items` — never `users`, `roles`, … |
 | `error` | Present **if and only if** `success == false`. |
 
-`BatchResult` and the engine's `workflow/WorkflowStepResult` enforce the same three rules.
+`BatchResult` and the engine's `workflow/WorkflowStepResult` enforce the same three rules:
 
-1. `count >= 0`, `skipped >= 0`, and `count + skipped <= requested`.
+1. `count >= 0`, `skipped >= 0`, and `count + skipped <= requested` (entities neither created nor skipped are not counted).
 2. `success == (count == requested)`.
 3. `error` is non-blank if and only if `success == false`.
 
 `BatchResult` also requires `requested > 0` and defensively copies `items`.
-
-Rule 1 uses `<=` because entities neither created nor skipped are not counted.
 
 Construct results with the factories `BatchResult.success(requested, items, skipped)` and `BatchResult.failure(requested, items, skipped, error)`, which derive `count` from `items.size()`. A Creator with a catch-and-continue loop tracks `skipped` itself and passes it in; downstream code never reconstructs it.
 
