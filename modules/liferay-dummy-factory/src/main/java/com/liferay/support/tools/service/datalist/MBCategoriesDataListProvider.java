@@ -8,6 +8,7 @@ import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.util.ParamUtil;
+import com.liferay.support.tools.service.CompanyScopedIds;
 import com.liferay.support.tools.service.DataListProvider;
 
 import java.util.List;
@@ -38,6 +39,8 @@ public class MBCategoriesDataListProvider implements DataListProvider {
 		List<MBCategory> categories;
 
 		if (groupId > 0) {
+			_companyScopedIds.group(companyId, "groupId", groupId);
+
 			categories = _mbCategoryLocalService.getCategories(groupId);
 		}
 		else {
@@ -66,6 +69,9 @@ public class MBCategoriesDataListProvider implements DataListProvider {
 
 		return _mbCategoryLocalService.dynamicQuery(dynamicQuery);
 	}
+
+	@Reference
+	private CompanyScopedIds _companyScopedIds;
 
 	@Reference
 	private MBCategoryLocalService _mbCategoryLocalService;

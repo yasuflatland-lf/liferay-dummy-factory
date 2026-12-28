@@ -14,6 +14,7 @@ import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.support.tools.service.CompanyScopedIds;
 import com.liferay.support.tools.service.DataListProvider;
 
 import java.util.List;
@@ -42,6 +43,8 @@ public class MBThreadsDataListProvider implements DataListProvider {
 		long groupId = ParamUtil.getLong(httpServletRequest, "groupId", 0);
 
 		if (groupId > 0) {
+			_companyScopedIds.group(companyId, "groupId", groupId);
+
 			_addAllGroupThreads(jsonArray, groupId);
 
 			return jsonArray;
@@ -95,6 +98,9 @@ public class MBThreadsDataListProvider implements DataListProvider {
 				createOption(rootMessage.getSubject(), thread.getThreadId()));
 		}
 	}
+
+	@Reference
+	private CompanyScopedIds _companyScopedIds;
 
 	@Reference
 	private GroupLocalService _groupLocalService;

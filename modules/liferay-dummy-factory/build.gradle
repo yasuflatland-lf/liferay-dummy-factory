@@ -15,6 +15,10 @@ dependencies {
 	// DXP release.dxp.api does not bundle log4j; provide it for the test JVM
 	// so Liferay's Log4jLogFactoryImpl static init can resolve LogManager.
 	testRuntimeOnly group: "org.apache.logging.log4j", name: "log4j-core", version: "2.26.1"
+
+	// PropsUtil needs Commons Configuration and its transitive Commons Lang
+	// dependency in the test JVM. release.dxp.api bundles neither library.
+	testRuntimeOnly group: "commons-configuration", name: "commons-configuration", version: "1.10"
 }
 
 java {
