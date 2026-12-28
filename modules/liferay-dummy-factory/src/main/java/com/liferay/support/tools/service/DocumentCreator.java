@@ -132,8 +132,11 @@ public class DocumentCreator {
 						LDFPortletKeys.DOCUMENT_TEMP_FOLDER_NAME, name));
 			}
 			catch (Exception e) {
-				throw new IllegalArgumentException(
-					"Temp file '" + name + "' could not be loaded", e);
+				String message = "Temp file '" + name + "' could not be loaded";
+
+				_log.warn(message, e);
+
+				throw new IllegalArgumentException(message, e);
 			}
 		}
 

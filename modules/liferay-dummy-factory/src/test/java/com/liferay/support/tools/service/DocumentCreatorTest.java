@@ -36,6 +36,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
+
 import org.junit.jupiter.api.Test;
 
 class DocumentCreatorTest {
@@ -63,6 +70,46 @@ class DocumentCreatorTest {
 		assertSame(_missing, exception.getCause());
 		assertTrue(_calls.isEmpty());
 		assertTrue(_deleted.isEmpty());
+	}
+
+	@Test
+	void missingUploadLogsFileNameAndCauseAtWarn() {
+		List<LogEvent> events = new ArrayList<>();
+		AbstractAppender appender = new AbstractAppender(
+			"missingUpload", null, null, false, Property.EMPTY_ARRAY) {
+
+			@Override
+			public void append(LogEvent event) {
+				events.add(event.toImmutable());
+			}
+
+		};
+		Logger logger = (Logger)LogManager.getLogger(
+			DocumentCreator.class.getName());
+		Level original = logger.getLevel();
+
+		appender.start();
+
+		try {
+			logger.addAppender(appender);
+			logger.setLevel(Level.WARN);
+
+			assertThrows(
+				IllegalArgumentException.class, () -> _create(1, "missing.pdf"));
+		}
+		finally {
+			logger.removeAppender(appender);
+			logger.setLevel(original);
+			appender.stop();
+		}
+
+		assertEquals(1, events.size());
+
+		LogEvent event = events.get(0);
+
+		assertEquals(Level.WARN, event.getLevel());
+		assertTrue(event.getMessage().getFormattedMessage().contains("missing.pdf"));
+		assertSame(_missing, event.getThrown());
 	}
 
 	@Test
