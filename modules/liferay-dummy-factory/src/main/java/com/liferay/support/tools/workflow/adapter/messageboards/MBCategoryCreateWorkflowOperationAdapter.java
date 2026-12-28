@@ -2,7 +2,6 @@ package com.liferay.support.tools.workflow.adapter.messageboards;
 
 import com.liferay.message.boards.model.MBCategory;
 import com.liferay.support.tools.service.BatchResult;
-import com.liferay.support.tools.service.BatchSpec;
 import com.liferay.support.tools.service.MBCategoryCreator;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.WorkflowParameterValues;
@@ -45,7 +44,7 @@ public class MBCategoryCreateWorkflowOperationAdapter
 
 		MBCategoryCreateRequest request = new MBCategoryCreateRequest(
 			workflowExecutionContext.userId(),
-			values.requirePositiveLong("groupId"), _batchSpec(values),
+			values.requirePositiveLong("groupId"), values.requireBatchInput(),
 			values.requireText("description"));
 
 		BatchResult<MBCategory> result = _mbCategoryCreator.create(
@@ -68,10 +67,6 @@ public class MBCategoryCreateWorkflowOperationAdapter
 	@Override
 	public String operationName() {
 		return OPERATION;
-	}
-
-	private static BatchSpec _batchSpec(WorkflowParameterValues values) {
-		return new BatchSpec(values.requireCount(), values.requireText("baseName"));
 	}
 
 	@Reference

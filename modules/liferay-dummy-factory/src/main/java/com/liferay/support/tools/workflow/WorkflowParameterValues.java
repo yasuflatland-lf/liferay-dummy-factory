@@ -4,6 +4,7 @@ import com.liferay.support.tools.service.BatchSpec;
 
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -17,10 +18,6 @@ public class WorkflowParameterValues {
 	public WorkflowParameterValues(Map<String, Object> parameters) {
 		_parameters = new LinkedHashMap<>(
 			(parameters == null) ? Map.of() : parameters);
-	}
-
-	public Object get(String name) {
-		return _parameters.get(name);
 	}
 
 	public int optionalInt(String name, int defaultValue) {
@@ -103,16 +100,11 @@ public class WorkflowParameterValues {
 	public long[] optionalPositiveLongArray(String name) {
 		Object value = _parameters.get(name);
 
-		if (value == null) {
+		if (_isNullOrBlank(value)) {
 			return new long[0];
 		}
 
-		return _flattenValues(value).stream(
-		).filter(
-			rawValue -> !_isNullOrBlank(rawValue)
-		).flatMap(
-			this::_splitCommas
-		).mapToLong(
+		return _arrayValues(value).mapToLong(
 			rawValue -> _positiveLong(name, rawValue)
 		).toArray();
 	}
@@ -132,17 +124,14 @@ public class WorkflowParameterValues {
 	}
 
 	public String[] optionalStringArray(String name) {
-		Object value = get(name);
+		Object value = _parameters.get(name);
 
 		if (value == null) {
 			return new String[0];
 		}
 
-		return _flattenValues(value).stream(
-		).filter(
+		return _arrayValues(value).filter(
 			rawValue -> !_isNullOrBlank(rawValue)
-		).flatMap(
-			this::_splitCommas
 		).map(
 			rawValue -> {
 				if (rawValue instanceof String string) {
@@ -156,12 +145,12 @@ public class WorkflowParameterValues {
 		);
 	}
 
-	public BatchInput requireBatchInput() {
-		return new BatchInput(requireCount(), requireText("baseName"));
+	public BatchSpec requireBatchInput() {
+		return new BatchSpec(requireCount(), requireText("baseName"));
 	}
 
 	public int requireCount() {
-		int count = optionalInt("count", 0);
+		int count = _readCount(_parameters.get("count"));
 
 		BatchSpec.validateCount(count);
 
@@ -173,28 +162,10 @@ public class WorkflowParameterValues {
 	}
 
 	public long[] requirePositiveLongArray(String name) {
-		Object value = get(name);
-
-		if (value == null) {
-			throw new IllegalArgumentException(name + " is required");
-		}
-
-		long[] values = _flattenValues(value).stream(
-		).flatMap(
-			this::_splitCommas
-		).mapToLong(
-			rawValue -> _readLong(name, rawValue, "a long")
-		).toArray();
+		long[] values = optionalPositiveLongArray(name);
 
 		if (values.length == 0) {
 			throw new IllegalArgumentException(name + " is required");
-		}
-
-		for (long longValue : values) {
-			if (longValue <= 0) {
-				throw new IllegalArgumentException(
-					name + " entries must be positive");
-			}
 		}
 
 		return values;
@@ -210,7 +181,18 @@ public class WorkflowParameterValues {
 		return value;
 	}
 
-	public record BatchInput(int count, String baseName) {
+	private Stream<?> _arrayValues(Object value) {
+		if ((value instanceof String string) && string.contains(",")) {
+			return Arrays.stream(
+				string.split(",")
+			).filter(
+				token -> !token.isBlank()
+			).map(
+				String::trim
+			);
+		}
+
+		return _flattenValues(value).stream();
 	}
 
 	private BigDecimal _asBigDecimal(Number number) {
@@ -282,6 +264,36 @@ public class WorkflowParameterValues {
 		return longValue;
 	}
 
+	private int _readCount(Object value) {
+		if (_isNullOrBlank(value)) {
+			return 0;
+		}
+
+		try {
+			BigInteger count;
+
+			if (value instanceof Number number) {
+				count = _asBigDecimal(number).toBigIntegerExact();
+			}
+			else if (value instanceof String string) {
+				count = new BigInteger(string.trim());
+			}
+			else {
+				throw _invalid("count", "an integer");
+			}
+
+			// Clamp so that validateCount reports the limit on int overflow.
+			return count.max(
+				BigInteger.valueOf(Integer.MIN_VALUE)
+			).min(
+				BigInteger.valueOf(Integer.MAX_VALUE)
+			).intValue();
+		}
+		catch (ArithmeticException | NumberFormatException exception) {
+			throw _invalid("count", "an integer");
+		}
+	}
+
 	private long _readLong(String name, Object value, String expectedType) {
 		if (value instanceof Number number) {
 			return _asLong(name, number);
@@ -297,20 +309,6 @@ public class WorkflowParameterValues {
 		}
 
 		throw _invalid(name, expectedType);
-	}
-
-	private Stream<?> _splitCommas(Object rawValue) {
-		if ((rawValue instanceof String string) && string.contains(",")) {
-			return Arrays.stream(
-				string.split(",")
-			).filter(
-				token -> !token.isBlank()
-			).map(
-				String::trim
-			);
-		}
-
-		return Stream.of(rawValue);
 	}
 
 	@FunctionalInterface

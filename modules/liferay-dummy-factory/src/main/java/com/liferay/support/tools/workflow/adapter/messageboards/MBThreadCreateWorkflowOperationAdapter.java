@@ -3,7 +3,6 @@ package com.liferay.support.tools.workflow.adapter.messageboards;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchResult;
-import com.liferay.support.tools.service.BatchSpec;
 import com.liferay.support.tools.service.MBThreadBatchSpec;
 import com.liferay.support.tools.service.MBThreadCreator;
 import com.liferay.support.tools.utils.ProgressCallback;
@@ -46,7 +45,7 @@ public class MBThreadCreateWorkflowOperationAdapter
 		MBThreadCreateRequest request = new MBThreadCreateRequest(
 			workflowExecutionContext.userId(),
 			values.requirePositiveLong("groupId"),
-			values.optionalLong("categoryId", 0L), _batchSpec(values),
+			values.optionalLong("categoryId", 0L), values.requireBatchInput(),
 			values.requireText("body"), values.optionalString("format", "html"));
 
 		MBThreadBatchSpec spec = new MBThreadBatchSpec(
@@ -74,10 +73,6 @@ public class MBThreadCreateWorkflowOperationAdapter
 	@Override
 	public String operationName() {
 		return OPERATION;
-	}
-
-	private static BatchSpec _batchSpec(WorkflowParameterValues values) {
-		return new BatchSpec(values.requireCount(), values.requireText("baseName"));
 	}
 
 	@Reference
