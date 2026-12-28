@@ -16,7 +16,7 @@ Thanks for helping. This page is the contributor workflow and the review checkli
    ./gradlew :integration-test:integrationTest      # needs Docker + DXP license
    ```
 
-5. Open a PR against `master`. CI runs unit tests and the docs check on every PR, and the integration suite on PRs to `master`.
+5. Open a PR against `master`. CI runs unit tests, the formatting check and the docs check on every PR, and the integration suite on PRs to `master`.
 
 Significant design decisions get an [ADR](docs/adr/README.md).
 
