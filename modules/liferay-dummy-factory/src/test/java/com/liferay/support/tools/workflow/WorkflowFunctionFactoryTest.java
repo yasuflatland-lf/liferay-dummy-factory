@@ -3,6 +3,7 @@ package com.liferay.support.tools.workflow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -217,6 +218,52 @@ class WorkflowFunctionFactoryTest {
 				new DefaultWorkflowExecutionContext(Map.of(), 1001L, 2002L)));
 
 		assertEquals("demo-site", result.data().get("slug"));
+	}
+
+	@Test
+	void executorPropagatesAdapterError() {
+		AssertionError error = new AssertionError("adapter failed");
+
+		assertSame(
+			error,
+			assertThrows(AssertionError.class, () -> _executeFailingAdapter(error)));
+	}
+
+	@Test
+	void executorWrapsPlainThrowableWithCause() {
+		Throwable failure = new Throwable("adapter failed");
+
+		Exception exception = assertThrows(
+			Exception.class, () -> _executeFailingAdapter(failure));
+
+		assertSame(failure, exception.getCause());
+	}
+
+	private static void _executeFailingAdapter(Throwable failure)
+		throws Exception {
+
+		WorkflowOperationAdapter adapter = new WorkflowOperationAdapter() {
+
+			@Override
+			public com.liferay.support.tools.workflow.spi.WorkflowStepResult execute(
+					WorkflowExecutionContext context, Map<String, Object> parameters)
+				throws Throwable {
+
+				throw failure;
+			}
+
+			@Override
+			public String operationName() {
+				return "custom.failure";
+			}
+		};
+
+		WorkflowFunction function = new WorkflowFunctionFactory().create(adapter);
+
+		function.executor().execute(
+			new WorkflowStepExecutionRequest(
+				"w-1", "s-1", adapter.operationName(), "idem-1", Map.of(),
+				new DefaultWorkflowExecutionContext(Map.of(), 1001L, 2002L)));
 	}
 
 }

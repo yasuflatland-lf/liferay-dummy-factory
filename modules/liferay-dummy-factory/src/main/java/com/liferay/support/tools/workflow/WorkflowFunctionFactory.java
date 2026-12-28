@@ -46,8 +46,8 @@ public class WorkflowFunctionFactory {
 		try {
 			return throwingWorkflowStepResultSupplier.get();
 		}
-		catch (Exception exception) {
-			throw exception;
+		catch (Exception | Error e) {
+			throw e;
 		}
 		catch (Throwable throwable) {
 			throw new Exception(throwable);
