@@ -9,6 +9,7 @@ import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,37 @@ public class SiteDataListProviderTest extends DataListProviderTestSupport {
 		assertEquals(2, options.length());
 		assertOption(options, 0, "Intranet", "30");
 		assertOption(options, 1, "Intranet / Sales", "31");
+	}
+
+	@Test
+	public void resolvesSharedParentNameOnce() throws Exception {
+		long root = GroupConstants.DEFAULT_PARENT_GROUP_ID;
+		AtomicInteger calls = new AtomicInteger();
+
+		Group parent = proxy(
+			Group.class,
+			(proxy, method, args) -> switch (method.getName()) {
+				case "getGroupId" -> 30L;
+				case "getParentGroupId" -> root;
+				case "isActive" -> true;
+				case "isStagingGroup" -> false;
+				case "getDescriptiveName" -> {
+					calls.incrementAndGet();
+
+					yield "Intranet";
+				}
+				default -> throw new AssertionError(method);
+			});
+
+		JSONArray options = _options(
+			() -> List.of(
+				parent, _site(31, 30, "Sales"), _site(32, 30, "Support")));
+
+		assertEquals(3, options.length());
+		assertOption(options, 0, "Intranet", "30");
+		assertOption(options, 1, "Intranet / Sales", "31");
+		assertOption(options, 2, "Intranet / Support", "32");
+		assertEquals(1, calls.get());
 	}
 
 	@Test

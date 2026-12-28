@@ -33,6 +33,7 @@ public class SiteDataListProvider implements DataListProvider {
 			groupsById.put(group.getGroupId(), group);
 		}
 
+		Map<Long, String> descriptiveNames = new HashMap<>();
 		Map<Long, String> paths = new HashMap<>();
 
 		for (Group group : groups) {
@@ -40,7 +41,7 @@ public class SiteDataListProvider implements DataListProvider {
 				continue;
 			}
 
-			String path = _getPath(group, groupsById);
+			String path = _getPath(group, groupsById, descriptiveNames);
 
 			if (path != null) {
 				paths.put(group.getGroupId(), path);
@@ -64,6 +65,18 @@ public class SiteDataListProvider implements DataListProvider {
 		return new String[] {"sites"};
 	}
 
+	private String _getDescriptiveName(
+		Group group, Map<Long, String> descriptiveNames) {
+
+		long groupId = group.getGroupId();
+
+		if (!descriptiveNames.containsKey(groupId)) {
+			descriptiveNames.put(groupId, _getDescriptiveName(group));
+		}
+
+		return descriptiveNames.get(groupId);
+	}
+
 	private String _getDescriptiveName(Group group) {
 		try {
 			return group.getDescriptiveName();
@@ -80,8 +93,11 @@ public class SiteDataListProvider implements DataListProvider {
 		}
 	}
 
-	private String _getPath(Group group, Map<Long, Group> groupsById) {
-		String path = _getDescriptiveName(group);
+	private String _getPath(
+		Group group, Map<Long, Group> groupsById,
+		Map<Long, String> descriptiveNames) {
+
+		String path = _getDescriptiveName(group, descriptiveNames);
 
 		while (group.getParentGroupId() !=
 					GroupConstants.DEFAULT_PARENT_GROUP_ID) {
@@ -92,7 +108,7 @@ public class SiteDataListProvider implements DataListProvider {
 				return null;
 			}
 
-			path = _getDescriptiveName(group) + " / " + path;
+			path = _getDescriptiveName(group, descriptiveNames) + " / " + path;
 		}
 
 		return path;
