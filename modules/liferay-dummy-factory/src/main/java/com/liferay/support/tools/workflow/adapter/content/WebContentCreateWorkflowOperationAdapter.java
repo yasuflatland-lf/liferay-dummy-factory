@@ -1,5 +1,6 @@
 package com.liferay.support.tools.workflow.adapter.content;
 
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.WebContentCreator;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
@@ -25,8 +26,9 @@ public class WebContentCreateWorkflowOperationAdapter
 	}
 
 	WebContentCreateWorkflowOperationAdapter(
-		WebContentCreator webContentCreator) {
+		Portal portal, WebContentCreator webContentCreator) {
 
+		_portal = portal;
 		_webContentCreator = webContentCreator;
 	}
 
@@ -37,7 +39,7 @@ public class WebContentCreateWorkflowOperationAdapter
 		throws Throwable {
 
 		WebContentCreateRequest request = WebContentCreateRequest.from(
-			workflowExecutionContext, parameters(parameters));
+			workflowExecutionContext, parameters(parameters), _portal);
 
 		BatchResult<WebContentPerSiteResult> result = _webContentCreator.create(
 			request.userId(), request.batchSpec(), progressCallback());
@@ -64,6 +66,9 @@ public class WebContentCreateWorkflowOperationAdapter
 	public String operationName() {
 		return "webContent.create";
 	}
+
+	@Reference
+	private Portal _portal;
 
 	@Reference
 	private WebContentCreator _webContentCreator;
