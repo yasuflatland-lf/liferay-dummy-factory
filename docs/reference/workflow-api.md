@@ -13,7 +13,7 @@ The JAX-RS application at `/o/ldf-workflow` that runs multi-step workflows. This
 | `POST /o/ldf-workflow/operations/{operation}` | Run one operation with literal parameters — see [per-operation tools](#per-operation-tools) |
 | `GET /o/ldf-workflow/openapi.json` | OpenAPI 3.1.0 document, JSON only — see [MCP tool set](#mcp-tool-set) |
 
-Registration uses the OSGi JAX-RS whiteboard: `osgi.jaxrs.application.base=/o/ldf-workflow`, `osgi.jaxrs.name=ldf-workflow`, and `osgi.jaxrs.application.select=(osgi.jaxrs.name=ldf-workflow)` on the resource.
+Registration uses the OSGi JAX-RS whiteboard: `osgi.jaxrs.application.base=/ldf-workflow` (Liferay serves it under `/o`), `osgi.jaxrs.name=ldf-workflow`, and `osgi.jaxrs.application.select=(osgi.jaxrs.name=ldf-workflow)` on the resource.
 
 ### Authentication
 
@@ -57,7 +57,7 @@ Portlet authorization is described under [Resource commands](../architecture/bac
 
 - `schemaVersion` and `steps` are required; `workflowId` and `input` are optional.
 - Each step requires `id`, `operation` and `idempotencyKey`; `onError` is optional.
-- Each parameter has exactly one of `value` (a literal JSON value) or `from` (a reference). A non-null `value` together with `from` triggers `STEP_PARAMETER_VALUE_AND_FROM`. The server treats `"value": null` alongside `from` as absent, although the published schema rejects that combination. A blank or malformed `from` triggers `STEP_PARAMETER_FROM_INVALID`.
+- Give each parameter exactly one of `value` (a literal JSON value) or `from` (a reference). The published schema rejects a parameter with neither, but the server accepts it as a literal `null`, because it cannot tell it from an explicit `"value": null`, which is supported. A non-null `value` together with `from` triggers `STEP_PARAMETER_VALUE_AND_FROM`. The server treats `"value": null` alongside `from` as absent, although the published schema rejects that combination. A blank or malformed `from` triggers `STEP_PARAMETER_FROM_INVALID`.
 
 ### Reference syntax
 
@@ -74,7 +74,7 @@ On its own, `input` resolves to the whole input object and `steps.<stepId>` reso
 - `<stepId>` contains one or more ASCII letters, digits, `_` or `-`.
 - `<index>` is a zero-based decimal number up to `2147483647`.
 
-Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`, `steps.createSite.data.slug`. A reference may only point to an earlier step.
+Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`. A reference may only point to an earlier step.
 
 ## Execution model
 
