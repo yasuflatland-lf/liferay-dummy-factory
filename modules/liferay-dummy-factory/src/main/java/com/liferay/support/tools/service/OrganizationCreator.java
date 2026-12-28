@@ -25,7 +25,8 @@ public class OrganizationCreator {
 
 		return BatchRunner.run(
 			batchSpec, NamingPolicy.DISPLAY, "organizations",
-			BatchRunner.SkipRule.of(DuplicateOrganizationException.class), progress,
+			BatchRunner.SkipRule.of(DuplicateOrganizationException.class),
+			progress,
 			(name, index) -> _organizationLocalService.addOrganization(
 				userId, parentOrganizationId, name, site));
 	}

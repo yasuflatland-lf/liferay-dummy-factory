@@ -11,7 +11,6 @@ import com.liferay.portal.kernel.exception.LayoutFriendlyURLException;
 import com.liferay.portal.kernel.exception.LayoutNameException;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
-import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
@@ -40,7 +39,7 @@ class CreatorSkipBatchTest {
 	@BeforeEach
 	void setUp() {
 		new TransactionInvokerUtil().setTransactionInvoker(
-			new TransactionInvoker() {
+			new DirectTransactionInvoker() {
 
 				@Override
 				public <T> T invoke(
@@ -50,7 +49,7 @@ class CreatorSkipBatchTest {
 					_events.add("begin");
 
 					try {
-						return callable.call();
+						return super.invoke(config, callable);
 					}
 					finally {
 						_events.add("end");

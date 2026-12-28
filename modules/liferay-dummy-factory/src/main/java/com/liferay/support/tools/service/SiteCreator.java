@@ -61,6 +61,13 @@ public class SiteCreator {
 		serviceContext.setCompanyId(companyId);
 		serviceContext.setUserId(userId);
 
+		long resolvedPublicLayoutSetPrototypeId =
+			(publicLayoutSetPrototypeId > 0) ? publicLayoutSetPrototypeId :
+				siteTemplateId;
+
+		boolean publicEnabled = resolvedPublicLayoutSetPrototypeId != 0;
+		boolean privateEnabled = privateLayoutSetPrototypeId != 0;
+
 		return BatchRunner.run(
 			batchSpec, NamingPolicy.DISPLAY, "sites",
 			BatchRunner.SkipRule.of(
@@ -72,32 +79,22 @@ public class SiteCreator {
 
 				// externalReferenceCode: dummy-factory sites intentionally omit ERC (no idempotency keying).
 				// typeSettings: StringPool.BLANK preserves the platform default group configuration.
-				Group newGroup = _groupLocalService.addGroup(
+				Group group = _groupLocalService.addGroup(
 					null, userId, parentGroupId, null, 0,
 					GroupConstants.DEFAULT_LIVE_GROUP_ID, nameMap,
-					descriptionMap, type, StringPool.BLANK,
-					manualMembership,
+					descriptionMap, type, StringPool.BLANK, manualMembership,
 					GroupConstants.DEFAULT_MEMBERSHIP_RESTRICTION,
 					StringPool.BLANK, true, inheritContent, active,
 					serviceContext);
 
-				long resolvedPublicLayoutSetPrototypeId =
-					(publicLayoutSetPrototypeId > 0) ?
-						publicLayoutSetPrototypeId : siteTemplateId;
-
-				boolean publicEnabled =
-					resolvedPublicLayoutSetPrototypeId != 0;
-				boolean privateEnabled =
-					privateLayoutSetPrototypeId != 0;
-
 				if (publicEnabled || privateEnabled) {
 					_sites.updateLayoutSetPrototypesLinks(
-						newGroup, resolvedPublicLayoutSetPrototypeId,
+						group, resolvedPublicLayoutSetPrototypeId,
 						privateLayoutSetPrototypeId, publicEnabled,
 						privateEnabled);
 				}
 
-				return newGroup;
+				return group;
 			});
 	}
 
