@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.content;
 
 import com.liferay.support.tools.utils.ProgressCallback;
+import com.liferay.support.tools.workflow.WorkflowParameterValues;
 import com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter;
 
 import java.util.Map;

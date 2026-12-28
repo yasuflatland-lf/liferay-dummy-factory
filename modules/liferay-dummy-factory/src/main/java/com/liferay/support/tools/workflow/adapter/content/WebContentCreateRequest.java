@@ -6,6 +6,7 @@ import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchSpec;
 import com.liferay.support.tools.service.WebContentBatchSpec;
+import com.liferay.support.tools.workflow.WorkflowParameterValues;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 
 import java.util.Locale;
@@ -17,16 +18,14 @@ record WebContentCreateRequest(long userId, WebContentBatchSpec batchSpec) {
 			WorkflowParameterValues workflowParameterValues, Portal portal)
 		throws PortalException {
 
-		WorkflowParameterValues.BatchInput batchInput =
-			workflowParameterValues.requireBatchInput();
+		BatchSpec batch = workflowParameterValues.requireBatchInput();
 		long[] groupIds = workflowParameterValues.requirePositiveLongArray(
 			"groupIds");
 
 		return new WebContentCreateRequest(
 			workflowExecutionContext.userId(),
 			new WebContentBatchSpec(
-				new BatchSpec(batchInput.count(), batchInput.baseName()),
-				groupIds,
+				batch, groupIds,
 				workflowParameterValues.optionalLong("folderId", 0L),
 				_resolveLocales(workflowParameterValues, portal, groupIds[0]),
 				workflowParameterValues.optionalBoolean("neverExpire", true),
@@ -54,8 +53,9 @@ record WebContentCreateRequest(long userId, WebContentBatchSpec batchSpec) {
 			return locales;
 		}
 
-		Locale defaultLocale = (portal == null) ? LocaleUtil.getDefault() :
-			portal.getSiteDefaultLocale(groupId);
+		// WebContentCreator writes no body for an empty locales array.
+		// Supply a locale until the Creator resolves the default per site.
+		Locale defaultLocale = portal.getSiteDefaultLocale(groupId);
 
 		return new String[] {LocaleUtil.toLanguageId(defaultLocale)};
 	}

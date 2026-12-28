@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.content;
 
 import com.liferay.support.tools.service.BatchSpec;
+import com.liferay.support.tools.workflow.WorkflowParameterValues;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 
 record DocumentCreateRequest(
@@ -15,12 +16,9 @@ record DocumentCreateRequest(
 		WorkflowExecutionContext workflowExecutionContext,
 		WorkflowParameterValues workflowParameterValues) {
 
-		WorkflowParameterValues.BatchInput batchInput =
-			workflowParameterValues.requireBatchInput();
-
 		return new DocumentCreateRequest(
 			workflowExecutionContext.userId(),
-			new BatchSpec(batchInput.count(), batchInput.baseName()),
+			workflowParameterValues.requireBatchInput(),
 			workflowParameterValues.requirePositiveLong("groupId"),
 			workflowParameterValues.optionalLong("folderId", 0L),
 			workflowParameterValues.optionalString("description", ""),

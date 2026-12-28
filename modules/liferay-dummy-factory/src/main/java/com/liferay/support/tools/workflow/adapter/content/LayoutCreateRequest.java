@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.content;
 
 import com.liferay.support.tools.service.BatchSpec;
+import com.liferay.support.tools.workflow.WorkflowParameterValues;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 
 record LayoutCreateRequest(
@@ -15,12 +16,9 @@ record LayoutCreateRequest(
 		WorkflowExecutionContext workflowExecutionContext,
 		WorkflowParameterValues workflowParameterValues) {
 
-		WorkflowParameterValues.BatchInput batchInput =
-			workflowParameterValues.requireBatchInput();
-
 		return new LayoutCreateRequest(
 			workflowExecutionContext.userId(),
-			new BatchSpec(batchInput.count(), batchInput.baseName()),
+			workflowParameterValues.requireBatchInput(),
 			workflowParameterValues.requirePositiveLong("groupId"),
 			workflowParameterValues.optionalString("type", "portlet"),
 			workflowParameterValues.optionalBoolean("privateLayout", false),
