@@ -121,7 +121,7 @@ public class DocumentCreator {
 		}
 
 		for (String name : fileNames) {
-			if ((name == null) || name.isEmpty()) {
+			if ((name == null) || name.isBlank()) {
 				continue;
 			}
 
@@ -132,10 +132,8 @@ public class DocumentCreator {
 						LDFPortletKeys.DOCUMENT_TEMP_FOLDER_NAME, name));
 			}
 			catch (Exception e) {
-				_log.warn(
-					"Temp file '" + name + "' could not be loaded: " +
-						e.getMessage(),
-					e);
+				throw new IllegalArgumentException(
+					"Temp file '" + name + "' could not be loaded", e);
 			}
 		}
 

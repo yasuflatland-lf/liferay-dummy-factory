@@ -43,6 +43,40 @@ class DocumentCreatorTest {
 	}
 
 	@Test
+	void missingUploadPreservesOtherUploadsAndRejectsBatch() {
+		IllegalArgumentException exception = Assertions.assertThrows(
+			IllegalArgumentException.class,
+			() -> _create(2, "template.pdf", "missing.pdf"));
+
+		Assertions.assertTrue(exception.getMessage().contains("missing.pdf"));
+		Assertions.assertSame(_missing, exception.getCause());
+		Assertions.assertTrue(_calls.isEmpty());
+		Assertions.assertTrue(_deleted.isEmpty());
+	}
+
+	@Test
+	void blankNamesAreIgnoredAmongUploads() throws Throwable {
+		Assertions.assertTrue(_create(1, "", "template.pdf", " ").success());
+		Assertions.assertEquals(List.of("template.pdf"), _loaded);
+		Assertions.assertEquals("Report 1.pdf", _calls.get(0)[4]);
+	}
+
+	@Test
+	void onlyBlankNamesGenerateTextPlaceholders() throws Throwable {
+		Assertions.assertTrue(_create(2, "", " ").success());
+		Assertions.assertTrue(_loaded.isEmpty());
+		Assertions.assertEquals(2, _calls.size());
+
+		for (int i = 0; i < 2; i++) {
+			Object[] args = _calls.get(i);
+
+			Assertions.assertEquals("Report " + (i + 1) + ".txt", args[4]);
+			Assertions.assertEquals("text/plain", args[5]);
+			Assertions.assertInstanceOf(byte[].class, args[10]);
+		}
+	}
+
+	@Test
 	void portalExceptionSkipsDocumentAndReportsCause() throws Throwable {
 		_failure = new PortalException("quota exceeded");
 
