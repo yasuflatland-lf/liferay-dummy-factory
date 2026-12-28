@@ -4,17 +4,15 @@ import com.liferay.support.tools.it.util.PlaywrightLifecycle
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.Response
+
+import groovy.json.JsonSlurper
 
 import spock.lang.Shared
 import spock.lang.Stepwise
 
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
-
 @Stepwise
 class RoleFunctionalSpec extends BaseLiferaySpec {
-
-	private static final Logger log = LoggerFactory.getLogger(RoleFunctionalSpec)
 
 	private static final String BASE_ROLE_NAME = 'ITTestRole'
 	private static final int ROLE_COUNT = 3
@@ -31,24 +29,9 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 	}
 
 	def cleanupSpec() {
-		(1..ROLE_COUNT).each { i ->
-			try {
-				def role = jsonwsGet(
-					"role/get-role/company-id/${companyId}" +
-					"/name/${BASE_ROLE_NAME}%20${i}") as Map
-
-				if (role?.roleId != null) {
-					jsonwsPost(
-						'role/delete-role',
-						['roleId': role.roleId as Long])
-				}
-			}
-			catch (Exception e) {
-				log.warn('Failed to clean up role {}: {}', "${BASE_ROLE_NAME} ${i}", e.message)
-			}
-		}
-
-		pw?.close()
+		cleanupAll(createdRoleIds, { id ->
+			jsonwsPost('role/delete-role', ['roleId': id])
+		}, { -> pw?.close() })
 	}
 
 	def 'Login to Liferay as admin'() {
@@ -80,9 +63,34 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 		page.locator('[data-testid="roles-base-name-input"]').fill(BASE_ROLE_NAME)
 
 		and: 'click Run button'
-		page.locator('[data-testid="roles-submit"]').click()
+		Response response = page.waitForResponse(
+			{ Response r -> r.url().contains('p_p_resource_id=%2Fldf%2Frole') },
+			new Page.WaitForResponseOptions().setTimeout(30_000),
+			{ -> page.locator('[data-testid="roles-submit"]').click() })
+		Map result = new JsonSlurper().parseText(response.text()) as Map
 
-		then: 'success alert appears'
+		result.items?.each { item ->
+			if (item.roleId != null) {
+				createdRoleIds << (item.roleId as Long)
+			}
+		}
+
+		then: 'the response reports the batch outcome'
+		assert result.error == null : "Role creation failed: ${result}"
+		result.containsKey('success')
+		result.containsKey('count')
+		result.containsKey('requested')
+		result.containsKey('skipped')
+		result.containsKey('items')
+		!result.containsKey('error')
+		result.success == true
+		result.count == ROLE_COUNT
+		result.requested == ROLE_COUNT
+		result.skipped == 0
+		result.items.size() == ROLE_COUNT
+		createdRoleIds.size() == ROLE_COUNT
+
+		and: 'success alert appears'
 		page.locator('[data-testid="roles-result"].alert-success').waitFor(
 			new Locator.WaitForOptions().setTimeout(30_000)
 		)
@@ -90,6 +98,9 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 	}
 
 	def 'Created roles are visible via JSONWS RoleService'() {
+		given:
+		assert createdRoleIds.size() == ROLE_COUNT : 'The UI must create the roles first'
+
 		when: 'look up each expected role by name'
 		def roles = (1..ROLE_COUNT).collect { i ->
 			jsonwsGet(
@@ -97,18 +108,21 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 				"/name/${BASE_ROLE_NAME}%20${i}") as Map
 		}
 
-		createdRoleIds.addAll(roles.collect { it.roleId as Long })
-
 		then: 'all created roles exist with expected names'
 		roles.every { it?.roleId != null }
+		roles.collect { it.roleId as Long } == createdRoleIds
 		roles.collect { it.name as String } ==
 			(1..ROLE_COUNT).collect { "${BASE_ROLE_NAME} ${it}" as String }
 	}
 
 	def 'Test roles are cleaned up via JSONWS RoleService'() {
+		given:
+		assert createdRoleIds.size() == ROLE_COUNT : 'The UI must create the roles first'
+
 		when:
-		createdRoleIds.each { id ->
+		createdRoleIds.toList().each { id ->
 			jsonwsPost('role/delete-role', ['roleId': id])
+			createdRoleIds.removeElement(id)
 		}
 
 		and: 'look up each role again'
