@@ -21,11 +21,15 @@ import com.liferay.support.tools.service.usecase.UserItemResult;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -64,6 +68,49 @@ class ResourceCommandInputTest {
 				new CompanyResourceCommand(), "_companyCreator", creator, data,
 				error),
 			() -> _assertWcmRejected(_data().put("count", count), error));
+	}
+
+	@ParameterizedTest
+	@MethodSource("_malformedIntegers")
+	void wcmRejectsMalformedIntegers(String key, String value) throws Exception {
+		_assertWcmRejected(_data().put(key, value), key + " must be an integer");
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {"  "})
+	void wcmDefaultsMissingOrBlankIntegers(String value) throws Exception {
+		JSONObject data = _data();
+
+		if (value != null) {
+			for (String key : _INTEGER_KEYS) {
+				data.put(key, value);
+			}
+		}
+
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(
+				spec -> {
+					assertEquals(WebContentMode.SIMPLE, spec.mode());
+					assertEquals(5, spec.titleWords());
+					assertEquals(3, spec.totalParagraphs());
+					assertEquals(3, spec.randomAmount());
+				}),
+			data);
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"0, baseArticle, '  ', baseArticle is required when createContentsType is 0",
+		"1, titleWords, 0, titleWords must be greater than 0"
+	})
+	void wcmRejectsInvalidModeInput(
+			int mode, String key, String value, String error)
+		throws Exception {
+
+		_assertWcmRejected(
+			_data().put("createContentsType", mode).put(key, value), error);
 	}
 
 	@Test
@@ -261,6 +308,12 @@ class ResourceCommandInputTest {
 			"locales entries must be non-blank strings");
 	}
 
+	private static Stream<Arguments> _malformedIntegers() {
+		return _INTEGER_KEYS.stream().flatMap(
+			key -> Stream.of("abc", "1.5", "2147483648").map(
+				value -> Arguments.of(key, value)));
+	}
+
 	private void _assertUploadedFiles(JSONObject data, String... expected)
 		throws Exception {
 
@@ -296,6 +349,7 @@ class ResourceCommandInputTest {
 	private JSONObject _data() {
 		JSONObject data = TestJsonObjects.object();
 
+		data.put("baseArticle", "body");
 		data.put("baseName", "test");
 		data.put("count", "1");
 		data.put("groupIds", "20");
@@ -315,6 +369,9 @@ class ResourceCommandInputTest {
 
 		};
 	}
+
+	private static final List<String> _INTEGER_KEYS = List.of(
+		"createContentsType", "titleWords", "totalParagraphs", "randomAmount");
 
 	private final ResourceCommandTestSupport _support =
 		new ResourceCommandTestSupport();

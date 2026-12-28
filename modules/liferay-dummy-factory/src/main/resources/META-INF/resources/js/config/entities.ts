@@ -720,7 +720,7 @@ const WCM_CONFIG: EntityFormConfig = {
 			defaultValue: '',
 			label: 'article-content',
 			name: 'baseArticle',
-			required: false,
+			required: true,
 			type: 'textarea',
 			visibleWhen: {field: 'createContentsType', value: '0'},
 		},
@@ -730,6 +730,13 @@ const WCM_CONFIG: EntityFormConfig = {
 			name: 'titleWords',
 			required: false,
 			type: 'number',
+			validators: [
+				{
+					message: 'value-must-be-greater-than-0',
+					type: 'min',
+					value: 1,
+				},
+			],
 			visibleWhen: {field: 'createContentsType', value: '1'},
 		},
 		{
@@ -738,6 +745,13 @@ const WCM_CONFIG: EntityFormConfig = {
 			name: 'totalParagraphs',
 			required: false,
 			type: 'number',
+			validators: [
+				{
+					message: 'value-must-be-greater-than-0',
+					type: 'min',
+					value: 1,
+				},
+			],
 			visibleWhen: {field: 'createContentsType', value: '1'},
 		},
 		{
