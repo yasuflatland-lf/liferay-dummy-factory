@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class CompanyCreateWorkflowOperationAdapterTest {
 
 	@Test
-	void executeSetsSkippedForPartialResults() throws Throwable {
+	void executePreservesZeroSkipsWhenSecondCompanyFails() throws Throwable {
 		CompanyCreateWorkflowOperationAdapter adapter =
 			new CompanyCreateWorkflowOperationAdapter(
 				new CompanyCreator() {
@@ -33,8 +33,8 @@ class CompanyCreateWorkflowOperationAdapterTest {
 							_company(101L, "1-company"));
 
 						return BatchResult.failure(
-							count, companies, count - companies.size(),
-							"Only 1 of 2 companies were created.");
+							count, companies, 0,
+							"Created 1 of 2 companies; '2-company' failed: boom");
 					}
 
 				});
@@ -48,10 +48,11 @@ class CompanyCreateWorkflowOperationAdapterTest {
 
 		assertEquals(2, result.requested());
 		assertEquals(1, result.count());
-		assertEquals(1, result.skipped());
+		assertEquals(0, result.skipped());
 		assertFalse(result.success());
 		assertEquals(
-			"Only 1 of 2 companies were created.", result.error());
+			"Created 1 of 2 companies; '2-company' failed: boom",
+			result.error());
 		assertEquals(
 			Map.of("companyId", 101L, "webId", "1-company"),
 			result.items().get(0));
