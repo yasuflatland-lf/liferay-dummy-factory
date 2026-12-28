@@ -189,17 +189,18 @@ describe('EntityForm submission', () => {
 			createContentsType: '2',
 			ddmStructureId: '31',
 			ddmTemplateId: '41',
+			locales: [],
 		});
 	});
 
-	it('keeps locale ids as CSV and sends numeric site ids', async () => {
+	it('sends arrays of language ids and numeric site ids', async () => {
 		const form = await webContent();
 		await select('wcm-locales-select', 'en_US', 'ja_JP');
 		form.submit();
 		await form.result();
 		expect(form.data()).toMatchObject({
 			groupIds: [11, 12],
-			locales: 'en_US,ja_JP',
+			locales: ['en_US', 'ja_JP'],
 		});
 	});
 
@@ -301,9 +302,9 @@ describe('EntityForm submission', () => {
 
 const listId = 'doc-uploaded-files-file-uploaded-list';
 
-function chooseFile(name: string) {
+function chooseFiles(...names: string[]) {
 	fireEvent.change(screen.getByTestId('doc-uploaded-files-file-input'), {
-		target: {files: [new File(['text'], name)]},
+		target: {files: names.map((name) => new File(['text'], name))},
 	});
 }
 
@@ -315,7 +316,7 @@ async function documents() {
 
 async function withTemplate() {
 	const form = await documents();
-	chooseFile('old.txt');
+	chooseFiles('old.txt');
 	expect((await screen.findByTestId(listId)).textContent).toContain(
 		'old.txt'
 	);
@@ -337,13 +338,25 @@ describe('document submissions', () => {
 			form.action.mockResolvedValueOnce(Response.json(response));
 			form.submit();
 			await form.result();
-			expect(form.data().uploadedFiles).toBe('old.txt');
+			expect(form.data().uploadedFiles).toEqual(['old.txt']);
 			expect.soft(screen.queryByTestId(listId)).toBeNull();
 			form.submit();
 			await form.result();
-			expect(form.data(1).uploadedFiles).toBe('');
+			expect(form.data(1).uploadedFiles).toEqual([]);
 		}
 	);
+
+	it('posts both file names intact and drops both after success', async () => {
+		const form = await documents();
+		chooseFiles('a,b.txt', 'c.pdf');
+		await waitFor(() =>
+			expect(screen.getByTestId(listId).textContent).toContain('c.pdf')
+		);
+		form.submit();
+		await form.result();
+		expect(form.data().uploadedFiles).toEqual(['a,b.txt', 'c.pdf']);
+		expect(screen.queryByTestId(listId)).toBeNull();
+	});
 
 	it('keeps files on a plain error', async () => {
 		const form = await withTemplate();
@@ -360,8 +373,8 @@ describe('document submissions', () => {
 		const batch = Promise.withResolvers<Response>();
 		form.action.mockReturnValueOnce(batch.promise);
 		form.submit();
-		expect(form.data().uploadedFiles).toBe('old.txt');
-		chooseFile('new.txt');
+		expect(form.data().uploadedFiles).toEqual(['old.txt']);
+		chooseFiles('new.txt');
 		await waitFor(() =>
 			expect(screen.getByTestId(listId).textContent).toContain('new.txt')
 		);
@@ -378,7 +391,7 @@ describe('document submissions', () => {
 			const pending = Promise.withResolvers<Response>();
 			form.upload.mockReturnValueOnce(pending.promise);
 			expect(form.button.disabled).toBe(false);
-			chooseFile('file.txt');
+			chooseFiles('file.txt');
 			expect.soft(form.button.disabled).toBe(true);
 			await act(async () =>
 				pending.resolve(Response.json({fileName: 'file.txt', success}))
@@ -391,7 +404,7 @@ describe('document submissions', () => {
 		const form = await documents();
 		const pending = Promise.withResolvers<Response>();
 		form.upload.mockReturnValueOnce(pending.promise);
-		chooseFile('file.txt');
+		chooseFiles('file.txt');
 		expect(form.button.disabled).toBe(true);
 		await select('doc-group-id-select', '12');
 		expect(form.button.disabled).toBe(false);
@@ -401,7 +414,7 @@ describe('document submissions', () => {
 		const form = await documents();
 		const pending = Promise.withResolvers<Response>();
 		form.upload.mockReturnValueOnce(pending.promise);
-		chooseFile('file.txt');
+		chooseFiles('file.txt');
 		expect(form.upload).toHaveBeenCalledOnce();
 		await select('doc-group-id-select', '12');
 		await act(async () =>

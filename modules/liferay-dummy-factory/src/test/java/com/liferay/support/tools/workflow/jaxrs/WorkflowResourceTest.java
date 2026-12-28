@@ -30,9 +30,14 @@ import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 import com.liferay.support.tools.workflow.spi.WorkflowOperationAdapter;
 import com.liferay.support.tools.workflow.spi.WorkflowStepResult;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -122,7 +127,7 @@ class WorkflowResourceTest {
 	}
 
 	@Test
-	void planAcceptsSchemaVersion10() {
+	void planReportsOnlyUnknownOperationForStepWithParameters() {
 		WorkflowResource workflowResource = new WorkflowResource();
 
 		WorkflowRequestDto request = new WorkflowRequestDto(
@@ -135,15 +140,32 @@ class WorkflowResourceTest {
 						new WorkflowParameterDto("baseName", "Demo", null)),
 					null)));
 
-		List<String> errorCodes = workflowResource.plan(
-			request
-		).errors(
-		).stream(
-		).map(
-			error -> error.code()
-		).toList();
+		assertEquals(
+			List.of(
+				new WorkflowValidationErrorDto(
+					"UNKNOWN_OPERATION", "/steps/0/operation",
+					"Unknown workflow operation: unknown.operation")),
+			workflowResource.plan(request).errors());
+	}
 
-		assertEquals(false, errorCodes.contains("SCHEMA_VERSION_UNSUPPORTED"));
+	@ParameterizedTest
+	@MethodSource("_workflowSamples")
+	void planAcceptsBundledSample(Path sample) throws IOException {
+		WorkflowRequestDto request = _readSample(sample);
+		WorkflowResource resource = new WorkflowResource();
+
+		List<String> operations = request.steps().stream(
+		).map(
+			WorkflowStepDto::operation
+		).distinct().toList();
+
+		for (String operation : operations) {
+			if (WorkflowOpenAPIDocumentBuilder.operationIdOf(operation) != null) {
+				resource.bindSpiWorkflowOperationAdapter(new StubAdapter(operation));
+			}
+		}
+
+		assertEquals(List.of(), resource.plan(request).errors());
 	}
 
 	@Test
@@ -281,11 +303,49 @@ class WorkflowResourceTest {
 	void planRejectsInvalidParameters(
 		WorkflowParameterDto parameter, List<WorkflowValidationErrorDto> expectedErrors) {
 
-		WorkflowResource resource = _resource(_success(), null);
+		List<Map<String, Object>> calls = new ArrayList<>();
+		WorkflowResource resource = _resource(_success(), null, calls);
 		WorkflowPlanResponseDto response = resource.plan(_request(parameter));
 
 		assertEquals(expectedErrors, response.errors());
 		assertNull(response.plan());
+		assertEquals(List.of(), calls);
+	}
+
+	@Test
+	void planReportsRequestShapeErrorsBeforeWorkflowErrors() {
+		WorkflowResource resource = _resource(_success(), null);
+		WorkflowStepDto first = new WorkflowStepDto(
+			"step-1", "unknown.operation", "idem-1", List.of(), null);
+		WorkflowStepDto second = _request(
+			new WorkflowParameterDto("descripton", "Literal", null)
+		).steps().get(1);
+
+		WorkflowPlanResponseDto response = resource.plan(
+			new WorkflowRequestDto("1.0", "wf-1", Map.of(), List.of(first, second)));
+
+		assertEquals(
+			List.of(
+				new WorkflowValidationErrorDto(
+					"UNKNOWN_PARAMETER", "/steps/1/params/2/name",
+					"Unknown parameter: descripton")),
+			response.errors());
+		assertNull(response.plan());
+
+		WorkflowStepDto corrected = new WorkflowStepDto(
+			second.id(), second.operation(), second.idempotencyKey(),
+			second.params().subList(0, 2), second.onError());
+
+		response = resource.plan(
+			new WorkflowRequestDto("1.0", "wf-1", Map.of(), List.of(first, corrected)));
+
+		assertEquals(
+			List.of(
+				new WorkflowValidationErrorDto(
+					"UNKNOWN_OPERATION", "/steps/0/operation",
+					"Unknown workflow operation: unknown.operation")),
+			response.errors());
+		assertNotNull(response.plan());
 	}
 
 	@ParameterizedTest
@@ -748,6 +808,12 @@ class WorkflowResourceTest {
 			Arguments.of(
 				new WorkflowParameterDto("  ", 1, null), List.of(missingName)),
 			Arguments.of(
+				new WorkflowParameterDto("descripton", "Literal", null),
+				List.of(
+					new WorkflowValidationErrorDto(
+						"UNKNOWN_PARAMETER", "/steps/1/params/2/name",
+						"Unknown parameter: descripton"))),
+			Arguments.of(
 				new WorkflowParameterDto("description", "Literal", "input.description"),
 				List.of(both)),
 			Arguments.of(
@@ -773,6 +839,25 @@ class WorkflowResourceTest {
 		return Stream.of(
 			Arguments.of("input.description", "From input"),
 			Arguments.of("steps.step-1.items[0].roleId", 1L));
+	}
+
+	private static List<Path> _workflowSamples() throws IOException {
+		Path directory = Path.of(
+			"../..", "integration-test/src/test/resources/workflow-samples");
+
+		try (Stream<Path> files = Files.list(directory)) {
+			List<Path> samples = files.filter(
+				path -> Files.isRegularFile(path) && path.toString().endsWith(".json")
+			).sorted().toList();
+
+			assertTrue(!samples.isEmpty(), "No workflow samples in " + directory);
+
+			return samples;
+		}
+	}
+
+	private static WorkflowRequestDto _readSample(Path sample) throws IOException {
+		return new ObjectMapper().readValue(sample.toFile(), WorkflowRequestDto.class);
 	}
 
 	private static boolean _parsesAsStepId(String id) {
@@ -953,6 +1038,17 @@ class WorkflowResourceTest {
 		Map<?, ?> schema = (Map<?, ?>)document.get("schema");
 
 		return (Map<?, ?>)_property(schema, "steps").get("items");
+	}
+
+	private record StubAdapter(String operationName) implements WorkflowOperationAdapter {
+
+		@Override
+		public WorkflowStepResult execute(
+			WorkflowExecutionContext context, Map<String, Object> parameters) {
+
+			throw new AssertionError("Planning must not execute " + operationName);
+		}
+
 	}
 
 	private static class RoleAdapter implements WorkflowOperationAdapter {
