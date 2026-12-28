@@ -5,14 +5,13 @@ import com.liferay.support.tools.it.util.PlaywrightLifecycle
 
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.Response
 
 import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 
 import spock.lang.Shared
 import spock.lang.Stepwise
-
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
 
 /**
  * Contract: each iteration of a batch create runs in its own transaction.
@@ -23,10 +22,8 @@ import org.slf4j.LoggerFactory
 @Stepwise
 class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 
-	private static final Logger log = LoggerFactory.getLogger(
-		TransactionalBatchFailureSpec)
-
-	private static final String BASE_ORG_NAME = 'TxBatchOrg'
+	private static final String RUN_SUFFIX = String.valueOf(System.currentTimeMillis())
+	private static final String BASE_ORG_NAME = "TxBatchOrg${RUN_SUFFIX}"
 	private static final int ORG_COUNT = 3
 
 	@Shared
@@ -44,32 +41,15 @@ class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 	}
 
 	def cleanupSpec() {
-		createdOrganizationIds.each { id ->
-			try {
-				jsonwsPost(
-					'organization/delete-organization',
-					['organizationId': id])
-			}
-			catch (Exception e) {
-				log.warn(
-					'Failed to clean up organization {}: {}', id, e.message)
-			}
+		def ids = createdOrganizationIds.toList()
+
+		if (preExistingOrgId != null) {
+			ids << preExistingOrgId
 		}
 
-		if (preExistingOrgId) {
-			try {
-				jsonwsPost(
-					'organization/delete-organization',
-					['organizationId': preExistingOrgId])
-			}
-			catch (Exception e) {
-				log.warn(
-					'Failed to clean up pre-existing organization {}: {}',
-					preExistingOrgId, e.message)
-			}
-		}
-
-		pw?.close()
+		cleanupAll(ids, { id ->
+			jsonwsPost('organization/delete-organization', ['organizationId': id])
+		}, { -> pw?.close() })
 	}
 
 	def 'Login to Liferay as admin'() {
@@ -87,9 +67,6 @@ class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 			JsonOutput.toJson([name: collidingName])
 		)
 		preExistingOrgId = orgResult.id as Long
-		log.info(
-			'Pre-created colliding organization: id={}, name={}',
-			preExistingOrgId, orgResult.name)
 
 		then:
 		preExistingOrgId != null
@@ -98,6 +75,7 @@ class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 
 	def 'Batch of 3 organizations runs through a mid-batch collision'() {
 		given:
+		assert preExistingOrgId : 'The preceding feature must create the collision'
 		Page page = pw.page
 
 		when: 'navigate to the dummy factory portlet'
@@ -119,15 +97,47 @@ class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 		page.locator('[data-testid="org-base-name-input"]').fill(BASE_ORG_NAME)
 
 		and: 'submit the batch'
-		page.locator('[data-testid="org-submit"]').click()
+		Response response = page.waitForResponse(
+			{ Response r -> r.url().contains('p_p_resource_id=%2Fldf%2Forg') },
+			new Page.WaitForResponseOptions().setTimeout(30_000),
+			{ -> page.locator('[data-testid="org-submit"]').click() })
+		Map result = new JsonSlurper().parseText(response.text()) as Map
 
-		then: 'partial rollback yields an alert-danger (iteration 2 collides)'
+		result.items?.each { item ->
+			if (item.organizationId != null) {
+				createdOrganizationIds << (item.organizationId as Long)
+			}
+		}
+
+		then: 'the response reports the batch outcome'
+		result.containsKey('success')
+		result.containsKey('count')
+		result.containsKey('requested')
+		result.containsKey('skipped')
+		result.containsKey('items')
+		result.containsKey('error')
+		result.success == false
+		result.count == 2
+		result.requested == ORG_COUNT
+		result.skipped == 1
+		result.error instanceof String
+		!result.error.isBlank()
+		result.items*.name == [1, 3].collect { "${BASE_ORG_NAME} ${it}" as String }
+		createdOrganizationIds.size() == 2
+		!createdOrganizationIds.contains(preExistingOrgId)
+
+		and: 'partial rollback yields an alert-danger (iteration 2 collides)'
 		page.locator('[data-testid="org-result"].alert-danger').waitFor(
 			new Locator.WaitForOptions().setTimeout(30_000)
 		)
 	}
 
 	def 'Iteration 1 committed independently of iteration 2 rollback'() {
+		given:
+		assert preExistingOrgId && createdOrganizationIds.size() == 2 :
+			'The preceding features must create all three organizations'
+		List<String> names = (1..ORG_COUNT).collect { "${BASE_ORG_NAME} ${it}" as String }
+
 		when: 'query organizations via JSONWS'
 		def orgs = jsonwsGet(
 			"organization/get-organizations/company-id/${companyId}" +
@@ -137,36 +147,12 @@ class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 		orgs != null
 
 		when:
-		def matchingItems = orgs.findAll { org ->
-			(org.name as String).startsWith(BASE_ORG_NAME)
-		}
-		def matchingNames = matchingItems.collect { it.name as String }.sort()
+		def matchingItems = orgs.findAll { it.name in names }.sort { it.name }
 
-		def newlyCreated = matchingItems.findAll { org ->
-			(org.organizationId as Long) != preExistingOrgId
-		}
-
-		createdOrganizationIds.addAll(
-			newlyCreated.collect { it.organizationId as Long }
-		)
-
-		log.info('Matching organizations after batch: {}', matchingNames)
-
-		then: 'iteration 1 survived iteration 2 rollback'
-		matchingNames.contains("${BASE_ORG_NAME} 1" as String)
-
-		and: 'iteration 3 committed after iteration 2 rollback'
-		matchingNames.contains("${BASE_ORG_NAME} 3" as String)
-
-		and: 'the pre-existing iteration 2 row is still the original one'
-		def collision = matchingItems.find { org ->
-			(org.name as String) == "${BASE_ORG_NAME} 2"
-		}
-		collision != null
-		(collision.organizationId as Long) == preExistingOrgId
-
-		and: 'exactly two new organizations were committed by the batch'
-		newlyCreated.size() == 2
+		then: 'the two committed rows surround the original collision'
+		matchingItems*.name == names
+		matchingItems.collect { it.organizationId as Long } ==
+			[createdOrganizationIds[0], preExistingOrgId, createdOrganizationIds[1]]
 	}
 
 	def 'Repeating the batch reports all three organizations as skipped'() {
@@ -182,7 +168,9 @@ class TransactionalBatchFailureSpec extends BaseLiferaySpec {
 			parentOrganizationId: 0, site: false
 		])
 		response.items?.each { item ->
-			createdOrganizationIds.add(item.organizationId as Long)
+			if (item.organizationId != null) {
+				createdOrganizationIds << (item.organizationId as Long)
+			}
 		}
 
 		then:
