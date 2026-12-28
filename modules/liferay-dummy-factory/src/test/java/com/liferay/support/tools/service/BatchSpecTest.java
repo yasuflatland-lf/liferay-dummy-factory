@@ -56,6 +56,14 @@ class BatchSpecTest {
 	}
 
 	@Test
+	void blankBaseNameThrows() {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class, () -> new BatchSpec(1, " "));
+
+		assertEquals("baseName is required", exception.getMessage());
+	}
+
+	@Test
 	void maxCountIsAccepted() {
 		BatchSpec spec = new BatchSpec(1000, "a");
 

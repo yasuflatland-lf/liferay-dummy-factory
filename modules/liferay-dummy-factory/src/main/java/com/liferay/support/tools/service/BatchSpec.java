@@ -7,7 +7,7 @@ public record BatchSpec(int count, String baseName) {
 	public BatchSpec {
 		validateCount(count);
 
-		if ((baseName == null) || baseName.isEmpty()) {
+		if ((baseName == null) || baseName.isBlank()) {
 			throw new IllegalArgumentException("baseName is required");
 		}
 	}
