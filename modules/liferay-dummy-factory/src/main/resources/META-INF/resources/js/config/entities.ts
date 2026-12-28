@@ -247,25 +247,7 @@ const PAGES_CONFIG: EntityFormConfig = {
 	actionURL: '/ldf/page',
 	entityType: ENTITY_TYPES.PAGES,
 	fields: [
-		{
-			label: 'number-of-pages',
-			name: 'count',
-			required: true,
-			type: 'number',
-			validators: [
-				{message: 'please-enter-a-valid-number', type: 'digits'},
-				{
-					message: 'value-must-be-greater-than-0',
-					type: 'min',
-					value: 1,
-				},
-				{
-					message: 'count-must-be-at-most-1000',
-					type: 'max',
-					value: MAX_COUNT,
-				},
-			],
-		},
+		createCountField('number-of-pages'),
 		{
 			label: 'base-page-name',
 			name: 'baseName',
@@ -774,25 +756,7 @@ const WCM_CONFIG: EntityFormConfig = {
 	actionURL: '/ldf/wcm',
 	entityType: ENTITY_TYPES.WCM,
 	fields: [
-		{
-			label: 'number-of-articles',
-			name: 'count',
-			required: true,
-			type: 'number',
-			validators: [
-				{message: 'please-enter-a-valid-number', type: 'digits'},
-				{
-					message: 'value-must-be-greater-than-0',
-					type: 'min',
-					value: 1,
-				},
-				{
-					message: 'count-must-be-at-most-1000',
-					type: 'max',
-					value: MAX_COUNT,
-				},
-			],
-		},
+		createCountField('number-of-articles'),
 		{
 			label: 'base-article-title',
 			name: 'baseName',

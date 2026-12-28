@@ -15,7 +15,6 @@ describe('entity count validation', () => {
 	it('covers count fields including Pages and Web Content', () => {
 		const entityTypes = countFields.map(({entityType}) => entityType);
 
-		expect(entityTypes.length).toBeGreaterThan(0);
 		expect(entityTypes).toContain(ENTITY_TYPES.PAGES);
 		expect(entityTypes).toContain(ENTITY_TYPES.WCM);
 	});
