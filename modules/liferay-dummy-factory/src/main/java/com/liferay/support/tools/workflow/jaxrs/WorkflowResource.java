@@ -44,7 +44,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.Consumes;
@@ -85,8 +84,7 @@ public class WorkflowResource {
 
 	private static final String _COMPANY_CREATE = "company.create";
 
-	private static final Pattern _STEP_ID_PATTERN = Pattern.compile(
-		"[A-Za-z0-9_-]+");
+	private static final String _NON_BLANK_PATTERN = "\\S";
 
 	@POST
 	@Path("execute")
@@ -360,15 +358,24 @@ public class WorkflowResource {
 	}
 
 	private List<Map<String, Object>> _referenceSyntax() {
+		String suffix =
+			" Append any number of .<property> and [<index>] segments; " +
+				"an index can only follow a property or another index.";
+
 		return List.of(
 			Map.of(
-				"pattern", "input[.<property>[.<nestedProperty>|[index]>...]]",
-				"example", "input.groupId",
-				"description", "Read a value from workflow input."),
+				"pattern", "input", "example", "input",
+				"description", "Read the whole workflow input."),
 			Map.of(
-				"pattern", "steps.<stepId>[.<property>[.<nestedProperty>|[index]>...]]",
+				"pattern", "steps.<stepId>", "example", "steps.createSite",
+				"description", "Read the whole result of an earlier step."),
+			Map.of(
+				"pattern", "input.<property>", "example", "input.groupId",
+				"description", "Read a value from workflow input." + suffix),
+			Map.of(
+				"pattern", "steps.<stepId>.<property>[<index>]",
 				"example", "steps.createSite.items[0].groupId",
-				"description", "Read a value from an earlier step result."));
+				"description", "Read a value from an earlier step result." + suffix));
 	}
 
 	private Map<String, Object> _schemaDocument(
@@ -377,6 +384,8 @@ public class WorkflowResource {
 		List<String> operations = new ArrayList<>(workflowFunctions.keySet());
 		operations.sort(Comparator.naturalOrder());
 
+		Map<String, String> nonBlankString = Map.of(
+			"type", "string", "pattern", _NON_BLANK_PATTERN);
 		Map<String, Object> parameterSchema = new LinkedHashMap<>();
 
 		parameterSchema.put(
@@ -387,7 +396,7 @@ public class WorkflowResource {
 					"required", List.of("name", "value"),
 					"properties",
 					Map.of(
-						"name", Map.of("type", "string"),
+						"name", nonBlankString,
 						"value", Map.of()),
 					"additionalProperties", false),
 				Map.of(
@@ -395,7 +404,7 @@ public class WorkflowResource {
 					"required", List.of("name", "from"),
 					"properties",
 					Map.of(
-						"name", Map.of("type", "string"),
+						"name", nonBlankString,
 						"from",
 						Map.of(
 							"type", "string",
@@ -429,9 +438,12 @@ public class WorkflowResource {
 						"required", List.of("id", "operation", "idempotencyKey"),
 						"properties",
 						Map.of(
-							"id", Map.of("type", "string"),
+							"id",
+							Map.of(
+								"type", "string",
+								"pattern", WorkflowStepDefinition.STEP_ID_PATTERN.pattern()),
 							"operation", Map.of("type", "string", "enum", operations),
-							"idempotencyKey", Map.of("type", "string"),
+							"idempotencyKey", nonBlankString,
 							"params",
 							Map.of("type", "array", "items", parameterSchema),
 							"onError",
@@ -700,7 +712,10 @@ public class WorkflowResource {
 						"STEP_ID_REQUIRED", "/steps/" + i + "/id",
 						"Step id is required."));
 			}
-			else if (!_STEP_ID_PATTERN.matcher(workflowStepDto.id()).matches()) {
+			else if (!WorkflowStepDefinition.STEP_ID_PATTERN.matcher(
+						workflowStepDto.id()
+					).matches()) {
+
 				errors.add(
 					new WorkflowValidationErrorDto(
 						"STEP_ID_INVALID", "/steps/" + i + "/id",

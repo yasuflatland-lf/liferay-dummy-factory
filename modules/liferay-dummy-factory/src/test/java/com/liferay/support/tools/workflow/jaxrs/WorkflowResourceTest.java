@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactory;
 import com.liferay.portal.kernel.util.Portal;
+import com.liferay.support.tools.workflow.WorkflowErrorPolicy;
 import com.liferay.support.tools.workflow.WorkflowExecutionStatus;
 import com.liferay.support.tools.workflow.WorkflowLiteralValue;
 import com.liferay.support.tools.workflow.WorkflowReferenceParser;
@@ -37,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -181,6 +184,33 @@ class WorkflowResourceTest {
 		assertNull(count.value());
 	}
 
+	@ParameterizedTest
+	@MethodSource("_stepIds")
+	void stepIdGrammarIsConsistent(String id, boolean accepted) {
+		WorkflowResource resource = _resource(_success(), null);
+		WorkflowPlanResponseDto response = resource.plan(
+			_roleRequest(id, Map.of(), 1));
+
+		assertEquals(
+			accepted,
+			response.errors().stream().noneMatch(
+				error -> "/steps/0/id".equals(error.path())));
+
+		if (accepted) {
+			assertEquals(List.of(), response.errors());
+			assertEquals(id, _stepDefinition(id).id());
+		}
+		else {
+			assertThrows(IllegalArgumentException.class, () -> _stepDefinition(id));
+		}
+
+		assertEquals(accepted, _parsesAsStepId(id));
+
+		String pattern = _pattern(_stepSchema(resource.schema()), "id");
+
+		assertEquals(accepted, Pattern.compile(pattern).matcher(id).matches());
+	}
+
 	@Test
 	void planRejectsUnsupportedStepIdCharacters() {
 		WorkflowResource workflowResource = new WorkflowResource();
@@ -266,11 +296,68 @@ class WorkflowResourceTest {
 
 	@Test
 	void schemaUsesParserReferencePattern() {
-		WorkflowResource workflowResource = new WorkflowResource();
+		WorkflowResource resource = new WorkflowResource();
+		Map<?, ?> step = _stepSchema(resource.schema());
 
 		assertEquals(
 			WorkflowReferenceParser.REFERENCE_PATTERN.pattern(),
-			_referencePattern(workflowResource.schema()));
+			_pattern(_parameterSchemas(step).get(1), "from"));
+	}
+
+	@Test
+	void schemaPublishesStepAndParameterPatterns() {
+		WorkflowResource resource = new WorkflowResource();
+		Map<?, ?> step = _stepSchema(resource.schema());
+
+		assertEquals("^[A-Za-z0-9_-]+$", _pattern(step, "id"));
+		assertEquals("\\S", _pattern(step, "idempotencyKey"));
+
+		List<Map<?, ?>> branches = _parameterSchemas(step);
+
+		assertEquals(2, branches.size());
+
+		for (Map<?, ?> branch : branches) {
+			assertEquals("\\S", _pattern(branch, "name"));
+		}
+	}
+
+	@Test
+	void functionsAndSchemaPublishReferenceSyntax() {
+		WorkflowResource resource = _resource(_success(), null);
+		String suffix =
+			" Append any number of .<property> and [<index>] segments; " +
+				"an index can only follow a property or another index.";
+		List<Map<String, String>> expected = List.of(
+			Map.of(
+				"pattern", "input", "example", "input",
+				"description", "Read the whole workflow input."),
+			Map.of(
+				"pattern", "steps.<stepId>", "example", "steps.createSite",
+				"description", "Read the whole result of an earlier step."),
+			Map.of(
+				"pattern", "input.<property>", "example", "input.groupId",
+				"description", "Read a value from workflow input." + suffix),
+			Map.of(
+				"pattern", "steps.<stepId>.<property>[<index>]",
+				"example", "steps.createSite.items[0].groupId",
+				"description", "Read a value from an earlier step result." + suffix));
+
+		WorkflowReferenceParser parser = new WorkflowReferenceParser();
+
+		for (Map<String, Object> document :
+				List.of(resource.functions(), resource.schema())) {
+
+			List<?> syntax = assertInstanceOf(
+				List.class, document.get("referenceSyntax"));
+
+			assertEquals(expected, syntax);
+
+			for (Object entry : syntax) {
+				String example = (String)((Map<?, ?>)entry).get("example");
+
+				assertEquals(example, parser.parse(example).expression());
+			}
+		}
 	}
 
 	@Test
@@ -603,6 +690,33 @@ class WorkflowResourceTest {
 			Arguments.of("steps.step-1.items[0].roleId", 1L));
 	}
 
+	private static boolean _parsesAsStepId(String id) {
+		WorkflowReferenceParser parser = new WorkflowReferenceParser();
+
+		try {
+			return id.equals(parser.parse("steps." + id).stepId());
+		}
+		catch (IllegalArgumentException illegalArgumentException) {
+			return false;
+		}
+	}
+
+	private static WorkflowStepDefinition _stepDefinition(String id) {
+		return new WorkflowStepDefinition(
+			id, "role.create", "idem-1", List.of(), WorkflowErrorPolicy.FAIL_FAST);
+	}
+
+	private static Stream<Arguments> _stepIds() {
+		return Stream.of(
+			Arguments.of("a", true), Arguments.of("step-1", true),
+			Arguments.of("1-a_b", true), Arguments.of("_", true),
+			Arguments.of("-", true), Arguments.of("", false),
+			Arguments.of("  ", false), Arguments.of("bad id", false),
+			Arguments.of("a.b", false), Arguments.of("a[0]", false),
+			Arguments.of("a\n", false), Arguments.of("\u00e9", false),
+			Arguments.of("\u0661", false));
+	}
+
 	private static WorkflowRequestDto _roleRequest(
 		String id, Map<String, Object> input, Integer count) {
 
@@ -731,26 +845,29 @@ class WorkflowResourceTest {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static String _referencePattern(Map<String, Object> schema) {
-		Map<String, Object> schemaDocument = (Map<String, Object>)schema.get(
-			"schema");
-		Map<String, Object> properties = (Map<String, Object>)schemaDocument.get(
-			"properties");
-		Map<String, Object> steps = (Map<String, Object>)properties.get("steps");
-		Map<String, Object> items = (Map<String, Object>)steps.get("items");
-		Map<String, Object> itemProperties = (Map<String, Object>)items.get(
-			"properties");
-		Map<String, Object> params = (Map<String, Object>)itemProperties.get(
-			"params");
-		Map<String, Object> parameterItems = (Map<String, Object>)params.get(
-			"items");
-		List<Map<String, Object>> oneOf = (List<Map<String, Object>>)parameterItems.get(
-			"oneOf");
-		Map<String, Object> fromSchema = (Map<String, Object>)oneOf.get(1).get(
-			"properties");
+	private static List<Map<?, ?>> _parameterSchemas(Map<?, ?> step) {
+		Map<?, ?> items = (Map<?, ?>)_property(step, "params").get("items");
 
-		return (String)((Map<String, Object>)fromSchema.get("from")).get(
-			"pattern");
+		return (List<Map<?, ?>>)items.get("oneOf");
+	}
+
+	private static String _pattern(Map<?, ?> schema, String name) {
+		return assertInstanceOf(
+			String.class, _property(schema, name).get("pattern"),
+			"Missing schema pattern for " + name);
+	}
+
+	private static Map<?, ?> _property(Map<?, ?> schema, String name) {
+		Map<?, ?> properties = (Map<?, ?>)schema.get("properties");
+
+		return assertInstanceOf(
+			Map.class, properties.get(name), "Missing schema property " + name);
+	}
+
+	private static Map<?, ?> _stepSchema(Map<String, Object> document) {
+		Map<?, ?> schema = (Map<?, ?>)document.get("schema");
+
+		return (Map<?, ?>)_property(schema, "steps").get("items");
 	}
 
 	private static class RoleAdapter implements WorkflowOperationAdapter {
