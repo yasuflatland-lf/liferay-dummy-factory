@@ -1,15 +1,11 @@
 package com.liferay.support.tools.workflow.spi;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public final class WorkflowStepResultUtil {
-
-	private WorkflowStepResultUtil() {
-	}
 
 	public static List<Map<String, Object>> copyItems(
 		List<Map<String, Object>> items) {
@@ -18,13 +14,10 @@ public final class WorkflowStepResultUtil {
 			return List.of();
 		}
 
-		List<Map<String, Object>> safeItems = new ArrayList<>(items.size());
-
-		for (Map<String, Object> item : items) {
-			safeItems.add(copyMap(item));
-		}
-
-		return List.copyOf(safeItems);
+		return items.stream(
+		).map(
+			WorkflowStepResultUtil::copyMap
+		).toList();
 	}
 
 	public static Map<String, Object> copyMap(Map<String, Object> values) {
@@ -41,6 +34,9 @@ public final class WorkflowStepResultUtil {
 		}
 
 		return error;
+	}
+
+	private WorkflowStepResultUtil() {
 	}
 
 }

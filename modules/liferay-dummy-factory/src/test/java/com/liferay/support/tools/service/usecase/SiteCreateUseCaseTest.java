@@ -211,9 +211,7 @@ class SiteCreateUseCaseTest {
 			ProgressCallback.NOOP);
 	}
 
-	private static SiteCreator _stubSiteCreator(
-		BatchResult<Group> result) {
-
+	private static SiteCreator _stubSiteCreator(BatchResult<Group> result) {
 		return new SiteCreator() {
 
 			@Override
