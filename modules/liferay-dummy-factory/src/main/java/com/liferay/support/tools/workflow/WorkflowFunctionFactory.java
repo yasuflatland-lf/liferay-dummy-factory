@@ -46,8 +46,8 @@ public class WorkflowFunctionFactory {
 		try {
 			return throwingWorkflowStepResultSupplier.get();
 		}
-		catch (Exception exception) {
-			throw exception;
+		catch (Exception | Error e) {
+			throw e;
 		}
 		catch (Throwable throwable) {
 			throw new Exception(throwable);
@@ -82,9 +82,8 @@ public class WorkflowFunctionFactory {
 		com.liferay.support.tools.workflow.spi.WorkflowStepResult result) {
 
 		return new WorkflowStepResult(
-			result.success(), (int)result.requested(), (int)result.count(),
-			(int)result.skipped(), result.error(), result.items(),
-			result.data());
+			result.success(), result.requested(), result.count(),
+			result.skipped(), result.error(), result.items(), result.data());
 	}
 
 	private static long _userId(WorkflowStepExecutionRequest request) {

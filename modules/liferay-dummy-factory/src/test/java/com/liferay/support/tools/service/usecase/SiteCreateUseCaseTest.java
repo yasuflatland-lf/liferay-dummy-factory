@@ -35,7 +35,7 @@ class SiteCreateUseCaseTest {
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
-			_stubSiteCreator(List.of(mockGroup), 1));
+			_stubSiteCreator(BatchResult.success(1, List.of(mockGroup), 0)));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 1);
 
@@ -53,7 +53,7 @@ class SiteCreateUseCaseTest {
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),
-			_stubSiteCreator(List.of(mockGroup), 1));
+			_stubSiteCreator(BatchResult.success(1, List.of(mockGroup), 0)));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 1);
 
@@ -74,7 +74,7 @@ class SiteCreateUseCaseTest {
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
-			_stubSiteCreator(List.of(mockGroup), 1));
+			_stubSiteCreator(BatchResult.success(1, List.of(mockGroup), 0)));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 1);
 
@@ -91,7 +91,7 @@ class SiteCreateUseCaseTest {
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),
-			_stubSiteCreator(List.of(mockGroup), 1));
+			_stubSiteCreator(BatchResult.success(1, List.of(mockGroup), 0)));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 1);
 
@@ -120,7 +120,8 @@ class SiteCreateUseCaseTest {
 				});
 
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
-			throwingService, _stubSiteCreator(List.of(mockGroup), 1));
+			throwingService,
+			_stubSiteCreator(BatchResult.success(1, List.of(mockGroup), 0)));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 1);
 
@@ -132,22 +133,38 @@ class SiteCreateUseCaseTest {
 	}
 
 	@Test
-	void createPropagatesFailureWhenCreatorFails() throws Throwable {
-		Group mockGroup = _group(201L, "Test Site 1", false, 0L);
-
+	void createPreservesSkippedSites() throws Throwable {
+		String error = "Created 1 of 2 sites; 1 skipped (last: duplicate).";
+		Group group = _group(201L, "testsite 1", false, 0L);
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),
-			_failingSiteCreator(
-				List.of(mockGroup), 2,
-				"Created 1 of 2 sites; 1 skipped (last: duplicate)."));
+			_stubSiteCreator(BatchResult.failure(2, List.of(group), 1, error)));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 2);
 
 		assertFalse(result.success());
 		assertEquals(2, result.requested());
+		assertEquals(1, result.count());
 		assertEquals(1, result.skipped());
-		assertEquals(
-			"Created 1 of 2 sites; 1 skipped (last: duplicate).", result.error());
+		assertEquals(error, result.error());
+		assertEquals(1, result.items().size());
+	}
+
+	@Test
+	void createPreservesStoppedBatch() throws Throwable {
+		String error = "Created 1 of 3 sites; 'testsite 2' failed: boom";
+		Group group = _group(201L, "testsite 1", false, 0L);
+		SiteCreateUseCase useCase = new SiteCreateUseCase(
+			_layoutSetLocalService(null, null),
+			_stubSiteCreator(BatchResult.failure(3, List.of(group), 0, error)));
+
+		BatchResult<SiteItemResult> result = _callCreate(useCase, 3);
+
+		assertFalse(result.success());
+		assertEquals(3, result.requested());
+		assertEquals(1, result.count());
+		assertEquals(0, result.skipped());
+		assertEquals(error, result.error());
 		assertEquals(1, result.items().size());
 	}
 
@@ -194,9 +211,7 @@ class SiteCreateUseCaseTest {
 			ProgressCallback.NOOP);
 	}
 
-	private static SiteCreator _stubSiteCreator(
-		List<Group> groups, int requested) {
-
+	private static SiteCreator _stubSiteCreator(BatchResult<Group> result) {
 		return new SiteCreator() {
 
 			@Override
@@ -208,28 +223,7 @@ class SiteCreateUseCaseTest {
 				long publicLayoutSetPrototypeId,
 				long privateLayoutSetPrototypeId, ProgressCallback progress) {
 
-				return BatchResult.success(requested, groups, 0);
-			}
-
-		};
-	}
-
-	private static SiteCreator _failingSiteCreator(
-		List<Group> groups, int requested, String error) {
-
-		return new SiteCreator() {
-
-			@Override
-			public BatchResult<Group> create(
-				long userId, long companyId, BatchSpec batchSpec,
-				SiteMembershipType membershipType, long parentGroupId,
-				long siteTemplateId, boolean manualMembership,
-				boolean inheritContent, boolean active, String description,
-				long publicLayoutSetPrototypeId,
-				long privateLayoutSetPrototypeId, ProgressCallback progress) {
-
-				return BatchResult.failure(
-					requested, groups, requested - groups.size(), error);
+				return result;
 			}
 
 		};

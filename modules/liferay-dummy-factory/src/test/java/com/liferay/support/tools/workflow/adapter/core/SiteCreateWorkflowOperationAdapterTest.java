@@ -22,12 +22,12 @@ class SiteCreateWorkflowOperationAdapterTest {
 
 	@Test
 	void executeMapsInheritContentAndParentGroupId() throws Throwable {
+		SiteItemResult item = new SiteItemResult(
+			201L, "childsite 1", true, 100L, null, null);
 		SiteCreateWorkflowOperationAdapter adapter =
 			new SiteCreateWorkflowOperationAdapter(
 				new _StubSiteCreateUseCase(
-					List.of(
-						new SiteItemResult(
-							201L, "childsite 1", true, 100L, null, null))));
+					BatchResult.success(1, List.of(item), 0)));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
@@ -52,13 +52,13 @@ class SiteCreateWorkflowOperationAdapterTest {
 
 	@Test
 	void executeMapsLayoutSetPrototypeUuids() throws Throwable {
+		SiteItemResult item = new SiteItemResult(
+			201L, "protosite 1", false, 0L,
+			"pub-uuid-1", "priv-uuid-1");
 		SiteCreateWorkflowOperationAdapter adapter =
 			new SiteCreateWorkflowOperationAdapter(
 				new _StubSiteCreateUseCase(
-					List.of(
-						new SiteItemResult(
-							201L, "protosite 1", false, 0L,
-							"pub-uuid-1", "priv-uuid-1"))));
+					BatchResult.success(1, List.of(item), 0)));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
@@ -82,24 +82,47 @@ class SiteCreateWorkflowOperationAdapterTest {
 	}
 
 	@Test
-	void executeSetsSkippedForPartialResults() throws Throwable {
+	void executePreservesSkippedSites() throws Throwable {
+		String error = "Created 1 of 2 sites; 1 skipped (last: duplicate).";
+		SiteItemResult item = new SiteItemResult(
+			201L, "testsite 1", false, 0L, null, null);
 		SiteCreateWorkflowOperationAdapter adapter =
 			new SiteCreateWorkflowOperationAdapter(
 				new _StubSiteCreateUseCase(
-					List.of(
-						new SiteItemResult(
-							201L, "testsite 1", false, 0L, null, null))));
+					BatchResult.failure(2, List.of(item), 1, error)));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
 			Map.of("count", 2, "baseName", "testsite"));
 
+		assertFalse(result.success());
 		assertEquals(2, result.requested());
 		assertEquals(1, result.count());
 		assertEquals(1, result.skipped());
+		assertEquals(error, result.error());
+	}
+
+	@Test
+	void executePreservesStoppedBatch() throws Throwable {
+		String error = "Created 1 of 3 sites; 'testsite 2' failed: boom";
+		SiteItemResult item = new SiteItemResult(
+			201L, "testsite 1", false, 0L, null, null);
+		_StubSiteCreateUseCase siteCreateUseCase = new _StubSiteCreateUseCase(
+			BatchResult.failure(3, List.of(item), 0, error));
+		SiteCreateWorkflowOperationAdapter adapter =
+			new SiteCreateWorkflowOperationAdapter(siteCreateUseCase);
+
+		WorkflowStepResult result = adapter.execute(
+			new WorkflowExecutionContext(1L),
+			Map.of("count", 3, "baseName", "testsite"));
+
 		assertFalse(result.success());
-		assertEquals(
-			"Created 1 of 2 sites; 1 skipped (last: duplicate).", result.error());
+		assertEquals(3, result.requested());
+		assertEquals(1, result.count());
+		assertEquals(0, result.skipped());
+		assertEquals(error, result.error());
+		assertEquals(3, siteCreateUseCase._batchSpec.count());
+		assertEquals("testsite", siteCreateUseCase._batchSpec.baseName());
 	}
 
 	private static class _StubSiteCreateUseCase extends SiteCreateUseCase {
@@ -113,25 +136,17 @@ class SiteCreateWorkflowOperationAdapterTest {
 			long publicLayoutSetPrototypeId, long privateLayoutSetPrototypeId,
 			ProgressCallback progress) {
 
-			int requested = batchSpec.count();
+			_batchSpec = batchSpec;
 
-			if (_items.size() == requested) {
-				return BatchResult.success(requested, _items, 0);
-			}
-
-			int skipped = requested - _items.size();
-
-			return BatchResult.failure(
-				requested, _items, skipped,
-				"Created " + _items.size() + " of " + requested +
-					" sites; " + skipped + " skipped (last: duplicate).");
+			return _result;
 		}
 
-		private _StubSiteCreateUseCase(List<SiteItemResult> items) {
-			_items = items;
+		private _StubSiteCreateUseCase(BatchResult<SiteItemResult> result) {
+			_result = result;
 		}
 
-		private final List<SiteItemResult> _items;
+		private BatchSpec _batchSpec;
+		private final BatchResult<SiteItemResult> _result;
 
 	}
 

@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.messageboards;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,9 +27,12 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeMapsCreatedRepliesIntoStepResult() throws Throwable {
 		StubMBReplyCreator mbReplyCreator = new StubMBReplyCreator(
-			List.of(
-				_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1"),
-				_mbReply(1302L, 1401L, 1501L, 1601L, "RE: reply 2", "Body 2")));
+			BatchResult.success(
+				2,
+				List.of(
+					_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1"),
+					_mbReply(1302L, 1401L, 1501L, 1601L, "RE: reply 2", "Body 2")),
+				0));
 
 		MBReplyCreateWorkflowOperationAdapter adapter =
 			new MBReplyCreateWorkflowOperationAdapter(mbReplyCreator);
@@ -53,6 +57,7 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 			result.items());
 		assertEquals(71L, mbReplyCreator.userId);
 		assertEquals(1601L, mbReplyCreator.spec.threadId());
+		assertEquals(2, mbReplyCreator.spec.batch().count());
 		assertEquals("reply body", mbReplyCreator.spec.body());
 		assertEquals("html", mbReplyCreator.spec.format());
 		assertSame(ProgressCallback.NOOP, mbReplyCreator.progressCallback);
@@ -62,7 +67,11 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeIgnoresUserIdParameter() throws Throwable {
 		StubMBReplyCreator mbReplyCreator = new StubMBReplyCreator(
-			List.of(_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1")));
+			BatchResult.success(
+				1,
+				List.of(
+					_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1")),
+				0));
 
 		MBReplyCreateWorkflowOperationAdapter adapter =
 			new MBReplyCreateWorkflowOperationAdapter(mbReplyCreator);
@@ -93,13 +102,17 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 	}
 
 	@Test
-	void executeNormalizesPartialResults() throws Throwable {
+	void executePreservesStoppedBatch() throws Throwable {
+		String error = "Created 1 of 2 message board replies; " +
+			"'reply 2' failed: boom";
+		BatchResult<MBMessage> batch = BatchResult.failure(
+			2,
+			List.of(
+				_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1")),
+			0, error);
 		MBReplyCreateWorkflowOperationAdapter adapter =
 			new MBReplyCreateWorkflowOperationAdapter(
-				new StubMBReplyCreator(
-					List.of(
-						_mbReply(
-							1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1"))));
+				new StubMBReplyCreator(batch));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(71L),
@@ -107,16 +120,21 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 				"body", "reply body", "count", 2, "format", "markdown",
 				"threadId", 1601L));
 
+		assertFalse(result.success());
+		assertEquals(2, result.requested());
 		assertEquals(1, result.count());
-		assertEquals(1, result.skipped());
-		assertEquals(
-			"Only 1 of 2 MB replies were created.", result.error());
+		assertEquals(0, result.skipped());
+		assertEquals(error, result.error());
 	}
 
 	@Test
 	void executeHonorsFakerEnableAndLocale() throws Throwable {
 		StubMBReplyCreator mbReplyCreator = new StubMBReplyCreator(
-			List.of(_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1")));
+			BatchResult.success(
+				1,
+				List.of(
+					_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1")),
+				0));
 
 		MBReplyCreateWorkflowOperationAdapter adapter =
 			new MBReplyCreateWorkflowOperationAdapter(mbReplyCreator);
@@ -157,27 +175,16 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 			this.progressCallback = progress;
 			this.userId = userId;
 
-			int requested = spec.batch().count();
-
-			if (_replies.size() == requested) {
-				return BatchResult.success(requested, _replies, 0);
-			}
-
-			int skipped = requested - _replies.size();
-
-			return BatchResult.failure(
-				requested, _replies, skipped,
-				"Only " + _replies.size() + " of " + requested +
-					" MB replies were created.");
+			return _result;
 		}
 
-		private StubMBReplyCreator(List<MBMessage> replies) {
-			_replies = replies;
+		private StubMBReplyCreator(BatchResult<MBMessage> result) {
+			_result = result;
 		}
 
 		private MBReplyBatchSpec spec;
 		private ProgressCallback progressCallback;
-		private final List<MBMessage> _replies;
+		private final BatchResult<MBMessage> _result;
 		private long userId;
 
 	}

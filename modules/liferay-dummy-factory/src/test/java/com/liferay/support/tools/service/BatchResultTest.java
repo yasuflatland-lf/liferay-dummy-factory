@@ -29,7 +29,7 @@ class BatchResultTest {
 			assertDoesNotThrow(construct);
 		}
 		else {
-			assertThrows(IllegalArgumentException.class, construct);
+			assertThrows(IllegalStateException.class, construct);
 		}
 	}
 
@@ -48,7 +48,7 @@ class BatchResultTest {
 	@Test
 	void successFactory_countNotEqualRequested_throws() {
 		assertThrows(
-			IllegalArgumentException.class,
+			IllegalStateException.class,
 			() -> BatchResult.success(5, List.of("a", "b", "c"), 0));
 	}
 
@@ -75,14 +75,14 @@ class BatchResultTest {
 	@Test
 	void constructor_requestedZero_throws() {
 		assertThrows(
-			IllegalArgumentException.class,
+			IllegalStateException.class,
 			() -> new BatchResult<>(true, 0, 0, 0, List.of(), null));
 	}
 
 	@Test
 	void constructor_requestedNegative_throws() {
-		IllegalArgumentException exception = assertThrows(
-			IllegalArgumentException.class,
+		IllegalStateException exception = assertThrows(
+			IllegalStateException.class,
 			() -> new BatchResult<>(false, 0, -1, 0, List.of(), "error"));
 
 		assertEquals("requested must be > 0", exception.getMessage());

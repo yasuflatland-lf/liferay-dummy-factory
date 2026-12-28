@@ -8,40 +8,40 @@ public record BatchResult<T>(
 
 	public BatchResult {
 		if (requested <= 0) {
-			throw new IllegalArgumentException("requested must be > 0");
+			throw new IllegalStateException("requested must be > 0");
 		}
 
 		if (count < 0) {
-			throw new IllegalArgumentException("count must be >= 0");
+			throw new IllegalStateException("count must be >= 0");
 		}
 
 		if (skipped < 0) {
-			throw new IllegalArgumentException("skipped must be >= 0");
+			throw new IllegalStateException("skipped must be >= 0");
 		}
 
 		if (((long)count + skipped) > requested) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"count + skipped must be <= requested");
 		}
 
 		if (success && (error != null) && !error.isBlank()) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"error must be blank when success is true");
 		}
 
 		if (!success && ((error == null) || error.isBlank())) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"error must be set when success is false");
 		}
 
 		if (success && (count != requested)) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"success=true requires count == requested; count=" + count +
 					" requested=" + requested);
 		}
 
 		if (!success && (count == requested)) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"success=false requires count != requested; count=" + count +
 					" requested=" + requested);
 		}
