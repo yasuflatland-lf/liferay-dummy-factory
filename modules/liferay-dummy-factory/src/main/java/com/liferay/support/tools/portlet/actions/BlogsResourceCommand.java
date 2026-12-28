@@ -19,6 +19,8 @@ import com.liferay.support.tools.service.CompanyScopedIds;
 import jakarta.portlet.ResourceRequest;
 import jakarta.portlet.ResourceResponse;
 
+import java.util.Arrays;
+
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
 
@@ -53,10 +55,19 @@ public class BlogsResourceCommand extends BaseMVCResourceCommand {
 					data.getString("allowPingbacks"));
 				boolean allowTrackbacks = GetterUtil.getBoolean(
 					data.getString("allowTrackbacks"));
+				String[] trackbackURLs = Arrays.stream(
+					data.getString("trackbackURLs").split("[,\\r\\n]+")
+				).map(
+					String::trim
+				).filter(
+					url -> !url.isBlank()
+				).toArray(
+					String[]::new
+				);
 
 				BlogsBatchSpec blogsBatchSpec = new BlogsBatchSpec(
 					batchSpec, groupId, content, subtitle, description,
-					allowPingbacks, allowTrackbacks, null);
+					allowPingbacks, allowTrackbacks, trackbackURLs);
 
 				long userId = GetterUtil.getLong(
 					data.getString("userId"), context.getUserId());

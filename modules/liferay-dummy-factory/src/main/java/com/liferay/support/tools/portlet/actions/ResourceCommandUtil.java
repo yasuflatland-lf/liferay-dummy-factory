@@ -11,6 +11,23 @@ import java.util.function.Function;
 
 class ResourceCommandUtil {
 
+	static boolean optBoolean(
+		JSONObject data, String key, boolean defaultValue) {
+
+		return GetterUtil.getBoolean(
+			optString(data, key, String.valueOf(defaultValue)));
+	}
+
+	static String optString(JSONObject data, String key, String defaultValue) {
+		String value = data.getString(key);
+
+		if ((value == null) || value.isBlank()) {
+			return defaultValue;
+		}
+
+		return value;
+	}
+
 	static BatchSpec parseBatchSpec(JSONObject data) {
 		return new BatchSpec(
 			GetterUtil.getInteger(data.getString("count")),

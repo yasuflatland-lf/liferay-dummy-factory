@@ -7,7 +7,6 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.portlet.bridges.mvc.BaseMVCResourceCommand;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCResourceCommand;
-import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.service.BatchResult;
@@ -42,9 +41,10 @@ public class RoleResourceCommand extends BaseMVCResourceCommand {
 				BatchSpec batchSpec = ResourceCommandUtil.parseBatchSpec(data);
 
 				RoleType roleType = RoleType.fromString(
-					GetterUtil.getString(data.getString("roleType"), "regular"));
-				String description = GetterUtil.getString(
-					data.getString("description"), "");
+					ResourceCommandUtil.optString(
+						data, "roleType", "regular"));
+				String description = ResourceCommandUtil.optString(
+					data, "description", "");
 
 				BatchResult<Role> result = _roleCreator.create(
 					context.getUserId(), batchSpec, roleType, description,

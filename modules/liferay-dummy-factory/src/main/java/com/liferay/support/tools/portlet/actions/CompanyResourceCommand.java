@@ -57,8 +57,8 @@ public class CompanyResourceCommand extends BaseMVCResourceCommand {
 				String mx = GetterUtil.getString(data.getString("mx"));
 				int maxUsers = GetterUtil.getInteger(
 					data.getString("maxUsers"), 0);
-				boolean active = GetterUtil.getBoolean(
-					data.getString("active"), true);
+				boolean active = ResourceCommandUtil.optBoolean(
+					data, "active", true);
 
 				ResourceCommandUtil.validateCount(count);
 				ResourceCommandUtil.validateNotEmpty(webId, "webId");
