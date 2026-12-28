@@ -53,6 +53,18 @@ class WebContentBatchSpecTest {
 	}
 
 	@Test
+	void rejectsDuplicateLocale() {
+		_assertInvalidLocales("en_US", "en_US");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = {"", " \t "})
+	void rejectsBlankLocale(String locale) {
+		_assertInvalidLocales("en_US", locale);
+	}
+
+	@Test
 	void nullBaseArticleNormalisedToEmpty() {
 		WebContentBatchSpec spec = _builder().mode(
 			WebContentMode.DUMMY
@@ -312,6 +324,16 @@ class WebContentBatchSpecTest {
 			null);
 
 		assertSame(AssetTagNames.EMPTY, spec.tags());
+	}
+
+	private void _assertInvalidLocales(String... locales) {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _builder().locales(locales).build());
+
+		assertEquals(
+			"locales entries must be non-blank and unique",
+			exception.getMessage());
 	}
 
 	private static _Builder _builder() {

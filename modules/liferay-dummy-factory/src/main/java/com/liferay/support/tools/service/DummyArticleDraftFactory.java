@@ -24,7 +24,7 @@ final class DummyArticleDraftFactory implements ArticleDraftFactory {
 		_locales = locales;
 		_ddmStructure = ddmStructure;
 		_spec = spec;
-		_defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
+		_defaultLocale = LocaleUtil.fromLanguageId(locales[0], false);
 	}
 
 	@Override
@@ -47,7 +47,8 @@ final class DummyArticleDraftFactory implements ArticleDraftFactory {
 			mergedLinks);
 
 		return new ArticleDraft(
-			_defaultLocale, randomTitle, _spec.batch().baseName(),
+			ArticleDraft.localized(_locales, randomTitle),
+			ArticleDraft.localized(_locales, _spec.batch().baseName()),
 			_journalUtils.buildFields(_groupId, _locales, randomArticle),
 			_ddmStructure.getStructureId(),
 			LDFPortletKeys.DDM_STRUCTURE_KEY, LDFPortletKeys.DDM_STRUCTURE_KEY);

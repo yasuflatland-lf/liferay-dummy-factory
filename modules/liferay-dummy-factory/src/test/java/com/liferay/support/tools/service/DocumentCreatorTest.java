@@ -7,12 +7,16 @@ import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Repository;
+import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.repository.LocalRepository;
 import com.liferay.portal.kernel.repository.RepositoryProvider;
@@ -23,6 +27,7 @@ import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.repository.model.Folder;
 import com.liferay.portal.kernel.service.RepositoryLocalService;
 import com.liferay.portal.kernel.service.RepositoryLocalServiceUtil;
+import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.constants.LDFPortletKeys;
@@ -45,6 +50,52 @@ import org.apache.logging.log4j.core.LogEvent;
 import org.junit.jupiter.api.Test;
 
 class DocumentCreatorTest {
+
+	@Test
+	void rejectsFolderFromAnotherSiteBeforeLoadingUploads() throws Throwable {
+		CompanyScopedIds ids = _companyScopedIds(21L);
+
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _create(ids, 40L, 1, "template.pdf"));
+
+		assertEquals(
+			"folderId 40 does not belong to groupId 20", exception.getMessage());
+		assertTrue(_calls.isEmpty());
+		assertTrue(_loaded.isEmpty());
+	}
+
+	@Test
+	void createsDocumentInFolderOfSameSite() throws Throwable {
+		assertTrue(
+			_create(_companyScopedIds(20L), 40L, 1, "template.pdf").success());
+		assertEquals(1, _calls.size());
+		assertEquals(40L, _calls.get(0)[3]);
+		_assertServiceContext();
+	}
+
+	@Test
+	void createsDocumentInRootWithoutFolderLookup() throws Throwable {
+		assertTrue(_create(_companyScopedIds(null), 0L, 1).success());
+		assertEquals(1, _calls.size());
+		assertEquals(0L, _calls.get(0)[3]);
+	}
+
+	@Test
+	void generatedTextUsesCallerCompanyAndSiteInServiceContext()
+		throws Throwable {
+
+		assertTrue(_create(1).success());
+		_assertServiceContext();
+	}
+
+	@Test
+	void uploadedTemplateUsesCallerCompanyAndSiteInServiceContext()
+		throws Throwable {
+
+		assertTrue(_create(1, "template.pdf").success());
+		_assertServiceContext();
+	}
 
 	@Test
 	void uploadedFileUsesDisplayTitleWithoutExtension() throws Throwable {
@@ -169,12 +220,68 @@ class DocumentCreatorTest {
 			List.of("a.pdf", "b.pdf"), _deleted.stream().sorted().toList());
 	}
 
+	private void _assertServiceContext() {
+		assertEquals(1, _calls.size());
+
+		Object[] args = _calls.get(0);
+		ServiceContext serviceContext = (ServiceContext)args[args.length - 1];
+
+		assertEquals(10L, serviceContext.getCompanyId());
+		assertEquals(20L, serviceContext.getScopeGroupId());
+	}
+
+	private CompanyScopedIds _companyScopedIds(Long folderGroupId)
+		throws ReflectiveOperationException {
+
+		CompanyScopedIds ids = new CompanyScopedIds();
+
+		injectProxy(
+			ids, "_userLocalService",
+			(proxy, method, args) -> {
+				assertEquals("fetchUser", method.getName());
+				assertEquals(30L, args[0]);
+
+				return TestModelProxyUtil.proxy(
+					User.class, Map.of("getCompanyId", 10L));
+			});
+		injectProxy(
+			ids, "_groupLocalService",
+			(proxy, method, args) -> {
+				assertEquals("fetchGroup", method.getName());
+				assertEquals(20L, args[0]);
+
+				return TestModelProxyUtil.proxy(
+					Group.class, Map.of("getCompanyId", 10L));
+			});
+		injectProxy(
+			ids, "_dlFolderLocalService",
+			(proxy, method, args) -> {
+				assertNotNull(
+					folderGroupId, "Root must not trigger a folder lookup");
+				assertEquals("fetchDLFolder", method.getName());
+				assertEquals(40L, args[0]);
+
+				return TestModelProxyUtil.proxy(
+					DLFolder.class,
+					Map.of("getCompanyId", 10L, "getGroupId", folderGroupId));
+			});
+
+		return ids;
+	}
+
 	private BatchResult<FileEntry> _create(int count, String... names)
+		throws Throwable {
+
+		return _create(new AcceptingIds(), 0L, count, names);
+	}
+
+	private BatchResult<FileEntry> _create(
+			CompanyScopedIds ids, long folderId, int count, String... names)
 		throws Throwable {
 
 		DocumentCreator creator = new DocumentCreator();
 
-		inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", ids);
 		injectProxy(
 			creator, "_dlAppLocalService",
 			(proxy, method, args) -> {
@@ -219,7 +326,8 @@ class DocumentCreatorTest {
 			return creator.create(
 				30L,
 				new DocumentBatchSpec(
-					new BatchSpec(count, "Report"), 20L, 0L, "", names, null),
+					new BatchSpec(count, "Report"), 20L, folderId, "", names,
+					null),
 				(current, total) -> _progress.add(current + "/" + total));
 		}
 		finally {

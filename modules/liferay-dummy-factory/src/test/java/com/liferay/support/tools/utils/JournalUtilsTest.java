@@ -86,6 +86,18 @@ class JournalUtilsTest {
 		_assertFields(structured, Locale.FRANCE, "fr_FR", "en_US");
 	}
 
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void keepsExplicitLocaleWhenCompanyRejectsIt(boolean structured)
+		throws Exception {
+
+		new LanguageUtil().setLanguage(
+			TestModelProxyUtil.proxy(
+				Language.class, Map.of("isAvailableLocale", false)));
+
+		_assertFields(structured, Locale.FRANCE, "fr_FR");
+	}
+
 	private void _assertFields(
 			boolean structured, Locale expected, String... locales)
 		throws Exception {

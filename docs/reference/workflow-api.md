@@ -19,7 +19,7 @@ Registration uses the OSGi JAX-RS whiteboard: `osgi.jaxrs.application.base=/ldf-
 
 Browser callers must send the session cookie **and** a CSRF token ([why](../architecture/frontend.md#server-communication)). Scripts authenticate with Basic Auth.
 
-`execute` and `operations/{operation}` reject a Guest (or unresolvable) user with HTTP 401 and a `Basic realm="PortalRealm"` challenge. That includes a user whose account is not usable yet, such as one with a pending password reset ([why](dxp-runtime-config.md#when-basic-auth-falls-through-to-guest)). A signed-in user must be a company administrator; otherwise the response is HTTP 403 with a `FORBIDDEN` error. `company.create` additionally requires an omniadmin, including when it appears in a later workflow step. These checks run before validation or execution. Steps always run as the signed-in user and that user's company. Step parameters cannot override `userId` or `companyId`: `/execute` ignores these identity parameters, while `operations/{operation}` rejects them as `UNKNOWN_PARAMETER`. The guard lives in `WorkflowResource`, so `functions`, `schema`, `plan` and `openapi.json` stay anonymous. Liferay MCP fetches `openapi.json` without credentials ([Liferay MCP Server](dxp-runtime-config.md#liferay-mcp-server)), and `plan` only validates. MCP invocations are checked as the MCP user because the internal forward carries that user as the `USER_ID` request attribute and `WorkflowResource` builds its own `PermissionChecker` for that user, rather than using MCP's permission checker. The authorization features in `McpToolSetSpec` call `/o/ldf-workflow` directly with Basic Auth (or no credentials for Guest), asserting 401 and non-admin 403 responses and verifying through JSONWS that rejected requests create no roles; they do not test authorization through MCP.
+`execute` and `operations/{operation}` reject a Guest (or unresolvable) user with HTTP 401 and a `Basic realm="PortalRealm"` challenge. That includes a user whose account is not usable yet, such as one with a pending password reset ([why](dxp-runtime-config.md#when-basic-auth-falls-through-to-guest)). A signed-in user must be a company administrator; otherwise the response is HTTP 403 with a `FORBIDDEN` error. `company.create` additionally requires an omniadmin, including when it appears in a later workflow step. These checks run before validation or execution. Steps always run as the signed-in user and that user's company. No operation declares `userId` or `companyId` as parameters. `/plan`, `/execute` and `operations/{operation}` reject both names with `UNKNOWN_PARAMETER`. The guard lives in `WorkflowResource`, so `functions`, `schema`, `plan` and `openapi.json` stay anonymous. Liferay MCP fetches `openapi.json` without credentials ([Liferay MCP Server](dxp-runtime-config.md#liferay-mcp-server)), and `plan` only validates. MCP invocations are checked as the MCP user because the internal forward carries that user as the `USER_ID` request attribute and `WorkflowResource` builds its own `PermissionChecker` for that user, rather than using MCP's permission checker. The authorization features in `McpToolSetSpec` call `/o/ldf-workflow` directly with Basic Auth (or no credentials for Guest), asserting 401 and non-admin 403 responses and verifying through JSONWS that rejected requests create no roles; they do not test authorization through MCP.
 
 Portlet authorization is described under [Resource commands](../architecture/backend.md#resource-commands).
 
@@ -78,11 +78,43 @@ Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`. A reference ma
 
 ## Execution model
 
-- `plan` validates the request shape and the workflow semantics: unknown operations, duplicate step ids, duplicate parameter names in a step, malformed `from` expressions, references to later or missing steps, and missing required parameters (as declared by each operation).
+- `plan` validates the workflow without running any steps. See [Validation errors](#validation-errors).
 - `execute` runs the same validation first. If it fails, the response carries `errors` and `execution` is `null`.
 - Otherwise steps run sequentially; each successful step's result is available to later `from` references.
 - `onError.policy` supports only `FAIL_FAST`: execution stops at the first failing step.
 - `execute` answers HTTP 200 even when a step fails; the failure is in the body.
+
+### Validation errors
+
+Both `/plan` and `/execute` answer HTTP 200 with validation errors in `errors`. Validation runs in two stages.
+
+1. `WorkflowResource._validateRequest` checks the request shape. If it finds any errors, including `UNKNOWN_PARAMETER`, both endpoints return those errors immediately. The `/plan` response has `plan: null`.
+2. Only requests that pass the first stage reach `WorkflowEngine.validate`, which checks workflow semantics. `/plan` returns any errors alongside the plan.
+
+The table lists request-shape errors through `STEP_PARAMETER_FROM_INVALID`, followed by workflow semantics errors. In the paths, `i` and `j` are zero-based step and parameter indices.
+
+| Code | Path | Cause |
+|---|---|---|
+| `REQUEST_REQUIRED` | `/` | The request is null. |
+| `SCHEMA_VERSION_REQUIRED` | `/schemaVersion` | The schema version is missing or blank. |
+| `SCHEMA_VERSION_UNSUPPORTED` | `/schemaVersion` | The schema version is unsupported. |
+| `STEPS_REQUIRED` | `/steps` | The step list is missing or empty. |
+| `STEP_REQUIRED` | `/steps/<i>` | The step is null. |
+| `STEP_ID_REQUIRED` | `/steps/<i>/id` | The step id is missing or blank. |
+| `STEP_ID_INVALID` | `/steps/<i>/id` | The id contains characters other than ASCII letters, digits, hyphens or underscores. |
+| `STEP_OPERATION_REQUIRED` | `/steps/<i>/operation` | The operation is missing or blank. |
+| `STEP_IDEMPOTENCY_KEY_REQUIRED` | `/steps/<i>/idempotencyKey` | The idempotency key is missing or blank. |
+| `STEP_PARAMETER_REQUIRED` | `/steps/<i>/params/<j>` | The parameter is null. |
+| `STEP_PARAMETER_NAME_REQUIRED` | `/steps/<i>/params/<j>/name` | The name is missing or blank. |
+| `UNKNOWN_PARAMETER` | `/steps/<i>/params/<j>/name` | The operation does not declare this name. The message is `Unknown parameter: <name>`. This error is not reported for a step whose operation is unknown. |
+| `STEP_PARAMETER_VALUE_AND_FROM` | `/steps/<i>/params/<j>` | Both `value` and `from` are non-null. |
+| `STEP_PARAMETER_FROM_INVALID` | `/steps/<i>/params/<j>/from` | `from` is blank or malformed. |
+| `DUPLICATE_STEP_ID` | `/steps/<i>/id` | An earlier step has the same id. |
+| `UNKNOWN_OPERATION` | `/steps/<i>/operation` | The operation is unknown. |
+| `DUPLICATE_PARAMETER_NAME` | `/steps/<i>/params/<j>/name` | The name already appears in this step. |
+| `UNKNOWN_STEP_REFERENCE` | `/steps/<i>/params/<j>/from` | The referenced step does not exist. |
+| `STEP_REFERENCE_ORDER` | `/steps/<i>/params/<j>/from` | The reference targets the current step or a later step. |
+| `INVALID_STEP` | `/steps/<i>` | The step omits a required parameter. |
 
 ### Execute response
 
@@ -105,11 +137,11 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 | `organization.create` | organizations | Creates an organization site only when `site` is `true` |
 | `role.create` | roles | |
 | `site.create` | sites | A normal top-level site unless a parent or other site options are passed |
-| `user.create` | users | When Faker is off, the lowercased `baseName` must match `^[a-z0-9._-]+$`. It cannot start with a dot or contain consecutive dots. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. |
+| `user.create` | users | When Faker is off, the lowercased `baseName` must match `^[a-z0-9._-]+$`. It cannot start with a dot or contain consecutive dots. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. See [role requirements](../architecture/backend.md#input-boundary-policy). |
 | `blogs.create` | blog entries | Requires `groupId > 0` and non-blank `content`. Trackback URLs are stored on the entry only when `allowTrackbacks` is `true`. No requests are sent to those URLs. |
-| `document.create` | documents | Requires `groupId > 0`. `uploadedFiles` names files the calling user uploaded to the portlet's temporary folder for the same `groupId`. If any file cannot be loaded, the request fails without creating documents or deleting files. Loaded files are deleted after the batch succeeds or fails, so upload them again before reuse in another step or run. Blank entries are ignored. An empty list generates placeholder text files (`"Test document: <title>"`). |
+| `document.create` | documents | Requires `groupId > 0`. A non-zero `folderId` must belong to `groupId` (see [input boundary policy](../architecture/backend.md#input-boundary-policy)). `uploadedFiles` names files the calling user uploaded to the portlet's temporary folder for the same `groupId`. If any file cannot be loaded, the request fails without creating documents or deleting files. Loaded files are deleted after the batch succeeds or fails, so upload them again before reuse in another step or run. Blank entries are ignored. An empty list generates placeholder text files (`"Test document: <title>"`). |
 | `layout.create` | pages | needs `groupId > 0` |
-| `webContent.create` | web content articles | See [web content modes](#web-content-modes). `groupIds` accepts a scalar `from` reference as a one-element list. Input `count` is per site. Each site returns one item (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites. The result reports `requested = count × groupIds.length` and the total articles created as `count`. |
+| `webContent.create` | web content articles | See [web content modes](#web-content-modes). `groupIds` accepts a scalar `from` reference as a one-element list. The optional [`locales`](../architecture/backend.md#web-content-locales) parameter selects article languages. Input `count` is per site. Each site returns one item (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites. The result reports `requested = count × groupIds.length` and the total articles created as `count`. |
 | `vocabulary.create` | vocabularies | needs `groupId > 0` |
 | `category.create` | categories | needs `groupId > 0` and a vocabulary |
 | `mbCategory.create` | message-board categories | needs `groupId > 0` |
@@ -117,6 +149,7 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 | `mbReply.create` | replies | requires `count`, `threadId`, `body`; has **no** `baseName`. Subjects are `RE: reply <n>`. |
 
 - **`count` is capped per step** and larger values are rejected, never truncated; for `webContent.create` the cap applies to `count × groupIds.length` — see the [count cap](../architecture/backend.md#parameters-batchspec-and-batchspec).
+- For `webContent.create`, see [how the article factories use `locales`](../architecture/backend.md#web-content-locales).
 - Referenced entity IDs follow the shared [input boundary policy](../architecture/backend.md#input-boundary-policy).
 - **`groupId: 0` is not "the default site".** Site-scoped operations reject it. Chain a `site.create` step and reference `steps.<id>.items[0].groupId`.
 - **Optional parameters** use `WorkflowParameterValues.optional*` helpers, which return the default for missing or null values. Optional numeric, boolean, and enum readers also use the default for blank strings. `optionalString` returns blank strings as given. Boolean readers accept `true` and `false` in any letter case but reject surrounding whitespace. Numeric readers trim strings before parsing. Required parameters use `require*` helpers that reject missing values. Adapters read parameters through these `optional*` and `require*` helpers and do not re-implement their rules. For integer parameters, readers reject fractional or out-of-range JSON numbers and never truncate them.

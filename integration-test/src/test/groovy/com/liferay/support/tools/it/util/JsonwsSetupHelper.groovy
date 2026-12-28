@@ -97,14 +97,14 @@ class JsonwsSetupHelper {
 			'Headless POST', 'POST', path, 'application/json', jsonBody)
 	}
 
-	Map createSite(String name, String membershipType = 'open') {
+	Map createSite(String name, String membershipType = 'open', long parentGroupId = 0L) {
 		int type = _siteTypeToConstant(membershipType)
 
 		Map response = _post(
 			'/api/jsonws/group/add-group',
 			[
 				'externalReferenceCode': '',
-				'parentGroupId': '0',
+				'parentGroupId': parentGroupId,
 				'liveGroupId': '0',
 				'nameMap': _localizedJson(name),
 				'descriptionMap': _localizedJson(''),

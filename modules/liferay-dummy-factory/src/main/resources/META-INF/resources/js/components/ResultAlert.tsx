@@ -1,6 +1,7 @@
 import {useEffect} from 'react';
 
 import {MultiSiteResult, PerSiteResult} from '../types';
+import {useFormVisibility} from '../hooks/useFormVisibility';
 import {translate} from '../utils/i18n';
 
 interface ResultAlertProps {
@@ -18,6 +19,7 @@ function ResultAlert({
 	testId,
 	type,
 }: ResultAlertProps) {
+	const visible = useFormVisibility();
 	const entries: PerSiteResult[] = multiSite?.perSite ?? [];
 	const totalCreated = multiSite?.totalCreated ?? 0;
 	const totalRequested = multiSite?.totalRequested ?? 0;
@@ -39,12 +41,12 @@ function ResultAlert({
 	const hasContent = Boolean(message) || Boolean(multiSite);
 
 	useEffect(() => {
-		if (hasContent && effectiveType === 'success') {
+		if (visible && hasContent && effectiveType === 'success') {
 			const timer = setTimeout(onDismiss, 5000);
 
 			return () => clearTimeout(timer);
 		}
-	}, [effectiveType, hasContent, onDismiss]);
+	}, [effectiveType, hasContent, onDismiss, visible]);
 
 	if (!hasContent) {
 		return null;
