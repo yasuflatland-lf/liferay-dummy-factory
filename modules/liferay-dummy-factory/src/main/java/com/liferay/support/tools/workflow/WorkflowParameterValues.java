@@ -213,9 +213,18 @@ public class WorkflowParameterValues {
 	public record BatchInput(int count, String baseName) {
 	}
 
+	private BigDecimal _asBigDecimal(Number number) {
+		if ((number instanceof Double) || (number instanceof Float)) {
+			// Floating-point toString() can round the exact integer value.
+			return new BigDecimal(number.doubleValue());
+		}
+
+		return new BigDecimal(number.toString());
+	}
+
 	private int _asInt(String name, Number number) {
 		try {
-			return new BigDecimal(number.toString()).intValueExact();
+			return _asBigDecimal(number).intValueExact();
 		}
 		catch (ArithmeticException | NumberFormatException exception) {
 			throw _invalid(name, "an integer");
@@ -224,7 +233,7 @@ public class WorkflowParameterValues {
 
 	private long _asLong(String name, Number number) {
 		try {
-			return new BigDecimal(number.toString()).longValueExact();
+			return _asBigDecimal(number).longValueExact();
 		}
 		catch (ArithmeticException | NumberFormatException exception) {
 			throw _invalid(name, "an integer");

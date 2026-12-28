@@ -218,6 +218,8 @@ class WorkflowParameterValuesTest {
 			arguments(1e30, integer),
 			arguments("12", 12),
 			arguments("abc", integer),
+			arguments(0x1p30f, 1 << 30),
+			arguments(_FRACTIONAL_DECIMAL, integer),
 			arguments(4294968296L, integer),
 			arguments(1000.9, integer),
 			arguments(5L, 5));
@@ -265,7 +267,15 @@ class WorkflowParameterValuesTest {
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
 			arguments(Double.POSITIVE_INFINITY, integer),
+			arguments(0x1p60, 1L << 60),
+			arguments(Math.nextDown(0x1p63), 9223372036854774784L),
+			arguments(0x1p30f, 1L << 30),
+			arguments(0x1p63, integer),
+			arguments(-0x1p63, Long.MIN_VALUE),
+			arguments(Long.MIN_VALUE, Long.MIN_VALUE),
 			arguments(_OVERFLOW, integer),
+			arguments(_UNDERFLOW, integer),
+			arguments(_FRACTIONAL_DECIMAL, integer),
 			arguments(_MAX_DECIMAL, Long.MAX_VALUE),
 			arguments(Long.MAX_VALUE, Long.MAX_VALUE),
 			arguments(0, 0L),
@@ -312,7 +322,15 @@ class WorkflowParameterValuesTest {
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
 			arguments(Double.POSITIVE_INFINITY, integer),
+			arguments(0x1p60, 1L << 60),
+			arguments(Math.nextDown(0x1p63), 9223372036854774784L),
+			arguments(0x1p30f, 1L << 30),
+			arguments(0x1p63, integer),
+			arguments(-0x1p63, positive),
+			arguments(Long.MIN_VALUE, positive),
 			arguments(_OVERFLOW, integer),
+			arguments(_UNDERFLOW, integer),
+			arguments(_FRACTIONAL_DECIMAL, integer),
 			arguments(_MAX_DECIMAL, Long.MAX_VALUE),
 			arguments(Long.MAX_VALUE, Long.MAX_VALUE),
 			arguments(0, positive),
@@ -340,7 +358,15 @@ class WorkflowParameterValuesTest {
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
 			arguments(Double.POSITIVE_INFINITY, integer),
+			arguments(0x1p60, new long[] {1L << 60}),
+			arguments(Math.nextDown(0x1p63), new long[] {9223372036854774784L}),
+			arguments(0x1p30f, new long[] {1L << 30}),
+			arguments(0x1p63, integer),
+			arguments(-0x1p63, positive),
+			arguments(Long.MIN_VALUE, positive),
 			arguments(_OVERFLOW, integer),
+			arguments(_UNDERFLOW, integer),
+			arguments(_FRACTIONAL_DECIMAL, integer),
 			arguments(_MAX_DECIMAL, new long[] {Long.MAX_VALUE}),
 			arguments(Long.MAX_VALUE, new long[] {Long.MAX_VALUE}),
 			arguments(0, positive),
@@ -378,7 +404,15 @@ class WorkflowParameterValuesTest {
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
 			arguments(Double.POSITIVE_INFINITY, integer),
+			arguments(0x1p60, new long[] {1L << 60}),
+			arguments(Math.nextDown(0x1p63), new long[] {9223372036854774784L}),
+			arguments(0x1p30f, new long[] {1L << 30}),
+			arguments(0x1p63, integer),
+			arguments(-0x1p63, positive),
+			arguments(Long.MIN_VALUE, positive),
 			arguments(_OVERFLOW, integer),
+			arguments(_UNDERFLOW, integer),
+			arguments(_FRACTIONAL_DECIMAL, integer),
 			arguments(_MAX_DECIMAL, new long[] {Long.MAX_VALUE}),
 			arguments(Long.MAX_VALUE, new long[] {Long.MAX_VALUE}),
 			arguments(0, positive),
@@ -444,10 +478,14 @@ class WorkflowParameterValuesTest {
 		return new WorkflowParameterValues(parameters);
 	}
 
+	private static final BigDecimal _FRACTIONAL_DECIMAL = new BigDecimal(
+		"1.00000000000000000001");
 	private static final BigDecimal _MAX_DECIMAL = new BigDecimal(
 		"9223372036854775807");
 	private static final BigInteger _OVERFLOW = new BigInteger(
 		"9223372036854775808");
+	private static final BigInteger _UNDERFLOW = new BigInteger(
+		"-9223372036854775809");
 
 	private record _Rejection(String message) {
 	}
