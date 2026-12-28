@@ -3,6 +3,7 @@ package com.liferay.support.tools.workflow.adapter.content;
 import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchSpec;
 import com.liferay.support.tools.service.WebContentBatchSpec;
+import com.liferay.support.tools.service.WebContentMode;
 import com.liferay.support.tools.workflow.WorkflowParameterValues;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 
@@ -24,7 +25,8 @@ record WebContentCreateRequest(long userId, WebContentBatchSpec batchSpec) {
 				workflowParameterValues.optionalStringArray("locales"),
 				workflowParameterValues.optionalBoolean("neverExpire", true),
 				workflowParameterValues.optionalBoolean("neverReview", true),
-				workflowParameterValues.optionalInt("createContentsType", 0),
+				WebContentMode.fromCode(
+					workflowParameterValues.optionalInt("createContentsType", 0)),
 				workflowParameterValues.optionalString("baseArticle", ""),
 				workflowParameterValues.optionalInt("titleWords", 5),
 				workflowParameterValues.optionalInt("totalParagraphs", 3),

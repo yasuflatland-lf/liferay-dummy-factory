@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.liferay.support.tools.service.AssetTagNames;
-
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 
 class WebContentBatchSpecTest {
 
@@ -24,7 +26,7 @@ class WebContentBatchSpecTest {
 		assertArrayEquals(new String[] {"en_US"}, spec.locales());
 		assertTrue(spec.neverExpire());
 		assertFalse(spec.neverReview());
-		assertEquals(0, spec.createContentsType());
+		assertEquals(WebContentMode.SIMPLE, spec.mode());
 		assertEquals("<p>hello</p>", spec.baseArticle());
 		assertEquals(7, spec.titleWords());
 		assertEquals(4, spec.totalParagraphs());
@@ -71,7 +73,7 @@ class WebContentBatchSpecTest {
 			new String[] {"ja_JP", "en_US"},
 			false,
 			true,
-			2,
+			WebContentMode.STRUCTURE_TEMPLATE,
 			"custom-article",
 			10,
 			8,
@@ -89,7 +91,7 @@ class WebContentBatchSpecTest {
 			new String[] {"ja_JP", "en_US"}, spec.locales());
 		assertFalse(spec.neverExpire());
 		assertTrue(spec.neverReview());
-		assertEquals(2, spec.createContentsType());
+		assertEquals(WebContentMode.STRUCTURE_TEMPLATE, spec.mode());
 		assertEquals("custom-article", spec.baseArticle());
 		assertEquals(10, spec.titleWords());
 		assertEquals(8, spec.totalParagraphs());
@@ -126,11 +128,13 @@ class WebContentBatchSpecTest {
 		assertEquals(2, spec.groupIds().length);
 	}
 
-	@Test
-	void totalAcrossSitesAboveCapRejected() {
+	@ParameterizedTest
+	@NullSource
+	@EnumSource(value = WebContentMode.class, names = "SIMPLE")
+	void totalAcrossSitesAboveCapRejected(WebContentMode mode) {
 		IllegalArgumentException exception = assertThrows(
 			IllegalArgumentException.class,
-			() -> _builder().batch(
+			() -> _builder().mode(mode).batch(
 				new BatchSpec(600, "Article")
 			).groupIds(
 				new long[] {1L, 2L}
@@ -143,6 +147,43 @@ class WebContentBatchSpecTest {
 	}
 
 	@Test
+	void rejectsNullMode() {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class, () -> _builder().mode(null).build());
+
+		assertEquals("mode is required", exception.getMessage());
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"0, 50, ddmStructureId", "-1, 50, ddmStructureId",
+		"40, 0, ddmTemplateId", "40, -1, ddmTemplateId",
+		"0, 0, ddmStructureId"
+	})
+	void rejectsNonPositiveIdsForStructureTemplate(
+		long structureId, long templateId, String field) {
+
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _builder().mode(
+				WebContentMode.STRUCTURE_TEMPLATE
+			).ids(
+				structureId, templateId
+			).build());
+
+		assertEquals(field + " must be a positive number", exception.getMessage());
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = WebContentMode.class, names = {"SIMPLE", "DUMMY"})
+	void acceptsZeroIdsForBasicStructure(WebContentMode mode) {
+		WebContentBatchSpec spec = _builder().mode(mode).ids(0, 0).build();
+
+		assertEquals(0L, spec.ddmStructureId());
+		assertEquals(0L, spec.ddmTemplateId());
+	}
+
+	@Test
 	void defaultsForDummyMode() {
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(1, "Dummy"),
@@ -151,7 +192,7 @@ class WebContentBatchSpecTest {
 			null,
 			true,
 			true,
-			1,
+			WebContentMode.DUMMY,
 			null,
 			5,
 			3,
@@ -161,7 +202,7 @@ class WebContentBatchSpecTest {
 			0L,
 			AssetTagNames.EMPTY);
 
-		assertEquals(1, spec.createContentsType());
+		assertEquals(WebContentMode.DUMMY, spec.mode());
 		assertArrayEquals(new String[0], spec.locales());
 		assertEquals("", spec.baseArticle());
 		assertEquals("", spec.linkLists());
@@ -176,7 +217,7 @@ class WebContentBatchSpecTest {
 			new String[] {"en_US"},
 			true,
 			true,
-			2,
+			WebContentMode.STRUCTURE_TEMPLATE,
 			null,
 			0,
 			0,
@@ -186,7 +227,7 @@ class WebContentBatchSpecTest {
 			400L,
 			AssetTagNames.EMPTY);
 
-		assertEquals(2, spec.createContentsType());
+		assertEquals(WebContentMode.STRUCTURE_TEMPLATE, spec.mode());
 		assertEquals(300L, spec.ddmStructureId());
 		assertEquals(400L, spec.ddmTemplateId());
 		assertEquals("", spec.baseArticle());
@@ -202,7 +243,7 @@ class WebContentBatchSpecTest {
 			new String[] {"en_US"},
 			true,
 			true,
-			0,
+			WebContentMode.SIMPLE,
 			"",
 			5,
 			3,
@@ -236,9 +277,22 @@ class WebContentBatchSpecTest {
 		WebContentBatchSpec build() {
 			return new WebContentBatchSpec(
 				_batch, _groupIds, _folderId, _locales, _neverExpire,
-				_neverReview, _createContentsType, _baseArticle,
+				_neverReview, _mode, _baseArticle,
 				_titleWords, _totalParagraphs, _randomAmount, _linkLists,
 				_ddmStructureId, _ddmTemplateId, AssetTagNames.EMPTY);
+		}
+
+		_Builder mode(WebContentMode mode) {
+			_mode = mode;
+
+			return this;
+		}
+
+		_Builder ids(long structureId, long templateId) {
+			_ddmStructureId = structureId;
+			_ddmTemplateId = templateId;
+
+			return this;
 		}
 
 		_Builder groupIds(long[] groupIds) {
@@ -261,13 +315,13 @@ class WebContentBatchSpecTest {
 
 		private String _baseArticle = "<p>hello</p>";
 		private BatchSpec _batch = new BatchSpec(5, "Article");
-		private int _createContentsType = 0;
 		private long _ddmStructureId = 100L;
 		private long _ddmTemplateId = 200L;
 		private long _folderId = 42L;
 		private long[] _groupIds = {123L};
 		private String _linkLists = "http://example.com/img.png";
 		private String[] _locales = {"en_US"};
+		private WebContentMode _mode = WebContentMode.SIMPLE;
 		private boolean _neverExpire = true;
 		private boolean _neverReview = false;
 		private int _randomAmount = 5;

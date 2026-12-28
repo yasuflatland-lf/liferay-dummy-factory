@@ -165,8 +165,8 @@ public class CompanyScopedIdsTest {
 		inject(creator, "_companyScopedIds", ids);
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(1, "article"), new long[] {20L, 21L}, 0L,
-			new String[0], true, true, 0, "body", 0, 0, 0, "", 0L, 0L,
-			AssetTagNames.EMPTY);
+			new String[0], true, true, WebContentMode.SIMPLE, "body", 0, 0,
+			0, "", 0L, 0L, AssetTagNames.EMPTY);
 
 		// Creation services are deliberately unset: reaching creation would fail.
 		IllegalArgumentException error = assertThrows(

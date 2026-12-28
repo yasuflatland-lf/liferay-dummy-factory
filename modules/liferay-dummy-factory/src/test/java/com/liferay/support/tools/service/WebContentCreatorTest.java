@@ -25,8 +25,8 @@ import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortalUtil;
+import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.utils.JournalUtils;
-import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.utils.RandomizeContentGenerator;
 
 import java.util.ArrayList;
@@ -90,8 +90,15 @@ class WebContentCreatorTest {
 				User.class, Map.of("getCompanyId", 10L)));
 		injectProxy(
 			_creator, "_ddmStructureLocalService",
-			(service, method, args) -> proxy(
-				DDMStructure.class, Map.of("getStructureId", 40L)));
+			(service, method, args) -> {
+				if (method.getName().equals("fetchStructure") &&
+					args[0].equals(_missingStructureGroup)) {
+
+					return null;
+				}
+
+				return proxy(DDMStructure.class, Map.of("getStructureId", 40L));
+			});
 		injectProxy(
 			_creator, "_ddmTemplateLocalService",
 			(service, method, args) -> proxy(
@@ -109,6 +116,11 @@ class WebContentCreatorTest {
 				_groups.add((Long)args[2]);
 				_titles.add(((Map<?, ?>)args[4]).keySet());
 				_descriptions.add(((Map<?, ?>)args[5]).keySet());
+				_articleArguments.add(
+					List.of(
+						Map.copyOf((Map<?, ?>)args[4]),
+						Map.copyOf((Map<?, ?>)args[5]),
+						args[6], args[7], args[8]));
 
 				if ((_failure != null) && (_groups.size() == 2)) {
 					throw _failure;
@@ -211,6 +223,110 @@ class WebContentCreatorTest {
 		assertEquals(List.of(20L, 20L, 22L, 22L), _groups);
 	}
 
+	@ParameterizedTest
+	@CsvSource({
+		"0, Foo 1, Foo 2, " + LDFPortletKeys.DDM_STRUCTURE_KEY,
+		"1, title 1, title 2, " + LDFPortletKeys.DDM_STRUCTURE_KEY,
+		"2, Foo 1, Foo 2, template"
+	})
+	void passesArticleArguments(
+			int type, String first, String second, String templateKey)
+		throws Throwable {
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			type, 2, new String[0], 20L);
+
+		assertTrue(result.success(), result.error());
+		Map<Locale, String> description = Map.of(Locale.US, "Foo");
+
+		assertEquals(
+			List.of(
+				List.of(
+					Map.of(Locale.US, first), description, "xml", 40L,
+					templateKey),
+				List.of(
+					Map.of(Locale.US, second), description, "xml", 40L,
+					templateKey)),
+			_articleArguments);
+	}
+
+	@Test
+	void omitsNumberForSingleDummyTitle() throws Throwable {
+		BatchResult<WebContentPerSiteResult> result = _create(
+			1, 1, new String[0], 20L);
+
+		assertTrue(result.success(), result.error());
+		assertEquals(1, _articleArguments.size());
+		assertEquals(
+			Map.of(Locale.US, "title"), _articleArguments.get(0).get(0));
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1})
+	void continuesAfterMissingBasicStructure(int type) throws Throwable {
+		_missingStructureGroup = 21L;
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			type, 2, new String[0], 21L, 22L);
+
+		assertEquals(
+			List.of(
+				new WebContentPerSiteResult(
+					21L, "Site 21", 0, 2,
+					"Basic Web Content structure '" +
+						LDFPortletKeys.DDM_STRUCTURE_KEY +
+							"' not found for group 21"),
+				new WebContentPerSiteResult(22L, "Site 22", 2, 0, null)),
+			result.items());
+		assertEquals(List.of(22L, 22L), _groups);
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"_ddmStructureLocalService, getStructure",
+		"_ddmTemplateLocalService, getTemplate"
+	})
+	void reportsLookupFailureForSite(String serviceField, String lookup)
+		throws Throwable {
+
+		String message = lookup + " failed";
+
+		injectProxy(
+			_creator, serviceField,
+			(service, method, args) -> {
+				assertEquals(lookup, method.getName());
+
+				throw new PortalException(message);
+			});
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			2, 2, new String[0], 20L);
+
+		assertEquals(
+			List.of(new WebContentPerSiteResult(20L, "Site 20", 0, 2, message)),
+			result.items());
+		assertTrue(_groups.isEmpty());
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1, 2})
+	void reportsProgressAndKeepsCreatedCountWhenFieldsFail(int type)
+		throws Throwable {
+
+		_fieldFailure = new IllegalStateException("fields failed");
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			type, 3, new String[0], 20L);
+
+		assertEquals(
+			List.of(
+				new WebContentPerSiteResult(
+					20L, "Site 20", 1, 2, "fields failed")),
+			result.items());
+		assertEquals(List.of(20L), _groups);
+		assertEquals(List.of(List.of(1L, 3L), List.of(2L, 3L)), _progress);
+	}
+
 	private void _assertBlankMessage(PortalException failure) throws Throwable {
 		_failure = failure;
 
@@ -268,26 +384,33 @@ class WebContentCreatorTest {
 		throws Throwable {
 
 		WebContentBatchSpec spec = new WebContentBatchSpec(
-			new BatchSpec(count, "Foo"), groups, 0L, locales, true, true, type,
-			"body", 2, 2, 0, "", structureId, templateId, null);
+			new BatchSpec(count, "Foo"), groups, 0L, locales, true, true,
+			WebContentMode.fromCode(type), "body", 2, 2, 0, "", structureId,
+			templateId, null);
 
-		return _creator.create(30L, spec, ProgressCallback.NOOP);
+		return _creator.create(
+			30L, spec,
+			(current, total) -> _progress.add(List.of(current, total)));
 	}
 
 	private final JournalArticle _article = proxy(
 		JournalArticle.class, Map.of("getUserId", 30L));
+	private final List<List<Object>> _articleArguments = new ArrayList<>();
 	private final List<String> _contentLanguages = new ArrayList<>();
 	private final WebContentCreator _creator = new WebContentCreator();
 	private final List<Set<?>> _descriptions = new ArrayList<>();
 	private PortalException _failure;
+	private RuntimeException _fieldFailure;
 	private final List<Long> _fieldGroups = new ArrayList<>();
 	private final List<List<String>> _fieldLocales = new ArrayList<>();
 	private final List<Long> _groups = new ArrayList<>();
 	private SafeCloseable _locale;
 	private PortalException _localeFailure;
 	private final List<Long> _localeLookups = new ArrayList<>();
+	private Long _missingStructureGroup;
 	private Language _previousLanguage;
 	private Portal _previousPortal;
+	private final List<List<Long>> _progress = new ArrayList<>();
 	private final List<String> _titleLanguages = new ArrayList<>();
 	private final List<Set<?>> _titles = new ArrayList<>();
 
@@ -317,6 +440,10 @@ class WebContentCreatorTest {
 		public String buildFields(long groupId, String[] locales, String body) {
 			_fieldGroups.add(groupId);
 			_fieldLocales.add(List.of(locales));
+
+			if ((_fieldFailure != null) && (_fieldGroups.size() == 2)) {
+				throw _fieldFailure;
+			}
 
 			return "xml";
 		}
