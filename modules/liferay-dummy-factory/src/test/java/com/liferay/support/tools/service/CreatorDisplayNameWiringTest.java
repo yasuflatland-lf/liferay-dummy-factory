@@ -14,6 +14,8 @@ import com.liferay.journal.model.JournalArticle;
 import com.liferay.message.boards.model.MBThread;
 import com.liferay.message.boards.service.MBThreadLocalService;
 import com.liferay.petra.lang.SafeCloseable;
+import com.liferay.portal.kernel.language.Language;
+import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
@@ -51,6 +53,10 @@ class CreatorDisplayNameWiringTest {
 
 		field.setAccessible(true);
 		_previousInvoker = (TransactionInvoker)field.get(null);
+		_previousLanguage = LanguageUtil.getLanguage();
+		new LanguageUtil().setLanguage(
+			TestModelProxyUtil.proxy(
+				Language.class, Map.of("isAvailableLocale", true)));
 		_previousPortal = PortalUtil.getPortal();
 		_locale = LocaleThreadLocal.setDefaultLocaleWithSafeCloseable(
 			Locale.US);
@@ -62,6 +68,7 @@ class CreatorDisplayNameWiringTest {
 	@AfterEach
 	void tearDown() {
 		new TransactionInvokerUtil().setTransactionInvoker(_previousInvoker);
+		new LanguageUtil().setLanguage(_previousLanguage);
 		new PortalUtil().setPortal(_previousPortal);
 		_locale.close();
 	}
@@ -351,6 +358,7 @@ class CreatorDisplayNameWiringTest {
 	private SafeCloseable _locale;
 	private final List<String> _names = new ArrayList<>();
 	private TransactionInvoker _previousInvoker;
+	private Language _previousLanguage;
 	private Portal _previousPortal;
 	private final ProgressCallback _progress = (current, total) -> {};
 

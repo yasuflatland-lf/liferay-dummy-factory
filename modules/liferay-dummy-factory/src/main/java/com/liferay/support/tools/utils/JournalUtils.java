@@ -46,7 +46,7 @@ public class JournalUtils {
 
 		Fields fields = _ddmLocalUtil.toFields(
 			ddmStructure.getStructureId(), fieldsMap, locales,
-			LocaleUtil.getDefault());
+			LocaleUtil.fromLanguageId(locales[0]));
 
 		return _journalConverter.getContent(ddmStructure, fields, groupId);
 	}
@@ -73,7 +73,7 @@ public class JournalUtils {
 
 		Fields fields = _ddmLocalUtil.toFields(
 			ddmStructure.getStructureId(), fieldsMap, locales,
-			LocaleUtil.getDefault());
+			LocaleUtil.fromLanguageId(locales[0]));
 
 		return _journalConverter.getContent(ddmStructure, fields, groupId);
 	}
