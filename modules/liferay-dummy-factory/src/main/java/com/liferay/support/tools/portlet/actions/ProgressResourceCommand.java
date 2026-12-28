@@ -7,7 +7,7 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.portlet.JSONPortletResponseUtil;
 import com.liferay.portal.kernel.portlet.bridges.mvc.BaseMVCResourceCommand;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCResourceCommand;
-import com.liferay.portal.kernel.util.ParamUtil;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.ProgressTracker;
 import com.liferay.support.tools.constants.LDFPortletKeys;
 
@@ -16,6 +16,7 @@ import jakarta.portlet.ResourceRequest;
 import jakarta.portlet.ResourceResponse;
 
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Reference;
 
 @Component(
 	property = {
@@ -34,12 +35,16 @@ public class ProgressResourceCommand extends BaseMVCResourceCommand {
 		JSONObject responseJson = JSONFactoryUtil.createJSONObject();
 
 		try {
-			String progressId = ParamUtil.getString(
-				resourceRequest, _PROGRESS_ID_PARAM, _DEFAULT_PROGRESS_ID);
+			String progressId = ResourceCommandUtil.getProgressId(
+				resourceRequest, _portal);
 
 			int percent = _readPercent(resourceRequest, progressId);
 
 			responseJson.put("percent", percent);
+		}
+		catch (IllegalArgumentException illegalArgumentException) {
+			responseJson.put("percent", 0);
+			responseJson.put("error", illegalArgumentException.getMessage());
 		}
 		catch (Throwable throwable) {
 			_log.error("Failed to read progress", throwable);
@@ -73,11 +78,10 @@ public class ProgressResourceCommand extends BaseMVCResourceCommand {
 		return 0;
 	}
 
-	private static final String _DEFAULT_PROGRESS_ID = "COMMON_PROGRESS_ID";
-
-	private static final String _PROGRESS_ID_PARAM = "progressId";
-
 	private static final Log _log = LogFactoryUtil.getLog(
 		ProgressResourceCommand.class);
+
+	@Reference
+	private Portal _portal;
 
 }

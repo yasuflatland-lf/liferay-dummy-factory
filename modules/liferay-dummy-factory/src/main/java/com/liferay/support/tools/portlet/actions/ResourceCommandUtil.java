@@ -4,12 +4,28 @@ import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.Portal;
+import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.BatchSpec;
+import com.liferay.support.tools.utils.ProgressManager;
+
+import jakarta.portlet.ResourceRequest;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.function.Function;
 
 class ResourceCommandUtil {
+
+	static String getProgressId(ResourceRequest resourceRequest, Portal portal) {
+		HttpServletRequest httpServletRequest =
+			portal.getOriginalServletRequest(
+				portal.getHttpServletRequest(resourceRequest));
+
+		return ProgressManager.resolveProgressId(
+			httpServletRequest.getParameter(LDFPortletKeys.PROGRESS_ID));
+	}
 
 	static BatchSpec parseBatchSpec(JSONObject data) {
 		return new BatchSpec(

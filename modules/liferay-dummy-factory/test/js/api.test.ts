@@ -9,7 +9,7 @@ import {
 const mockFetch = vi.fn();
 
 beforeEach(() => {
-	global.fetch = mockFetch;
+	globalThis.fetch = mockFetch;
 	mockFetch.mockReset();
 });
 
@@ -97,6 +97,21 @@ describe.each([
 });
 
 describe('postResource', () => {
+	it('appends extra form parameters separately from the JSON data', async () => {
+		mockFetch.mockResolvedValueOnce(Response.json({success: true}));
+		const values = {baseName: 'A & B'};
+		await postResource('/ldf/doc', values, {
+			progressId: 'run_1',
+			extra: 'a+b',
+		});
+		const body = new URLSearchParams(mockFetch.mock.calls[0][1].body);
+		expect([...body]).toEqual([
+			['data', JSON.stringify(values)],
+			['progressId', 'run_1'],
+			['extra', 'a+b'],
+		]);
+	});
+
 	it('sends POST with JSON-stringified data in data parameter', async () => {
 		mockFetch.mockResolvedValueOnce({
 			json: () => Promise.resolve({result: 42}),

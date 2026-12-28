@@ -10,6 +10,7 @@ import {useFormState} from '../hooks/useFormState';
 import {useProgress} from '../hooks/useProgress';
 import {postResource} from '../utils/api';
 import {translate} from '../utils/i18n';
+import {createProgressId} from '../utils/progressId';
 import DynamicSelect from './DynamicSelect';
 import FormField from './FormField';
 import ProgressBar from './ProgressBar';
@@ -102,7 +103,10 @@ function EntityForm({
 
 		startSubmit();
 		setResult(null);
-		start('COMMON_PROGRESS_ID');
+
+		const progressId = createProgressId();
+
+		start(progressId);
 
 		const actionURL = actionResourceURLs[config.actionURL];
 
@@ -130,7 +134,9 @@ function EntityForm({
 			}
 		}
 
-		const response = await postResource(actionURL, submitValues);
+		const response = await postResource(actionURL, submitValues, {
+			progressId,
+		});
 
 		endSubmit();
 		reset();
