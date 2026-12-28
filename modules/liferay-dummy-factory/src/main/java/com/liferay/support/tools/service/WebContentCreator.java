@@ -65,9 +65,10 @@ public class WebContentCreator {
 				companyId, "ddmStructureId", ddmStructureId);
 
 			if (spec.mode() == WebContentMode.STRUCTURE_TEMPLATE) {
+				// JournalConverterImpl walks the structure's own form in order.
 				fieldValues = new StructureFieldValues(
 					structure.getStructureId(),
-					structure.getFullHierarchyDDMForm().getDDMFormFields());
+					structure.getDDMForm().getDDMFormFields());
 			}
 		}
 

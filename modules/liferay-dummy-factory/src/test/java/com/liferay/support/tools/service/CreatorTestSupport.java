@@ -75,9 +75,7 @@ final class CreatorTestSupport {
 
 			return TestModelProxyUtil.proxy(
 				DDMStructure.class,
-				Map.of(
-					"getStructureId", id, "getFullHierarchyDDMForm",
-					new DDMForm()));
+				Map.of("getStructureId", id, "getDDMForm", new DDMForm()));
 		}
 
 		@Override

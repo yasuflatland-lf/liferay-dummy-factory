@@ -152,6 +152,39 @@ class WebContentCreatorTest {
 	}
 
 	@Test
+	void usesOwnFormOrderForUpgradedChildStructure() throws Throwable {
+		DDMFormField heading = new DDMFormField("Heading", "text");
+
+		heading.setDataType("string");
+		heading.setRequired(true);
+
+		DDMFormField fieldset = new DDMFormField(
+			"parentStructureFieldSet", "fieldset");
+
+		fieldset.addNestedDDMFormField(heading);
+
+		DDMForm form = new DDMForm();
+		DDMForm hierarchy = new DDMForm();
+
+		form.addDDMFormField(fieldset);
+		hierarchy.addDDMFormField(heading);
+		hierarchy.addDDMFormField(fieldset);
+		hierarchy.addDDMFormField(_requiredImage());
+		_useStructure(form, hierarchy);
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			2, 1, new String[0], 20L);
+
+		assertTrue(result.success(), result.error());
+		assertEquals(
+			List.of("parentStructureFieldSet", "Heading"),
+			List.copyOf(_fieldValues.keySet()));
+		assertEquals(
+			Map.of(Locale.US, _fieldValues.get("Heading")),
+			_articleArguments.get(0).get(0));
+	}
+
+	@Test
 	void rejectsRequiredImageBeforeEitherSiteStarts() throws Exception {
 		_requireImage();
 
@@ -488,11 +521,22 @@ class WebContentCreatorTest {
 
 	private void _requireImage() throws ReflectiveOperationException {
 		DDMForm form = new DDMForm();
+
+		form.addDDMFormField(_requiredImage());
+		_useStructure(form, form);
+	}
+
+	private DDMFormField _requiredImage() {
 		DDMFormField photo = new DDMFormField("Photo", "image");
 
 		photo.setDataType("image");
 		photo.setRequired(true);
-		form.addDDMFormField(photo);
+
+		return photo;
+	}
+
+	private void _useStructure(DDMForm form, DDMForm hierarchy)
+		throws ReflectiveOperationException {
 
 		inject(
 			_creator, "_companyScopedIds",
@@ -507,8 +551,8 @@ class WebContentCreatorTest {
 					return proxy(
 						DDMStructure.class,
 						Map.of(
-							"getStructureId", id, "getFullHierarchyDDMForm",
-							form));
+							"getStructureId", id, "getDDMForm", form,
+							"getFullHierarchyDDMForm", hierarchy));
 				}
 
 			});
@@ -525,6 +569,7 @@ class WebContentCreatorTest {
 	private RuntimeException _fieldFailure;
 	private final List<Long> _fieldGroups = new ArrayList<>();
 	private final List<List<String>> _fieldLocales = new ArrayList<>();
+	private Map<String, Serializable> _fieldValues;
 	private final List<Long> _groups = new ArrayList<>();
 	private SafeCloseable _locale;
 	private PortalException _localeFailure;
@@ -584,6 +629,8 @@ class WebContentCreatorTest {
 		public String buildFields(
 			long groupId, DDMStructure structure, String[] locales,
 			Map<String, Serializable> values) {
+
+			_fieldValues = values;
 
 			return buildFields(groupId, locales, "");
 		}
