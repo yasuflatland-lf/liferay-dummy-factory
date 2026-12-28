@@ -2,6 +2,7 @@ package com.liferay.support.tools.service;
 
 import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.liferay.document.library.kernel.service.DLAppLocalService;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Repository;
 import com.liferay.portal.kernel.module.service.Snapshot;
@@ -175,22 +175,20 @@ class DocumentCreatorTest {
 		DocumentCreator creator = new DocumentCreator();
 
 		inject(creator, "_companyScopedIds", new AcceptingIds());
-		inject(
+		injectProxy(
 			creator, "_dlAppLocalService",
-			_proxy(
-				DLAppLocalService.class,
-				(proxy, method, args) -> {
-					assertEquals("addFileEntry", method.getName());
+			(proxy, method, args) -> {
+				assertEquals("addFileEntry", method.getName());
 
-					_calls.add(args);
+				_calls.add(args);
 
-					if ((_calls.size() == 2) && (_failure != null)) {
-						throw _failure;
-					}
+				if ((_calls.size() == 2) && (_failure != null)) {
+					throw _failure;
+				}
 
-					return (_calls.size() == 1) ? _first :
-						TestModelProxyUtil.proxy(FileEntry.class, Map.of());
-				}));
+				return (_calls.size() == 1) ? _first :
+					TestModelProxyUtil.proxy(FileEntry.class, Map.of());
+			});
 
 		TransactionInvoker invoker = (TransactionInvoker)_field(
 			TransactionInvokerUtil.class, "_transactionInvoker").get(null);

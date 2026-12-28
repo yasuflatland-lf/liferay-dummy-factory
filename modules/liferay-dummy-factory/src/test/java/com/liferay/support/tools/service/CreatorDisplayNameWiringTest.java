@@ -2,6 +2,7 @@ package com.liferay.support.tools.service;
 
 import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,7 +31,6 @@ import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -313,36 +313,31 @@ class CreatorDisplayNameWiringTest {
 			Object creator, String fieldName, String methodName, int index)
 		throws Exception {
 
-		Field field = creator.getClass().getDeclaredField(fieldName);
-		Class<?> type = field.getType();
-
-		inject(
+		injectProxy(
 			creator, fieldName,
-			Proxy.newProxyInstance(
-				type.getClassLoader(), new Class<?>[] {type},
-				(proxy, method, args) -> {
-					if (methodName.equals("addArticle") &&
-						method.getName().equals("updateArticle")) {
-
-						return TestModelProxyUtil.proxy(
-							JournalArticle.class, Map.of());
-					}
-
-					assertEquals(methodName, method.getName());
-
-					Object name = args[index];
-
-					if (name instanceof Map<?, ?> localized) {
-						name = localized.get(Locale.US);
-					}
-
-					_names.add((String)name);
+			(proxy, method, args) -> {
+				if (methodName.equals("addArticle") &&
+					method.getName().equals("updateArticle")) {
 
 					return TestModelProxyUtil.proxy(
-						method.getReturnType(),
-						(creator instanceof OrganizationCreator) ?
-							Map.of("getParentOrganizationId", args[1]) : Map.of());
-				}));
+						JournalArticle.class, Map.of());
+				}
+
+				assertEquals(methodName, method.getName());
+
+				Object name = args[index];
+
+				if (name instanceof Map<?, ?> localized) {
+					name = localized.get(Locale.US);
+				}
+
+				_names.add((String)name);
+
+				return TestModelProxyUtil.proxy(
+					method.getReturnType(),
+					(creator instanceof OrganizationCreator) ?
+						Map.of("getParentOrganizationId", args[1]) : Map.of());
+			});
 	}
 
 	private void _injectUser(Object creator) throws Exception {

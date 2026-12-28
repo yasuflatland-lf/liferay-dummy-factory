@@ -1,6 +1,7 @@
 package com.liferay.support.tools.service;
 
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
@@ -11,7 +12,6 @@ import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -81,9 +81,8 @@ public class CompanyScopedIdsTest {
 			assertNotNull(expectedField, method.getName());
 
 			for (Field field : CompanyScopedIds.class.getDeclaredFields()) {
-				Class<?> serviceType = field.getType();
-				Object service = Proxy.newProxyInstance(
-					serviceType.getClassLoader(), new Class<?>[] {serviceType},
+				injectProxy(
+					ids, field.getName(),
 					(proxy, fetch, args) -> {
 						calls.add(field.getName());
 
@@ -97,8 +96,6 @@ public class CompanyScopedIdsTest {
 
 						return null;
 					});
-
-				inject(ids, field.getName(), service);
 			}
 
 			assertDoesNotThrow(() -> method.invoke(ids, 10L, method.getName(), 20L));
@@ -117,17 +114,13 @@ public class CompanyScopedIdsTest {
 			calls.clear();
 
 			for (Field field : CompanyScopedIds.class.getDeclaredFields()) {
-				Class<?> serviceType = field.getType();
-
-				inject(
+				injectProxy(
 					ids, field.getName(),
-					Proxy.newProxyInstance(
-						serviceType.getClassLoader(), new Class<?>[] {serviceType},
-						(proxy, fetch, args) -> {
-							calls.add(field.getName());
+					(proxy, fetch, args) -> {
+						calls.add(field.getName());
 
-							return null;
-						}));
+						return null;
+					});
 			}
 
 			var missing = assertThrows(
@@ -161,14 +154,11 @@ public class CompanyScopedIdsTest {
 		CompanyScopedIds ids = validator(null);
 
 		_setUserCompany(ids, 10L);
-		inject(
+		injectProxy(
 			ids, "_groupLocalService",
-			Proxy.newProxyInstance(
-				GroupLocalService.class.getClassLoader(),
-				new Class<?>[] {GroupLocalService.class},
-				(proxy, method, args) -> TestModelProxyUtil.proxy(
-					Group.class,
-					Map.of("getCompanyId", (long)args[0] == 20L ? 10L : 11L))));
+			(proxy, method, args) -> TestModelProxyUtil.proxy(
+				Group.class,
+				Map.of("getCompanyId", (long)args[0] == 20L ? 10L : 11L)));
 
 		WebContentCreator creator = new WebContentCreator();
 

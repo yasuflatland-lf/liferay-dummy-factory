@@ -2,6 +2,8 @@ package com.liferay.support.tools.service;
 
 import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+import static com.liferay.support.tools.service.CreatorTestSupport.recordTransactions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.blogs.model.BlogsEntry;
-import com.liferay.blogs.service.BlogsEntryLocalService;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
@@ -34,22 +35,18 @@ class BlogsCreatorTest {
 
 		inject(_creator, "_companyScopedIds", new AcceptingIds());
 
-		Class<?> service = BlogsEntryLocalService.class;
-
-		inject(
+		injectProxy(
 			_creator, "_blogsEntryLocalService",
-			Proxy.newProxyInstance(
-				service.getClassLoader(), new Class<?>[] {service},
-				(proxy, method, args) -> {
-					assertEquals("addEntry", method.getName());
-					_titles.add((String)args[1]);
+			(proxy, method, args) -> {
+				assertEquals("addEntry", method.getName());
+				_titles.add((String)args[1]);
 
-					if (_failAll || (_titles.size() == 2)) {
-						throw _exception;
-					}
+				if (_failAll || (_titles.size() == 2)) {
+					throw _exception;
+				}
 
-					return (_titles.size() == 1) ? _first : _third;
-				}));
+				return (_titles.size() == 1) ? _first : _third;
+			});
 	}
 
 	@AfterEach
@@ -151,11 +148,11 @@ class BlogsCreatorTest {
 			boolean enabled, String[] urls)
 		throws Throwable {
 
-		CreatorTestSupport.recordTransactions(_events);
+		recordTransactions(_events);
 
 		List<BlogsEntry> added = new ArrayList<>();
 
-		CreatorTestSupport.injectProxy(
+		injectProxy(
 			_creator, "_blogsEntryLocalService",
 			(proxy, method, args) -> {
 				_events.add(method.getName());

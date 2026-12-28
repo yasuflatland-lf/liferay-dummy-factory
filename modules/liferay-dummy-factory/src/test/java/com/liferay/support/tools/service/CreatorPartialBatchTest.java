@@ -2,6 +2,7 @@ package com.liferay.support.tools.service;
 
 import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,8 +24,6 @@ import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
-
-import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -160,23 +159,19 @@ class CreatorPartialBatchTest {
 
 		_first = TestModelProxyUtil.proxy(model, Map.of());
 
-		Class<?> service = creator.getClass().getDeclaredField(fieldName).getType();
-
-		inject(
+		injectProxy(
 			creator, fieldName,
-			Proxy.newProxyInstance(
-				service.getClassLoader(), new Class<?>[] {service},
-				(proxy, method, args) -> {
-					assertEquals(addMethod, method.getName());
-					_addInvocations.add(_invoker._activeInvocation);
-					_calls.add(args);
+			(proxy, method, args) -> {
+				assertEquals(addMethod, method.getName());
+				_addInvocations.add(_invoker._activeInvocation);
+				_calls.add(args);
 
-					if (_calls.size() == 2) {
-						throw new PortalException("boom");
-					}
+				if (_calls.size() == 2) {
+					throw new PortalException("boom");
+				}
 
-					return _first;
-				}));
+				return _first;
+			});
 	}
 
 	private void _wireMessages(Object creator) throws ReflectiveOperationException {

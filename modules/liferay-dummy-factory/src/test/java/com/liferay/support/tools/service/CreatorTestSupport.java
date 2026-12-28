@@ -22,13 +22,13 @@ final class CreatorTestSupport {
 	}
 
 	static void injectProxy(
-			Object creator, String name, InvocationHandler handler)
+			Object target, String fieldName, InvocationHandler handler)
 		throws ReflectiveOperationException {
 
-		Class<?> type = creator.getClass().getDeclaredField(name).getType();
+		Class<?> type = target.getClass().getDeclaredField(fieldName).getType();
 
 		inject(
-			creator, name,
+			target, fieldName,
 			Proxy.newProxyInstance(
 				type.getClassLoader(), new Class<?>[] {type}, handler));
 	}

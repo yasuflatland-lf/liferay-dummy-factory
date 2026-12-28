@@ -2,6 +2,7 @@ package com.liferay.support.tools.service;
 
 import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,9 +20,6 @@ import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.CommonUtil;
 import com.liferay.support.tools.utils.LifecycleTransactionInvoker;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
-
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -316,7 +314,7 @@ class UserCreatorTest {
 	private UserCreator _creator() throws Exception {
 		UserCreator creator = new UserCreator();
 
-		_service(
+		injectProxy(
 			creator, "_userLocalService",
 			(proxy, method, args) -> {
 				assertEquals("addUserWithWorkflow", method.getName());
@@ -377,7 +375,7 @@ class UserCreatorTest {
 	}
 
 	private void _membershipServices(UserCreator creator) throws Exception {
-		_service(
+		injectProxy(
 			creator, "_organizationLocalService",
 			(proxy, method, args) -> {
 				assertEquals("getOrganization", method.getName());
@@ -390,7 +388,7 @@ class UserCreatorTest {
 					Organization.class,
 					Map.of("getGroup", group, "getGroupId", 100L + id));
 			});
-		_service(
+		injectProxy(
 			creator, "_userGroupRoleLocalService",
 			(proxy, method, args) -> {
 				assertEquals("addUserGroupRoles", method.getName());
@@ -398,7 +396,7 @@ class UserCreatorTest {
 
 				return List.of();
 			});
-		_service(
+		injectProxy(
 			creator, "_groupLocalService",
 			(proxy, method, args) -> {
 				if (method.getName().equals("fetchGroup")) {
@@ -415,18 +413,6 @@ class UserCreatorTest {
 
 				return true;
 			});
-	}
-
-	private void _service(
-			UserCreator creator, String name, InvocationHandler handler)
-		throws Exception {
-
-		Class<?> type = UserCreator.class.getDeclaredField(name).getType();
-
-		inject(
-			creator, name,
-			Proxy.newProxyInstance(
-				type.getClassLoader(), new Class<?>[] {type}, handler));
 	}
 
 	private List<Long> _userIds(BatchResult<User> result) {
