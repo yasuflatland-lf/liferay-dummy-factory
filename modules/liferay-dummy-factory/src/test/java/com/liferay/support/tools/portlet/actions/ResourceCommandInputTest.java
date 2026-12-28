@@ -18,6 +18,8 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ResourceCommandInputTest {
 
@@ -84,6 +86,34 @@ class ResourceCommandInputTest {
 			_creator(
 				spec -> assertArrayEquals(new long[] {20, 21}, spec.groupIds())),
 			_data().put("groupIds", "20, ,21"));
+	}
+
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = {"  ", " , "})
+	void wcmPassesEmptyLocalesForMissingOrBlankInput(String locales)
+		throws Exception {
+
+		JSONObject data = _data();
+
+		if (locales != null) {
+			data.put("locales", locales);
+		}
+
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(spec -> assertArrayEquals(new String[0], spec.locales())),
+			data);
+	}
+
+	@Test
+	void wcmTrimsAndDropsBlankLocales() throws Exception {
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(
+				spec -> assertArrayEquals(
+					new String[] {"en_US", "ja_JP"}, spec.locales())),
+			_data().put("locales", " en_US, ,ja_JP "));
 	}
 
 	private void _assertWcmRejected(JSONObject data, String error)

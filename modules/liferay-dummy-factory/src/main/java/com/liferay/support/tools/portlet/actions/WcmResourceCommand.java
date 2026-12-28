@@ -1,6 +1,5 @@
 package com.liferay.support.tools.portlet.actions;
 
-import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
@@ -9,19 +8,13 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.portlet.bridges.mvc.BaseMVCResourceCommand;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCResourceCommand;
 import com.liferay.portal.kernel.util.GetterUtil;
-import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
-import com.liferay.portal.kernel.util.Validator;
 import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 
 import jakarta.portlet.ResourceRequest;
 import jakarta.portlet.ResourceResponse;
@@ -61,7 +54,8 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 					ResourceCommandUtil.parseBatchSpec(data),
 					groupIds,
 					GetterUtil.getLong(data.getString("folderId")),
-					_parseLocales(data.getString("locales"), groupIds[0]),
+					ResourceCommandUtil.splitValues(
+						data.getString("locales"), ","),
 					ResourceCommandUtil.optBoolean(
 						data, "neverExpire", true),
 					ResourceCommandUtil.optBoolean(
@@ -167,38 +161,6 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 
 		throw new IllegalArgumentException(
 			"groupIds entries must be positive", cause);
-	}
-
-	private String[] _parseLocales(String localesCsv, long groupId) {
-		if (Validator.isNotNull(localesCsv)) {
-			List<String> parsed = new ArrayList<>();
-
-			for (String token : localesCsv.split(",")) {
-				if ((token != null) && !token.trim().isEmpty()) {
-					parsed.add(token.trim());
-				}
-			}
-
-			if (!parsed.isEmpty()) {
-				return parsed.toArray(new String[0]);
-			}
-		}
-
-		try {
-			Locale defaultLocale = _portal.getSiteDefaultLocale(groupId);
-
-			return new String[] {LocaleUtil.toLanguageId(defaultLocale)};
-		}
-		catch (PortalException portalException) {
-			_log.warn(
-				"Unable to resolve site default locale for groupId " +
-					groupId + ", falling back to portal default",
-				portalException);
-
-			return new String[] {
-				LocaleUtil.toLanguageId(LocaleUtil.getDefault())
-			};
-		}
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
