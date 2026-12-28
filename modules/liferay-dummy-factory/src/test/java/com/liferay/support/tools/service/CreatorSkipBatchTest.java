@@ -2,6 +2,8 @@ package com.liferay.support.tools.service;
 
 import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+import static com.liferay.support.tools.service.CreatorTestSupport.recordTransactions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -13,20 +15,16 @@ import com.liferay.portal.kernel.exception.GroupKeyException;
 import com.liferay.portal.kernel.exception.LayoutFriendlyURLException;
 import com.liferay.portal.kernel.exception.LayoutNameException;
 import com.liferay.portal.kernel.exception.PortalException;
-import com.liferay.portal.kernel.transaction.TransactionConfig;
+import com.liferay.portal.kernel.model.LayoutSet;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 import java.util.function.IntFunction;
 import java.util.stream.Stream;
 
@@ -43,25 +41,7 @@ class CreatorSkipBatchTest {
 
 	@BeforeEach
 	void setUp() {
-		new TransactionInvokerUtil().setTransactionInvoker(
-			new DirectTransactionInvoker() {
-
-				@Override
-				public <T> T invoke(
-						TransactionConfig config, Callable<T> callable)
-					throws Throwable {
-
-					_events.add("begin");
-
-					try {
-						return super.invoke(config, callable);
-					}
-					finally {
-						_events.add("end");
-					}
-				}
-
-			});
+		recordTransactions(_events);
 	}
 
 	@AfterEach
@@ -161,6 +141,19 @@ class CreatorSkipBatchTest {
 			_events);
 	}
 
+	@Test
+	void siteCreatorStopsWhenSecondSiteHasNoTemplateUuid() throws Throwable {
+		_unlinkedGroupId = 2L;
+
+		_assertResult(
+			_sites(11L, 0L, 0L, false), 1, 0,
+			"Created 1 of 3 sites; 'Foo 2' failed: Site template 11 could " +
+				"not be linked to the public pages of group 2");
+		assertEquals(List.of("Foo 1", "Foo 2"), _names);
+		assertEquals(
+			Collections.nCopies(2, List.of(11L, 0L, true, false)), _links);
+	}
+
 	private void _assertResult(
 		BatchResult<?> result, int count, int skipped, String error) {
 
@@ -189,18 +182,6 @@ class CreatorSkipBatchTest {
 
 		return ((message == null) || message.isBlank()) ?
 			skip.getClass().getName() : message;
-	}
-
-	private static void _proxy(
-			Object creator, String name, InvocationHandler handler)
-		throws ReflectiveOperationException {
-
-		Class<?> type = creator.getClass().getDeclaredField(name).getType();
-
-		inject(
-			creator, name,
-			Proxy.newProxyInstance(
-				type.getClassLoader(), new Class<?>[] {type}, handler));
 	}
 
 	private BatchResult<?> _run(Creator creator) throws Throwable {
@@ -242,12 +223,13 @@ class CreatorSkipBatchTest {
 			long siteTemplateId, long publicId, long privateId, boolean failSecond)
 		throws Throwable {
 
+		LayoutSetPrototypeLinker linker = new LayoutSetPrototypeLinker();
 		SiteCreator sites = new SiteCreator();
 
 		inject(sites, "_companyScopedIds", new AcceptingIds());
 		_wire(sites, "_groupLocalService", "addGroup", 6);
-		_proxy(
-			sites, "_sites",
+		injectProxy(
+			linker, "_sites",
 			(proxy, method, args) -> {
 				assertEquals("updateLayoutSetPrototypesLinks", method.getName());
 				assertSame(_returned.get(_returned.size() - 1), args[0]);
@@ -260,6 +242,21 @@ class CreatorSkipBatchTest {
 
 				return null;
 			});
+
+		injectProxy(
+			linker, "_layoutSetLocalService",
+			(proxy, method, args) -> {
+				assertEquals("getLayoutSet", method.getName());
+				assertEquals((long)_names.size(), args[0]);
+				assertEquals("link", _events.get(_events.size() - 1));
+
+				return TestModelProxyUtil.proxy(
+					LayoutSet.class,
+					Map.of(
+						"getLayoutSetPrototypeUuid",
+						args[0].equals(_unlinkedGroupId) ? "" : "uuid"));
+			});
+		inject(sites, "_layoutSetPrototypeLinker", linker);
 
 		return sites.create(
 			1L, 2L, _batch, SiteMembershipType.OPEN, 0L, siteTemplateId,
@@ -279,7 +276,7 @@ class CreatorSkipBatchTest {
 	private void _wire(Object creator, String field, String add, int nameIndex)
 		throws ReflectiveOperationException {
 
-		_proxy(
+		injectProxy(
 			creator, field,
 			(proxy, method, args) -> {
 				assertEquals(add, method.getName());
@@ -303,8 +300,17 @@ class CreatorSkipBatchTest {
 					throw failure;
 				}
 
+				Map<String, Object> values = Map.of();
+
+				if (creator instanceof SiteCreator) {
+					values = Map.of("getGroupId", (long)_names.size());
+				}
+				else if (creator instanceof OrganizationCreator) {
+					values = Map.of("getParentOrganizationId", args[1]);
+				}
+
 				Object item = TestModelProxyUtil.proxy(
-					method.getReturnType(), Map.of());
+					method.getReturnType(), values);
 
 				_returned.add(item);
 
@@ -340,5 +346,6 @@ class CreatorSkipBatchTest {
 	private final ProgressCallback _callback =
 		(current, total) -> _progress.add(current + "/" + total);
 	private final List<Object> _returned = new ArrayList<>();
+	private long _unlinkedGroupId;
 
 }

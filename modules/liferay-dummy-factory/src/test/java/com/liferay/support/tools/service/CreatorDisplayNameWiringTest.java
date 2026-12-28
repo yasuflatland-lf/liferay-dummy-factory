@@ -71,6 +71,10 @@ class CreatorDisplayNameWiringTest {
 
 		_capture(creator, "_groupLocalService", "addGroup", 6);
 
+		inject(
+			creator, "_layoutSetPrototypeLinker",
+			new LayoutSetPrototypeLinker());
+
 		_assertNames(
 			count, creator.create(
 				30L, 10L, new BatchSpec(count, "Base"), SiteMembershipType.OPEN,

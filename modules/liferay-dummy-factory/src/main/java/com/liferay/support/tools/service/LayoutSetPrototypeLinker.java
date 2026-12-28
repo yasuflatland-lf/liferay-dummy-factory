@@ -1,7 +1,10 @@
 package com.liferay.support.tools.service;
 
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.LayoutSet;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.service.LayoutSetLocalService;
 import com.liferay.sites.kernel.util.Sites;
 
 import org.osgi.service.component.annotations.Component;
@@ -37,7 +40,37 @@ public class LayoutSetPrototypeLinker {
 		_sites.updateLayoutSetPrototypesLinks(
 			group, publicLayoutSetPrototypeId, privateLayoutSetPrototypeId,
 			publicEnabled, privateEnabled);
+
+		// Liferay ignores a template deleted after the ID check.
+		if (publicEnabled) {
+			_checkLink(group.getGroupId(), false, publicLayoutSetPrototypeId);
+		}
+
+		if (privateEnabled) {
+			_checkLink(group.getGroupId(), true, privateLayoutSetPrototypeId);
+		}
 	}
+
+	private void _checkLink(
+			long groupId, boolean privateLayout, long layoutSetPrototypeId)
+		throws PortalException {
+
+		LayoutSet layoutSet = _layoutSetLocalService.getLayoutSet(
+			groupId, privateLayout);
+
+		String uuid = layoutSet.getLayoutSetPrototypeUuid();
+
+		if ((uuid == null) || uuid.isBlank()) {
+			throw new PortalException(
+				"Site template " + layoutSetPrototypeId +
+					" could not be linked to the " +
+						(privateLayout ? "private" : "public") +
+							" pages of group " + groupId);
+		}
+	}
+
+	@Reference
+	private LayoutSetLocalService _layoutSetLocalService;
 
 	@Reference
 	private Sites _sites;
