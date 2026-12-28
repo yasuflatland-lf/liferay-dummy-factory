@@ -54,7 +54,9 @@ class CompanyResourceCommandInputTest extends ResourceCommandTestSupport {
 	}
 
 	@ParameterizedTest
-	@CsvSource({"webId,' acme '", "virtualHostname,' host '", "mx,' mx '"})
+	@CsvSource({
+		"webId,'   '", "webId,' acme '", "virtualHostname,' host '", "mx,' mx '"
+	})
 	void rejectsUntrimmedIdentifier(String field, String value)
 		throws Exception {
 

@@ -219,6 +219,7 @@ class CompanyCreatorTest {
 
 	@ParameterizedTest
 	@CsvSource({
+		"webId, '   ', host, mx",
 		"webId, ' acme', host, mx",
 		"webId, 'acme ', host, mx",
 		"webId, '\u3000acme', host, mx",

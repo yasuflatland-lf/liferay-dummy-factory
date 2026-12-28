@@ -28,11 +28,11 @@ public class CompanyCreator {
 			int maxUsers, boolean active, ProgressCallback progress)
 		throws Throwable {
 
-		BatchSpec batchSpec = new BatchSpec(count, webId);
-
 		_validateWhitespace("webId", webId);
 		_validateWhitespace("virtualHostname", virtualHostname);
 		_validateWhitespace("mx", mx);
+
+		BatchSpec batchSpec = new BatchSpec(count, webId);
 
 		int lastIndex = count - 1;
 
