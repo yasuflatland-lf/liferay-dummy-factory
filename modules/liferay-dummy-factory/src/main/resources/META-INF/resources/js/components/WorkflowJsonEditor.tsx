@@ -11,6 +11,7 @@ import {
 	getWorkflowJsonSamples,
 	loadWorkflowJsonSample,
 	planWorkflowJson,
+	resultToneFor,
 	type WorkflowJsonResultTone,
 	type WorkflowJsonSample,
 	type WorkflowJsonWorkspaceResult,
@@ -24,6 +25,12 @@ export interface WorkflowJsonEditorProps {
 	planResourceURL?: string;
 	value: string;
 }
+
+const _resultTitleKeys: Record<WorkflowJsonResultTone, string> = {
+	danger: 'workflow-json-action-failed',
+	success: 'workflow-json-action-completed',
+	warning: 'workflow-json-action-completed-with-warnings',
+};
 
 const _workflowJsonSamples = getWorkflowJsonSamples();
 
@@ -61,31 +68,6 @@ function _getResponseBody(response: unknown): string {
 	}
 
 	return _stringifyValue(response);
-}
-
-function _hasValidationErrors(data: unknown): boolean {
-	if (!data || typeof data !== 'object' || Array.isArray(data)) {
-		return false;
-	}
-
-	const candidate = data as {errors?: unknown};
-
-	return Array.isArray(candidate.errors) && candidate.errors.length > 0;
-}
-
-function _getResultTone(
-	error: boolean,
-	hasWarnings: boolean
-): WorkflowJsonResultTone {
-	if (error) {
-		return 'danger';
-	}
-
-	if (hasWarnings) {
-		return 'warning';
-	}
-
-	return 'success';
 }
 
 function _format(template: string, ...args: string[]): string {
@@ -309,16 +291,13 @@ function WorkflowJsonEditor({
 				return;
 			}
 
-			const hasWarnings = _hasValidationErrors(response.data);
-			const titleKey = hasWarnings
-				? 'workflow-json-action-completed-with-warnings'
-				: 'workflow-json-action-completed';
+			const tone = resultToneFor(action, response.data);
 
 			_setResult(
 				action,
-				_format(translate(titleKey), actionLabel),
+				_format(translate(_resultTitleKeys[tone]), actionLabel),
 				_getResponseBody(response.data),
-				_getResultTone(false, hasWarnings)
+				tone
 			);
 		}
 		catch (error) {
