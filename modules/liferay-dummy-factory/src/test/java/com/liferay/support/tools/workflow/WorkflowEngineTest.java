@@ -34,6 +34,31 @@ class WorkflowEngineTest {
 	}
 
 	@Test
+	void executePropagatesError() {
+		AssertionError failure = new AssertionError();
+		WorkflowFunction function = new DefaultWorkflowFunction(
+			new WorkflowFunctionDescriptor(
+				"site.create", "create site", List.of(), "WorkflowStepResult"),
+			request -> {
+				throw failure;
+			});
+		WorkflowEngine engine = new WorkflowEngine(
+			new MapWorkflowFunctionRegistry(Map.of("site.create", function)));
+		WorkflowPlan plan = new WorkflowPlan(
+			new WorkflowDefinition(
+				"1.0", "workflow-1", Map.of(),
+				List.of(
+					new WorkflowStepDefinition(
+						"createSite", "site.create", "idem-1", List.of(),
+						WorkflowErrorPolicy.FAIL_FAST))));
+
+		AssertionError thrown = assertThrows(
+			AssertionError.class, () -> engine.execute(plan));
+
+		assertSame(failure, thrown);
+	}
+
+	@Test
 	void executeResolvesInputAndStepReferencesInOrder() throws Exception {
 		Map<String, WorkflowFunction> functions = new LinkedHashMap<>();
 
