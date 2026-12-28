@@ -1,12 +1,13 @@
 package com.liferay.support.tools.service;
 
-import java.lang.reflect.Field;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 public class CreatorCompanyScopeWiringTest {
 
@@ -17,7 +18,7 @@ public class CreatorCompanyScopeWiringTest {
 			RecordingIds ids = new RecordingIds(expected);
 			BlogsCreator creator = new BlogsCreator();
 
-			_inject(creator, ids);
+			inject(creator, "_companyScopedIds", ids);
 
 			assertSame(
 				ids._marker,
@@ -38,7 +39,7 @@ public class CreatorCompanyScopeWiringTest {
 		RecordingIds ids = new RecordingIds(expected);
 		OrganizationCreator creator = new OrganizationCreator();
 
-		_inject(creator, ids);
+		inject(creator, "_companyScopedIds", ids);
 
 		assertSame(
 			ids._marker,
@@ -54,7 +55,7 @@ public class CreatorCompanyScopeWiringTest {
 		RecordingIds ids = new RecordingIds(null);
 		OrganizationCreator creator = new OrganizationCreator();
 
-		_inject(creator, ids);
+		inject(creator, "_companyScopedIds", ids);
 
 		// A null batch stops execution immediately after the ID checks.
 		assertThrows(
@@ -70,7 +71,7 @@ public class CreatorCompanyScopeWiringTest {
 		RecordingIds ids = new RecordingIds(last);
 		SiteCreator creator = new SiteCreator();
 
-		_inject(creator, ids);
+		inject(creator, "_companyScopedIds", ids);
 
 		assertSame(
 			ids._marker,
@@ -93,7 +94,7 @@ public class CreatorCompanyScopeWiringTest {
 		RecordingIds ids = new RecordingIds(null);
 		SiteCreator creator = new SiteCreator();
 
-		_inject(creator, ids);
+		inject(creator, "_companyScopedIds", ids);
 
 		assertThrows(
 			NullPointerException.class,
@@ -109,7 +110,7 @@ public class CreatorCompanyScopeWiringTest {
 		RecordingIds ids = new RecordingIds(last);
 		UserCreator creator = new UserCreator();
 
-		_inject(creator, ids);
+		inject(creator, "_companyScopedIds", ids);
 
 		assertSame(
 			ids._marker,
@@ -128,21 +129,12 @@ public class CreatorCompanyScopeWiringTest {
 		RecordingIds ids = new RecordingIds(null);
 		UserCreator creator = new UserCreator();
 
-		_inject(creator, ids);
+		inject(creator, "_companyScopedIds", ids);
 
 		assertThrows(
 			NullPointerException.class,
 			() -> creator.create(30L, 10L, _userSpec(0L, 0L), null));
 		assertEquals(_memberships(), ids._calls);
-	}
-
-	private static void _inject(Object creator, CompanyScopedIds ids)
-		throws ReflectiveOperationException {
-
-		Field field = creator.getClass().getDeclaredField("_companyScopedIds");
-
-		field.setAccessible(true);
-		field.set(creator, ids);
 	}
 
 	private static List<Call> _memberships() {

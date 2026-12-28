@@ -1,5 +1,8 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -16,7 +19,6 @@ import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 
@@ -182,15 +184,6 @@ class CreatorSkipBatchTest {
 			"Created 1 of 3 " + creator._label + "; 'Foo 2' failed: boom");
 	}
 
-	private static void _inject(Object creator, String name, Object value)
-		throws ReflectiveOperationException {
-
-		Field field = creator.getClass().getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(creator, value);
-	}
-
 	private static String _message(PortalException skip) {
 		String message = skip.getMessage();
 
@@ -204,7 +197,7 @@ class CreatorSkipBatchTest {
 
 		Class<?> type = creator.getClass().getDeclaredField(name).getType();
 
-		_inject(
+		inject(
 			creator, name,
 			Proxy.newProxyInstance(
 				type.getClassLoader(), new Class<?>[] {type}, handler));
@@ -236,7 +229,7 @@ class CreatorSkipBatchTest {
 			case LayoutCreator -> {
 				LayoutCreator layouts = new LayoutCreator();
 
-				_inject(layouts, "_companyScopedIds", new LocalIds());
+				inject(layouts, "_companyScopedIds", new AcceptingIds());
 				_wire(layouts, "_layoutLocalService", "addLayout", 5);
 
 				yield layouts.create(
@@ -251,7 +244,7 @@ class CreatorSkipBatchTest {
 
 		SiteCreator sites = new SiteCreator();
 
-		_inject(sites, "_companyScopedIds", new LocalIds());
+		inject(sites, "_companyScopedIds", new AcceptingIds());
 		_wire(sites, "_groupLocalService", "addGroup", 6);
 		_proxy(
 			sites, "_sites",
@@ -334,23 +327,6 @@ class CreatorSkipBatchTest {
 
 		private final IntFunction<PortalException> _duplicate;
 		private final String _label;
-
-	}
-
-	private static class LocalIds extends CompanyScopedIds {
-
-		@Override
-		public long companyId(long userId) {
-			return 2L;
-		}
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void layoutSetPrototype(long companyId, String parameter, long id) {
-		}
 
 	}
 

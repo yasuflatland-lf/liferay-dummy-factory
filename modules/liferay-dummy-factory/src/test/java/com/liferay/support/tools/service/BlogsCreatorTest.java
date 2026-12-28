@@ -1,5 +1,8 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,7 +14,6 @@ import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
@@ -29,12 +31,12 @@ class BlogsCreatorTest {
 		new TransactionInvokerUtil().setTransactionInvoker(
 			new DirectTransactionInvoker());
 
-		_inject("_companyScopedIds", new LocalIds());
+		inject(_creator, "_companyScopedIds", new AcceptingIds());
 
 		Class<?> service = BlogsEntryLocalService.class;
 
-		_inject(
-			"_blogsEntryLocalService",
+		inject(
+			_creator, "_blogsEntryLocalService",
 			Proxy.newProxyInstance(
 				service.getClassLoader(), new Class<?>[] {service},
 				(proxy, method, args) -> {
@@ -109,15 +111,6 @@ class BlogsCreatorTest {
 			result.error());
 	}
 
-	private void _inject(String name, Object value)
-		throws ReflectiveOperationException {
-
-		Field field = BlogsCreator.class.getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(_creator, value);
-	}
-
 	private final BlogsCreator _creator = new BlogsCreator();
 	private Exception _exception = new PortalException("boom");
 	private boolean _failAll;
@@ -128,18 +121,5 @@ class BlogsCreatorTest {
 	private final BlogsEntry _third = TestModelProxyUtil.proxy(
 		BlogsEntry.class, Map.of());
 	private final List<String> _titles = new ArrayList<>();
-
-	private static class LocalIds extends CompanyScopedIds {
-
-		@Override
-		public long companyId(long userId) {
-			return 10L;
-		}
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-	}
 
 }

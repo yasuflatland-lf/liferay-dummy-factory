@@ -1,5 +1,8 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,7 +20,6 @@ import com.liferay.support.tools.utils.CommonUtil;
 import com.liferay.support.tools.utils.LifecycleTransactionInvoker;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 
@@ -328,7 +330,7 @@ class UserCreatorTest {
 					User.class, Map.of("getUserId", (long)_calls.size()));
 			});
 
-		_set(
+		inject(
 			creator, "_commonUtil",
 			new CommonUtil() {
 
@@ -339,7 +341,7 @@ class UserCreatorTest {
 
 			});
 
-		_set(creator, "_companyScopedIds", new _LocalIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_membershipServices(creator);
 		_layoutServices(creator);
 
@@ -347,7 +349,7 @@ class UserCreatorTest {
 	}
 
 	private void _layoutServices(UserCreator creator) throws Exception {
-		_set(
+		inject(
 			creator, "_userLayoutInitializer",
 			new UserLayoutInitializer() {
 
@@ -357,7 +359,7 @@ class UserCreatorTest {
 				}
 
 			});
-		_set(
+		inject(
 			creator, "_layoutSetPrototypeLinker",
 			new LayoutSetPrototypeLinker() {
 
@@ -420,19 +422,10 @@ class UserCreatorTest {
 
 		Class<?> type = UserCreator.class.getDeclaredField(name).getType();
 
-		_set(
+		inject(
 			creator, name,
 			Proxy.newProxyInstance(
 				type.getClassLoader(), new Class<?>[] {type}, handler));
-	}
-
-	private void _set(UserCreator creator, String name, Object value)
-		throws Exception {
-
-		Field field = UserCreator.class.getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(creator, value);
 	}
 
 	private List<Long> _userIds(BatchResult<User> result) {
@@ -445,26 +438,6 @@ class UserCreatorTest {
 	private long _failMembershipFor;
 	private Exception _failure;
 	private final List<String> _progress = new ArrayList<>();
-
-	private static class _LocalIds extends CompanyScopedIds {
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void layoutSetPrototype(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void organization(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void role(long companyId, String parameter, long id) {
-		}
-
-	}
 
 	private static class _NameFaker extends Faker {
 

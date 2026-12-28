@@ -1,5 +1,7 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
@@ -96,8 +98,7 @@ public class CompanyScopedIdsTest {
 						return null;
 					});
 
-				field.setAccessible(true);
-				field.set(ids, service);
+				inject(ids, field.getName(), service);
 			}
 
 			assertDoesNotThrow(() -> method.invoke(ids, 10L, method.getName(), 20L));
@@ -118,9 +119,8 @@ public class CompanyScopedIdsTest {
 			for (Field field : CompanyScopedIds.class.getDeclaredFields()) {
 				Class<?> serviceType = field.getType();
 
-				field.setAccessible(true);
-				field.set(
-					ids,
+				inject(
+					ids, field.getName(),
 					Proxy.newProxyInstance(
 						serviceType.getClassLoader(), new Class<?>[] {serviceType},
 						(proxy, fetch, args) -> {
@@ -161,7 +161,7 @@ public class CompanyScopedIdsTest {
 		CompanyScopedIds ids = validator(null);
 
 		_setUserCompany(ids, 10L);
-		_setField(
+		inject(
 			ids, "_groupLocalService",
 			Proxy.newProxyInstance(
 				GroupLocalService.class.getClassLoader(),
@@ -172,7 +172,7 @@ public class CompanyScopedIdsTest {
 
 		WebContentCreator creator = new WebContentCreator();
 
-		_setField(creator, "_companyScopedIds", ids);
+		inject(creator, "_companyScopedIds", ids);
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(1, "article"), new long[] {20L, 21L}, 0L,
 			new String[0], true, true, 0, "body", 0, 0, 0, "", 0L, 0L,
@@ -185,19 +185,10 @@ public class CompanyScopedIdsTest {
 		assertEquals("groupIds 21 does not belong to the caller's company", error.getMessage());
 	}
 
-	private static void _setField(Object target, String name, Object value)
-		throws ReflectiveOperationException {
-
-		Field field = target.getClass().getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(target, value);
-	}
-
 	private static void _setUserCompany(CompanyScopedIds ids, long companyId)
 		throws ReflectiveOperationException {
 
-		_setField(
+		inject(
 			ids, "_userLocalService",
 			TestModelProxyUtil.proxy(
 				UserLocalService.class,
@@ -211,12 +202,12 @@ public class CompanyScopedIdsTest {
 		try {
 			CompanyScopedIds ids = new CompanyScopedIds();
 
-			_setField(
+			inject(
 				ids, "_groupLocalService",
 				TestModelProxyUtil.proxy(
 					GroupLocalService.class,
 					(group == null) ? Map.of() : Map.of("fetchGroup", group)));
-			_setField(
+			inject(
 				ids, "_userLocalService",
 				TestModelProxyUtil.proxy(UserLocalService.class, Map.of()));
 

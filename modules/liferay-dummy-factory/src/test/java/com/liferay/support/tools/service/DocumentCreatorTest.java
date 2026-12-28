@@ -1,5 +1,8 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -37,11 +40,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import org.apache.logging.log4j.Level;
-import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
-import org.apache.logging.log4j.core.Logger;
-import org.apache.logging.log4j.core.appender.AbstractAppender;
-import org.apache.logging.log4j.core.config.Property;
 
 import org.junit.jupiter.api.Test;
 
@@ -74,42 +73,23 @@ class DocumentCreatorTest {
 
 	@Test
 	void missingUploadLogsFileNameAndCauseAtWarn() {
-		List<LogEvent> events = new ArrayList<>();
-		AbstractAppender appender = new AbstractAppender(
-			"missingUpload", null, null, false, Property.EMPTY_ARRAY) {
-
-			@Override
-			public void append(LogEvent event) {
-				events.add(event.toImmutable());
-			}
-
-		};
-		Logger logger = (Logger)LogManager.getLogger(
-			DocumentCreator.class.getName());
-		Level original = logger.getLevel();
-
-		appender.start();
-
-		try {
-			logger.addAppender(appender);
-			logger.setLevel(Level.WARN);
+		try (CapturedLog log = new CapturedLog(
+				DocumentCreator.class, Level.WARN)) {
 
 			assertThrows(
 				IllegalArgumentException.class, () -> _create(1, "missing.pdf"));
+
+			List<LogEvent> events = log.events();
+
+			assertEquals(1, events.size());
+
+			LogEvent event = events.get(0);
+
+			assertEquals(Level.WARN, event.getLevel());
+			assertTrue(
+				event.getMessage().getFormattedMessage().contains("missing.pdf"));
+			assertSame(_missing, event.getThrown());
 		}
-		finally {
-			logger.removeAppender(appender);
-			logger.setLevel(original);
-			appender.stop();
-		}
-
-		assertEquals(1, events.size());
-
-		LogEvent event = events.get(0);
-
-		assertEquals(Level.WARN, event.getLevel());
-		assertTrue(event.getMessage().getFormattedMessage().contains("missing.pdf"));
-		assertSame(_missing, event.getThrown());
 	}
 
 	@Test
@@ -193,10 +173,9 @@ class DocumentCreatorTest {
 
 		DocumentCreator creator = new DocumentCreator();
 
-		_field(DocumentCreator.class, "_companyScopedIds").set(
-			creator, new LocalIds());
-		_field(DocumentCreator.class, "_dlAppLocalService").set(
-			creator,
+		inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(
+			creator, "_dlAppLocalService",
 			_proxy(
 				DLAppLocalService.class,
 				(proxy, method, args) -> {
@@ -332,18 +311,5 @@ class DocumentCreatorTest {
 	private final PortalException _missing = new PortalException("expired");
 	private final List<String> _progress = new ArrayList<>();
 	private final InputStream _stream = InputStream.nullInputStream();
-
-	private static class LocalIds extends CompanyScopedIds {
-
-		@Override
-		public long companyId(long userId) {
-			return 10L;
-		}
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-	}
 
 }

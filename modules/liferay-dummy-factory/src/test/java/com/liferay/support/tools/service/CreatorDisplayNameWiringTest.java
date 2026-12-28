@@ -1,5 +1,8 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -104,7 +107,7 @@ class CreatorDisplayNameWiringTest {
 	void layout(int count) throws Throwable {
 		LayoutCreator creator = new LayoutCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_layoutLocalService", "addLayout", 5);
 
 		_assertNames(
@@ -118,7 +121,7 @@ class CreatorDisplayNameWiringTest {
 	void vocabulary(int count) throws Throwable {
 		VocabularyCreator creator = new VocabularyCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_assetVocabularyLocalService", "addVocabulary", 2);
 
 		_assertNames(
@@ -131,7 +134,7 @@ class CreatorDisplayNameWiringTest {
 	void category(int count) throws Throwable {
 		CategoryCreator creator = new CategoryCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_assetCategoryLocalService", "addCategory", 4);
 
 		_assertNames(
@@ -144,7 +147,7 @@ class CreatorDisplayNameWiringTest {
 	void mbCategory(int count) throws Throwable {
 		MBCategoryCreator creator = new MBCategoryCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_mbCategoryLocalService", "addCategory", 3);
 
 		_assertNames(
@@ -157,7 +160,7 @@ class CreatorDisplayNameWiringTest {
 	void mbThread(int count) throws Throwable {
 		MBThreadCreator creator = new MBThreadCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_injectUser(creator);
 		_capture(creator, "_mbMessageLocalService", "addMessage", 7);
 
@@ -172,9 +175,9 @@ class CreatorDisplayNameWiringTest {
 	void mbReply(int count) throws Throwable {
 		MBReplyCreator creator = new MBReplyCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_injectUser(creator);
-		_inject(
+		inject(
 			creator, "_mbThreadLocalService",
 			TestModelProxyUtil.proxy(
 				MBThreadLocalService.class,
@@ -194,7 +197,7 @@ class CreatorDisplayNameWiringTest {
 	void blogs(int count) throws Throwable {
 		BlogsCreator creator = new BlogsCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_blogsEntryLocalService", "addEntry", 1);
 
 		BlogsBatchSpec spec = new BlogsBatchSpec(
@@ -209,7 +212,7 @@ class CreatorDisplayNameWiringTest {
 	void document(int count) throws Throwable {
 		DocumentCreator creator = new DocumentCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_dlAppLocalService", "addFileEntry", 6);
 
 		DocumentBatchSpec spec = new DocumentBatchSpec(
@@ -259,25 +262,25 @@ class CreatorDisplayNameWiringTest {
 			Group.class, Map.of("getDescriptiveName", "Site"));
 
 		new PortalUtil().setPortal(portal);
-		_inject(creator, "_portal", portal);
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_portal", portal);
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_injectUser(creator);
-		_inject(
+		inject(
 			creator, "_groupLocalService",
 			TestModelProxyUtil.proxy(
 				GroupLocalService.class, Map.of("fetchGroup", group)));
-		_inject(
+		inject(
 			creator, "_ddmStructureLocalService",
 			TestModelProxyUtil.proxy(
 				DDMStructureLocalService.class,
 				Map.of(
 					type == 0 ? "fetchStructure" : "getStructure", structure)));
-		_inject(
+		inject(
 			creator, "_ddmTemplateLocalService",
 			TestModelProxyUtil.proxy(
 				DDMTemplateLocalService.class,
 				Map.of("getTemplate", template)));
-		_inject(creator, "_journalUtils", new StubJournalUtils());
+		inject(creator, "_journalUtils", new StubJournalUtils());
 		_capture(creator, "_journalArticleLocalService", "addArticle", 4);
 
 		WebContentBatchSpec spec = new WebContentBatchSpec(
@@ -295,7 +298,7 @@ class CreatorDisplayNameWiringTest {
 		Field field = creator.getClass().getDeclaredField(fieldName);
 		Class<?> type = field.getType();
 
-		_inject(
+		inject(
 			creator, fieldName,
 			Proxy.newProxyInstance(
 				type.getClassLoader(), new Class<?>[] {type},
@@ -322,20 +325,11 @@ class CreatorDisplayNameWiringTest {
 				}));
 	}
 
-	private void _inject(Object creator, String name, Object value)
-		throws Exception {
-
-		Field field = creator.getClass().getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(creator, value);
-	}
-
 	private void _injectUser(Object creator) throws Exception {
 		User user = TestModelProxyUtil.proxy(
 			User.class, Map.of("getFullName", "User", "getCompanyId", 10L));
 
-		_inject(
+		inject(
 			creator, "_userLocalService",
 			TestModelProxyUtil.proxy(
 				UserLocalService.class, Map.of("getUser", user)));
@@ -346,35 +340,6 @@ class CreatorDisplayNameWiringTest {
 	private TransactionInvoker _previousInvoker;
 	private Portal _previousPortal;
 	private final ProgressCallback _progress = (current, total) -> {};
-
-	private static class AcceptingIds extends CompanyScopedIds {
-
-		@Override
-		public long companyId(long userId) {
-			return 10L;
-		}
-
-		@Override
-		public void ddmStructure(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void ddmTemplate(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void thread(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void vocabulary(long companyId, String parameter, long id) {
-		}
-
-	}
 
 	private static class StubJournalUtils extends JournalUtils {
 
