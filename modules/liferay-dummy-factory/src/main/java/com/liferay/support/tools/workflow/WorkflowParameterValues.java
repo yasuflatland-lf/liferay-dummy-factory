@@ -4,6 +4,7 @@ import com.liferay.support.tools.service.BatchSpec;
 
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -153,7 +154,7 @@ public class WorkflowParameterValues {
 	}
 
 	public int requireCount() {
-		int count = optionalInt("count", 0);
+		int count = _readCount(_parameters.get("count"));
 
 		BatchSpec.validateCount(count);
 
@@ -262,6 +263,39 @@ public class WorkflowParameterValues {
 		}
 
 		return longValue;
+	}
+
+	private int _readCount(Object value) {
+		if (_isNullOrBlank(value)) {
+			return 0;
+		}
+
+		try {
+			BigDecimal count;
+
+			if (value instanceof Number number) {
+				count = _asBigDecimal(number);
+
+				if (count.stripTrailingZeros().scale() > 0) {
+					throw _invalid("count", "an integer");
+				}
+			}
+			else if (value instanceof String string) {
+				count = new BigDecimal(new BigInteger(string.trim()));
+			}
+			else {
+				throw _invalid("count", "an integer");
+			}
+
+			return count.max(
+				BigDecimal.valueOf(Integer.MIN_VALUE)
+			).min(
+				BigDecimal.valueOf(Integer.MAX_VALUE)
+			).intValueExact();
+		}
+		catch (NumberFormatException numberFormatException) {
+			throw _invalid("count", "an integer");
+		}
 	}
 
 	private long _readLong(String name, Object value, String expectedType) {
