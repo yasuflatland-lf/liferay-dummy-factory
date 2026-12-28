@@ -1,5 +1,6 @@
 package com.liferay.support.tools.service;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -13,6 +14,8 @@ import com.liferay.message.boards.service.MBThreadLocalService;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.transaction.Propagation;
+import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
@@ -23,6 +26,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,8 +36,7 @@ class CreatorPartialBatchTest {
 
 	@BeforeEach
 	void setUp() {
-		new TransactionInvokerUtil().setTransactionInvoker(
-			new DirectTransactionInvoker());
+		new TransactionInvokerUtil().setTransactionInvoker(_invoker);
 	}
 
 	@AfterEach
@@ -128,6 +131,14 @@ class CreatorPartialBatchTest {
 			"Created 1 of 3 " + label + "; 'Foo 2' failed: boom",
 			result.error());
 		assertEquals(2, _calls.size());
+		assertEquals(2, _invoker._configs.size());
+		assertEquals(List.of(1, 2), _addInvocations);
+
+		for (TransactionConfig config : _invoker._configs) {
+			assertEquals(Propagation.REQUIRED, config.getPropagation());
+			assertArrayEquals(
+				new Class<?>[] {Exception.class}, config.getRollbackForClasses());
+		}
 	}
 
 	private void _failSecondAdd(
@@ -146,6 +157,7 @@ class CreatorPartialBatchTest {
 				service.getClassLoader(), new Class<?>[] {service},
 				(proxy, method, args) -> {
 					assertEquals(addMethod, method.getName());
+					_addInvocations.add(_invoker._activeInvocation);
 					_calls.add(args);
 
 					if (_calls.size() == 2) {
@@ -177,9 +189,34 @@ class CreatorPartialBatchTest {
 			TestModelProxyUtil.proxy(UserLocalService.class, Map.of("getUser", user)));
 	}
 
+	private final List<Integer> _addInvocations = new ArrayList<>();
 	private final BatchSpec _batch = new BatchSpec(3, "Foo");
 	private final List<Object[]> _calls = new ArrayList<>();
 	private Object _first;
+	private final RecordingTransactionInvoker _invoker =
+		new RecordingTransactionInvoker();
+
+	private static class RecordingTransactionInvoker extends DirectTransactionInvoker {
+
+		@Override
+		public <T> T invoke(TransactionConfig config, Callable<T> callable)
+			throws Throwable {
+
+			_configs.add(config);
+			_activeInvocation = _configs.size();
+
+			try {
+				return super.invoke(config, callable);
+			}
+			finally {
+				_activeInvocation = 0;
+			}
+		}
+
+		private int _activeInvocation;
+		private final List<TransactionConfig> _configs = new ArrayList<>();
+
+	}
 
 	private static class LocalIds extends CompanyScopedIds {
 

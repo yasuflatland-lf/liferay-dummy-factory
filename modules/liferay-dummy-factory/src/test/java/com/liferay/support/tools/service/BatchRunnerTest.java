@@ -73,6 +73,38 @@ class BatchRunnerTest {
 	}
 
 	@Test
+	void excludesRolledBackEntityWhenCommitFails() throws Throwable {
+		BatchRunner.TransactionBoundary boundary =
+			new BatchRunner.TransactionBoundary() {
+
+				@Override
+				public <T> T run(Callable<T> callable) throws Exception {
+					T entity = callable.call();
+
+					if (++_transactions == 2) {
+						throw new Exception("commit failed");
+					}
+
+					return entity;
+				}
+
+			};
+
+		BatchResult<String> result = _run(3, SkipRule.NONE, Map.of(), boundary);
+
+		assertFalse(result.success());
+		assertEquals(1, result.count());
+		assertEquals(3, result.requested());
+		assertEquals(0, result.skipped());
+		assertEquals(List.of("Foo 1"), result.items());
+		assertEquals(
+			"Created 1 of 3 vocabularies; 'Foo 2' failed: commit failed",
+			result.error());
+		assertEquals(List.of("1/3"), _progress);
+		assertEquals(List.of(0, 1), _indexes);
+	}
+
+	@Test
 	void firstFailureReturnsNoItems() throws Throwable {
 		BatchResult<String> result = _run(
 			3, SkipRule.NONE, Map.of(0, new Exception("boom")));
@@ -251,6 +283,14 @@ class BatchRunnerTest {
 			int count, SkipRule rule, Map<Integer, Throwable> failures)
 		throws Throwable {
 
+		return _run(count, rule, failures, _boundary);
+	}
+
+	private BatchResult<String> _run(
+			int count, SkipRule rule, Map<Integer, Throwable> failures,
+			BatchRunner.TransactionBoundary boundary)
+		throws Throwable {
+
 		return BatchRunner.run(
 			new BatchSpec(count, "Foo"), NamingPolicy.DISPLAY, "vocabularies",
 			rule, (current, total) -> _progress.add(current + "/" + total),
@@ -263,7 +303,7 @@ class BatchRunnerTest {
 
 				return name;
 			},
-			_boundary);
+			boundary);
 	}
 
 	private final List<Integer> _indexes = new ArrayList<>();
