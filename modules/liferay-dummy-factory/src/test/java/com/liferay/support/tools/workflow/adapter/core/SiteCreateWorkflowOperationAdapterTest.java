@@ -107,10 +107,10 @@ class SiteCreateWorkflowOperationAdapterTest {
 		String error = "Created 1 of 3 sites; 'testsite 2' failed: boom";
 		SiteItemResult item = new SiteItemResult(
 			201L, "testsite 1", false, 0L, null, null);
+		_StubSiteCreateUseCase siteCreateUseCase = new _StubSiteCreateUseCase(
+			BatchResult.failure(3, List.of(item), 0, error));
 		SiteCreateWorkflowOperationAdapter adapter =
-			new SiteCreateWorkflowOperationAdapter(
-				new _StubSiteCreateUseCase(
-					BatchResult.failure(3, List.of(item), 0, error)));
+			new SiteCreateWorkflowOperationAdapter(siteCreateUseCase);
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
@@ -121,6 +121,8 @@ class SiteCreateWorkflowOperationAdapterTest {
 		assertEquals(1, result.count());
 		assertEquals(0, result.skipped());
 		assertEquals(error, result.error());
+		assertEquals(3, siteCreateUseCase._batchSpec.count());
+		assertEquals("testsite", siteCreateUseCase._batchSpec.baseName());
 	}
 
 	private static class _StubSiteCreateUseCase extends SiteCreateUseCase {
@@ -134,6 +136,8 @@ class SiteCreateWorkflowOperationAdapterTest {
 			long publicLayoutSetPrototypeId, long privateLayoutSetPrototypeId,
 			ProgressCallback progress) {
 
+			_batchSpec = batchSpec;
+
 			return _result;
 		}
 
@@ -141,6 +145,7 @@ class SiteCreateWorkflowOperationAdapterTest {
 			_result = result;
 		}
 
+		private BatchSpec _batchSpec;
 		private final BatchResult<SiteItemResult> _result;
 
 	}

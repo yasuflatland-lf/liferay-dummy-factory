@@ -57,6 +57,7 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 			result.items());
 		assertEquals(71L, mbReplyCreator.userId);
 		assertEquals(1601L, mbReplyCreator.spec.threadId());
+		assertEquals(2, mbReplyCreator.spec.batch().count());
 		assertEquals("reply body", mbReplyCreator.spec.body());
 		assertEquals("html", mbReplyCreator.spec.format());
 		assertSame(ProgressCallback.NOOP, mbReplyCreator.progressCallback);

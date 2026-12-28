@@ -64,6 +64,9 @@ class MBThreadCreateWorkflowOperationAdapterTest {
 		assertEquals(61L, mbThreadCreator.userId);
 		assertEquals(1001L, mbThreadCreator.groupId);
 		assertEquals(1101L, mbThreadCreator.categoryId);
+		assertEquals(2, mbThreadCreator.mbThreadBatchSpec.batch().count());
+		assertEquals(
+			"Thread", mbThreadCreator.mbThreadBatchSpec.batch().baseName());
 		assertEquals("body", mbThreadCreator.body);
 		assertEquals("html", mbThreadCreator.format);
 		assertSame(ProgressCallback.NOOP, mbThreadCreator.progressCallback);

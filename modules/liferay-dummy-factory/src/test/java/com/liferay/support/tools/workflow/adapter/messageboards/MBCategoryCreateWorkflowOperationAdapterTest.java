@@ -61,6 +61,9 @@ class MBCategoryCreateWorkflowOperationAdapterTest {
 			result.items());
 		assertEquals(51L, mbCategoryCreator.userId);
 		assertEquals(801L, mbCategoryCreator.groupId);
+		assertEquals(2, mbCategoryCreator.batchSpec.count());
+		assertEquals(
+			"MB Category", mbCategoryCreator.batchSpec.baseName());
 		assertEquals("desc", mbCategoryCreator.description);
 		assertSame(ProgressCallback.NOOP, mbCategoryCreator.progressCallback);
 	}
