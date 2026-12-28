@@ -1,10 +1,13 @@
 import {describe, expect, it} from 'vitest';
 
 import {ENTITY_CONFIGS} from '../../src/main/resources/META-INF/resources/js/config/entities';
-import {ENTITY_TYPES} from '../../src/main/resources/META-INF/resources/js/config/constants';
+import {
+	ENTITY_LABELS,
+	ENTITY_TYPES,
+} from '../../src/main/resources/META-INF/resources/js/config/constants';
 
 function collectEntityKeys(): string[] {
-	const keys = new Set<string>();
+	const keys = new Set<string>(Object.values(ENTITY_LABELS));
 
 	for (const config of Object.values(ENTITY_CONFIGS)) {
 		keys.add(config.label);

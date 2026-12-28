@@ -21,6 +21,29 @@ describe('entity count validation', () => {
 
 	for (const {entityType, field} of countFields) {
 		describe(entityType, () => {
+			it('accepts 1', () => {
+				expect(validateField('1', field)).toBeNull();
+			});
+
+			it('requires a count for empty input', () => {
+				const key = 'this-field-is-required';
+				const text = Liferay.Language.get(key);
+
+				expect(text).not.toBe(key);
+				expect(validateField('', field)).toBe(text);
+			});
+
+			it.each(['1.5', '1001.5'])(
+				'rejects %s with the digits message before checking the maximum',
+				(value) => {
+					const key = 'please-enter-a-valid-number';
+					const text = Liferay.Language.get(key);
+
+					expect(text).not.toBe(key);
+					expect(validateField(value, field)).toBe(text);
+				}
+			);
+
 			it('accepts 1000', () => {
 				expect(validateField('1000', field)).toBeNull();
 			});
