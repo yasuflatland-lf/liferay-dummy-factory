@@ -43,19 +43,19 @@ public class SiteResourceCommand extends BaseMVCResourceCommand {
 
 				SiteMembershipType membershipType =
 					SiteMembershipType.fromString(
-						GetterUtil.getString(
-							data.getString("membershipType"), "open"));
+						ResourceCommandUtil.optString(
+							data, "membershipType", "open"));
 
 				long parentGroupId = ResourceCommandUtil.parseOptionalId(
 					data, "parentGroupId");
 				long siteTemplateId = ResourceCommandUtil.parseOptionalId(
 					data, "siteTemplateId");
-				boolean manualMembership = GetterUtil.getBoolean(
-					data.getString("manualMembership"), true);
+				boolean manualMembership = ResourceCommandUtil.optBoolean(
+					data, "manualMembership", true);
 				boolean inheritContent = GetterUtil.getBoolean(
 					data.getString("inheritContent"));
-				boolean active = GetterUtil.getBoolean(
-					data.getString("active"), true);
+				boolean active = ResourceCommandUtil.optBoolean(
+					data, "active", true);
 				String description = data.getString("description");
 				long publicLayoutSetPrototypeId =
 					ResourceCommandUtil.parseOptionalId(

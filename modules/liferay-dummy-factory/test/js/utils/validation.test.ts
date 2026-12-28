@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest';
 
+import {ENTITY_TYPES} from '../../../src/main/resources/META-INF/resources/js/config/constants';
+import {ENTITY_CONFIGS} from '../../../src/main/resources/META-INF/resources/js/config/entities';
 import {
 	validateField,
 	validateForm,
@@ -18,6 +20,15 @@ function makeField(overrides: Partial<FieldDefinition> = {}): FieldDefinition {
 
 describe('validateField', () => {
 	describe('required check (field.required flag)', () => {
+		it('accepts the root category for a message board thread', () => {
+			const field = ENTITY_CONFIGS[ENTITY_TYPES.MB_THREAD]!.fields.find(
+				({name}) => name === 'categoryId'
+			)!;
+
+			expect(field.required).toBe(true);
+			expect(validateField('0', field)).toBeNull();
+		});
+
 		it('returns resolved i18n message for empty required field', () => {
 			const field = makeField({required: true});
 

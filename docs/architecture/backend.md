@@ -27,7 +27,7 @@ Notes:
 
 - **Workflow JSON is user input.** A sample template reaches `UserCreator` through the same path as a form submission, so template values must pass the same validation (for example, for [`user.create` without Faker](../reference/workflow-api.md#operations), use `sample-workflow-user`, not `Sample Workflow User`).
 - **`AssetTagNames` is the one normalizing parser for tags.** `AssetTagNames.of(String)` lowercases, trims, splits on commas, drops empty tokens and de-duplicates in first-seen order; blank input is `AssetTagNames.EMPTY`. Creators that attach tags call `ServiceContext.setAssetTagNames(tags.toArray())` only when `!tags.isEmpty()`. Liferay-side behaviour: [liferay-dxp-api](../reference/liferay-dxp-api.md#servicecontextsetassettagnames--auto-create-and-group-scope).
-- **Entity IDs stay within the caller's virtual instance.** Every Creator validates incoming IDs through the shared `CompanyScopedIds` service before creating anything: sites/groups; parent groups and organizations; organization, role, user group and site memberships; site templates/layout set prototypes; vocabularies; message board categories and threads; document library and journal folders; and DDM structures and templates. New Creator ID parameters must follow this rule. The Blogs resource command also validates the author `userId` against the caller's company before calling the Creator. The portlet temp-file upload command checks its `groupId` before adding or deleting a temp file. The caller's company comes from the entry point's companyId or the creator user. Missing entities and company mismatches throw `IllegalArgumentException`, following the same input-error path as other rejected input in both entry points. A multi-site batch validates every ID before its first transaction; it cannot create in earlier sites before rejecting a later site. Zero is skipped only for optional IDs whose contract defines it as the root or no-selection sentinel. Omniadmin permission does not bypass this rule.
+- **Entity IDs stay within the caller's virtual instance.** Every Creator validates incoming IDs through the shared `CompanyScopedIds` service before creating anything: sites/groups; parent groups and organizations; organization, role, user group and site memberships; site templates/layout set prototypes; vocabularies; message board categories and threads; document library and journal folders; and DDM structures and templates. New Creator ID parameters must follow this rule. The Blogs resource command also validates the author `userId` against the caller's company before calling the Creator. The portlet temp-file upload command checks its `groupId` before adding or deleting a temp file. [Data list providers](#data-list-providers) must follow this rule too. The caller's company comes from the entry point's companyId or the creator user. Creators throw `IllegalArgumentException` for missing entities or company mismatches. Resource commands and workflow adapters handle these exceptions like other input errors. A multi-site batch validates every ID before its first transaction; it cannot create in earlier sites before rejecting a later site. Zero is skipped only for optional IDs whose contract defines it as the root or no-selection sentinel. Omniadmin permission does not bypass this rule.
 - A non-zero message board `categoryId` must also belong to the specified `groupId`.
 - **Validation runs outside the transaction.** Throw validation exceptions before the first `BatchTransaction.run(...)`; no transaction has started, so nothing needs rolling back, and the resource command's `catch (Throwable)` turns the exception into `{success: false, error}`.
 
@@ -106,13 +106,16 @@ Before the batch, Creators reject thread and reply subjects and company identifi
 - `BatchSpec(count, baseName)` validates both in its compact constructor. `ResourceCommandUtil.parseBatchSpec(data)` reads `count` and `baseName` from the payload — so any form whose command uses it must include a `baseName` field.
 - **Count cap.** `count` must be between 1 and `BatchSpec.MAX_COUNT` (1000) per request — per workflow step. Larger values are rejected with an error that states the limit, never truncated. `BatchSpec.validateCount` is the single check: the compact constructor, `ResourceCommandUtil.validateCount`, the workflow `WorkflowParameterValues` helpers and `WorkflowInputValidator.requireCount` all call it. Web content `count` is per site, so `WebContentBatchSpec` also rejects `count × groupIds.length` above `BatchSpec.MAX_COUNT`. Decision: [ADR-0010](../adr/0010-mcp-via-liferay-mcp-server.md).
 - When a Creator needs more than about five parameters, they move into a `*BatchSpec` record (`UserBatchSpec`, `WebContentBatchSpec`, `MBReplyBatchSpec`, …) that composes `BatchSpec batch`. Its compact constructor normalizes nullable inputs to their defaults (e.g. `null` tags → `AssetTagNames.EMPTY`), so callers need no null checks. Creators with few parameters (`OrganizationCreator`, `RoleCreator`) keep raw parameters plus `BatchSpec`.
-- `EmailDomain.of(raw)` rejects blanks and `@`, and defaults to `liferay.com`. `RoleType` and `SiteMembershipType` map UI strings to Liferay constants.
+- `EmailDomain.of(raw)` returns `liferay.com` for null or blank input. The constructor rejects domains that contain `@` or lack a period. `RoleType` and `SiteMembershipType` map UI strings to Liferay constants.
+- `ResourceCommandUtil.parseCount` preserves the sign of integers outside the `int` range so positive overflow reports the count cap error.
 
 ## Resource commands
 
 The portlet's Control Panel permission governs access to its resource commands. `/ldf/company` additionally requires the request's permission checker to be an omniadmin, matching DXP's Virtual Instances app: a company administrator of a secondary instance must not create virtual instances. `CompanyResourceCommandTest` covers the check. A denial returns the template's usual `{success:false, error}` JSON with HTTP 200, unlike the REST path's HTTP 403. REST and MCP authorization is defined in [Workflow API authentication](../reference/workflow-api.md#authentication).
 
-Every resource command except `DocumentUploadResourceCommand` (multipart upload) delegates to the template:
+Three commands bypass `PortletJsonCommandTemplate` and write their own responses. `DocumentUploadResourceCommand` handles multipart uploads, `DataListResourceCommand` returns an option array or `{error}`, and `ProgressResourceCommand` returns the completion percentage for progress polling.
+
+The remaining commands delegate to the template.
 
 ```java
 PortletJsonCommandTemplate.serveJsonWithProgress(
@@ -125,17 +128,19 @@ PortletJsonCommandTemplate.serveJsonWithProgress(
 	});
 ```
 
-The template owns request parsing, the `ProgressManager` lifecycle, routing `IllegalArgumentException` and `Throwable` to `setErrorResponse`, and writing the JSON. `PortletJsonCommandContext` provides `getUserId()`, `getCompanyId()` and `getProgressCallback()`. Each command keeps its own `_log` and `_portal` fields because it passes them to the template.
+The template owns request parsing, the `ProgressManager` lifecycle, routing `IllegalArgumentException` and `Throwable` to `setErrorResponse`, and writing the JSON. `PortletJsonCommandContext` provides `getUserId()`, `getCompanyId()` and `getProgressCallback()`. Each command that uses the template keeps its own `_log` and `_portal` fields because it passes them to the template.
+
+`JSONObject.getString` returns `""` for a missing key. The String and boolean overloads of `GetterUtil` ignore the supplied default for `""`. The numeric overloads, such as `getInteger` and `getLong`, return the default because `""` does not parse as a number. In a resource command, use `ResourceCommandUtil.optString` to read an optional string with a non-empty default. Use `ResourceCommandUtil.optBoolean` to read an optional boolean that defaults to `true`. Both helpers return the default for a missing or blank value. `UserResourceCommand` makes an exception for `male`. It reads `male` without the helper. A missing key gives `true`. A blank value gives `false`.
 
 Validation helpers in `ResourceCommandUtil`: `validateCount`, `validatePositiveId(id, field)`, `validateNotEmpty(value, field)`. Use `validatePositiveId` for every "must be > 0" id; write `if (id < 0)` only where `0` is a meaningful sentinel (e.g. `categoryId = 0` is the root message-board category). Read optional IDs with `parseOptionalId(data, field)`. It returns `0` for missing or blank values and rejects any other value that cannot be parsed as a `long`.
 
-`WcmResourceCommand` returns its own JSON (`ok`, `totalRequested`, `totalCreated`, `perSite`) instead of `toJson`, and still writes `error` whenever `result.success()` is false.
+`WcmResourceCommand` returns its own JSON (`ok`, `totalRequested`, `totalCreated`, `perSite`) instead of `toJson`, and still writes `error` whenever `result.success()` is false. Like the workflow adapter, it rejects the whole request if any `groupIds` entry is not a positive ID.
 
 A new command is only reachable from the UI and the test client after it is registered in `view.jsp` — see [adding an entity](../guides/adding-an-entity.md).
 
 ## UseCases: non-fatal enrichment
 
-`UserCreateUseCase` and `SiteCreateUseCase` call their Creator and then look up extra data (layout-set prototype UUIDs) for a richer item DTO. Those lookups run after the entities are committed, so they must not fail the batch: they catch `Exception`, log at WARN with the exception, and return `null`/`0L` for the optional fields.
+`UserCreateUseCase` and `SiteCreateUseCase` call their Creator and then look up extra data (layout-set prototype UUIDs) for a richer item DTO. Those lookups run after the entities are committed, so a failed lookup must not fail the batch. Both use cases catch `Exception`, log it at ERROR, and return `null`/`0L` for the optional fields.
 
 This pattern is only for read-only enrichment after the Creator call. It never applies inside a Creator's per-entity loop. And a UseCase is only justified when such a secondary call exists — if the Creator returns a Liferay model whose getters already expose every needed field, map them in the command's `toJson` lambda.
 
@@ -143,7 +148,11 @@ This pattern is only for read-only enrichment after the Creator call. It never a
 
 Dropdown options come from `DataListProvider` implementations under `service/datalist/`, collected by `DataListResourceCommand` (`/ldf/data`) through a `MULTIPLE`/`DYNAMIC` reference. Adding a source is one new `@Component(service = DataListProvider.class)`; the command does not change.
 
+The folder dropdown always lists the root first. The message board category dropdown lists the root first only when a site is selected.
+
 The interface has two `getOptions` overloads. The default 3-argument one (`companyId, type, HttpServletRequest`) drops the request and calls the 2-argument one, so a provider that needs request parameters (such as `groupId`) must override the 3-argument overload. Examples: `VocabulariesDataListProvider`, `MBCategoriesDataListProvider`.
+
+A provider that takes an entity ID such as `groupId` or `structureId` must validate each positive ID with `CompanyScopedIds` before querying. `CompanyScopedIds` throws `IllegalArgumentException` if the ID is unknown or belongs to another company. Providers must propagate both validation and query failures. They must never return an empty or partial list on failure. `DataListResourceCommand` logs the exception at ERROR and returns `{error: "Failed to load options for type: <type>"}` to the client. The response omits the `success` field and the exception message.
 
 ## Workflow adapters
 

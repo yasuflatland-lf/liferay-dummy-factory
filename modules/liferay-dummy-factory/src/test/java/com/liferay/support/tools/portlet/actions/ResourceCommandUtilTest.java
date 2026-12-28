@@ -9,8 +9,45 @@ import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ResourceCommandUtilTest {
+
+	@ParameterizedTest
+	@CsvSource({
+		", fallback", "'', fallback", "'  ', fallback",
+		"'  value  ', '  value  '"
+	})
+	void optStringUsesDefaultOnlyForMissingOrBlankValues(
+		String value, String expected) {
+
+		assertEquals(
+			expected,
+			ResourceCommandUtil.optString(_data(value), "key", "fallback"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		", true, true", "'', true, true", "'  ', true, true",
+		", false, false", "'false', true, false", "'true', false, true"
+	})
+	void optBooleanUsesDefaultOnlyForMissingOrBlankValues(
+		String value, boolean defaultValue, boolean expected) {
+
+		assertEquals(
+			expected,
+			ResourceCommandUtil.optBoolean(_data(value), "key", defaultValue));
+	}
+
+	@ParameterizedTest
+	@CsvSource({"1, 1", "' 5 ', 5", "1000, 1000"})
+	void parseCountAcceptsValidValues(String value, int expected) {
+		assertEquals(
+			expected,
+			ResourceCommandUtil.parseCount(
+				TestJsonObjects.object().put("count", value)));
+	}
 
 	@Test
 	void validateCount_positive_passes() {
@@ -92,6 +129,16 @@ class ResourceCommandUtilTest {
 			assertEquals("id must be a long", exception.getMessage());
 		}
 
+	}
+
+	private JSONObject _data(String value) {
+		JSONObject data = TestJsonObjects.object();
+
+		if (value != null) {
+			data.put("key", value);
+		}
+
+		return data;
 	}
 
 }

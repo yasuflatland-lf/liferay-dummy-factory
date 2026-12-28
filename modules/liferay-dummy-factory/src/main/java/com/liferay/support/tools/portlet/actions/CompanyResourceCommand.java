@@ -50,14 +50,14 @@ public class CompanyResourceCommand extends BaseMVCResourceCommand {
 
 				requireOmniadmin(permissionChecker);
 
-				int count = GetterUtil.getInteger(data.getString("count"));
+				int count = ResourceCommandUtil.parseCount(data);
 				String webId = data.getString("webId");
 				String virtualHostname = data.getString("virtualHostname");
 				String mx = data.getString("mx");
 				int maxUsers = GetterUtil.getInteger(
 					data.getString("maxUsers"), 0);
-				boolean active = GetterUtil.getBoolean(
-					data.getString("active"), true);
+				boolean active = ResourceCommandUtil.optBoolean(
+					data, "active", true);
 
 				ResourceCommandUtil.validateCount(count);
 				ResourceCommandUtil.validateNotEmpty(webId, "webId");

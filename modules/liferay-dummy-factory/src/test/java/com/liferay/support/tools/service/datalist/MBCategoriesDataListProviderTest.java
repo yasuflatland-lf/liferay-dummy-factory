@@ -2,124 +2,108 @@ package com.liferay.support.tools.service.datalist;
 
 import com.liferay.message.boards.model.MBCategory;
 import com.liferay.message.boards.service.MBCategoryLocalService;
-import com.liferay.portal.kernel.dao.orm.Criterion;
-import com.liferay.portal.kernel.dao.orm.DynamicQuery;
-import com.liferay.portal.kernel.dao.orm.Order;
-import com.liferay.portal.kernel.dao.orm.OrderFactory;
-import com.liferay.portal.kernel.dao.orm.OrderFactoryUtil;
-import com.liferay.portal.kernel.dao.orm.RestrictionsFactory;
-import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
+import com.liferay.portal.kernel.json.JSONArray;
+import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class MBCategoriesDataListProviderTest {
-
-	@BeforeEach
-	public void setUp() {
-		_orderFactory = OrderFactoryUtil.getOrderFactory();
-		_restrictionsFactory = RestrictionsFactoryUtil.getRestrictionsFactory();
-
-		new OrderFactoryUtil().setOrderFactory(
-			_proxy(
-				OrderFactory.class,
-				(proxy, method, args) -> {
-					_calls.add(method.getName() + " " + args[0]);
-
-					return _proxy(Order.class, _UNEXPECTED);
-				}));
-		new RestrictionsFactoryUtil().setRestrictionsFactory(
-			_proxy(
-				RestrictionsFactory.class,
-				(proxy, method, args) -> {
-					_calls.add(
-						method.getName() + " " + args[0] + " " + args[1]);
-
-					return _proxy(Criterion.class, _UNEXPECTED);
-				}));
-	}
-
-	@AfterEach
-	public void tearDown() {
-		new OrderFactoryUtil().setOrderFactory(_orderFactory);
-		new RestrictionsFactoryUtil().setRestrictionsFactory(
-			_restrictionsFactory);
-	}
+public class MBCategoriesDataListProviderTest extends DataListProviderTestSupport {
 
 	@Test
 	public void companyCategoriesAreScopedToTheCompanyInModelOrder()
 		throws Exception {
 
 		List<MBCategory> expected = new ArrayList<>();
-		MBCategoriesDataListProvider provider =
-			new MBCategoriesDataListProvider();
 
-		Field field = MBCategoriesDataListProvider.class.getDeclaredField(
-			"_mbCategoryLocalService");
+		inject(
+			_provider, "_mbCategoryLocalService",
+			queryService(MBCategoryLocalService.class, () -> expected));
 
-		field.setAccessible(true);
-		field.set(provider, _mbCategoryLocalService(expected));
-
-		assertSame(expected, provider.getCompanyCategories(10L));
+		assertSame(expected, _provider.getCompanyCategories(10L));
 		assertEquals(
 			List.of(
-				"eq companyId 10", "add", "asc parentCategoryId", "addOrder",
+				"dynamicQuery()", "eq companyId 10", "add",
+				"asc parentCategoryId", "addOrder",
 				"asc name", "addOrder", "dynamicQuery"),
-			_calls);
+			queryCalls);
 	}
 
-	private MBCategoryLocalService _mbCategoryLocalService(
-		List<MBCategory> mbCategories) {
+	@Test
+	public void ownGroupListsCategories() throws Exception {
+		JSONArray options = _siteOptions(List.of(_category()));
 
-		DynamicQuery dynamicQuery = _proxy(
-			DynamicQuery.class,
-			(proxy, method, args) -> {
-				_calls.add(method.getName());
-
-				return (method.getReturnType() == void.class) ? null : proxy;
-			});
-
-		return _proxy(
-			MBCategoryLocalService.class,
-			(proxy, method, args) -> {
-				assertEquals("dynamicQuery", method.getName());
-
-				if (args == null) {
-					return dynamicQuery;
-				}
-
-				assertEquals(1, args.length);
-				assertSame(dynamicQuery, args[0]);
-
-				_calls.add("dynamicQuery");
-
-				return mbCategories;
-			});
+		assertEquals(2, options.length());
+		assertOption(options, 0, "ルート", "0");
+		assertOption(options, 1, "News", "30");
 	}
 
-	private <T> T _proxy(Class<T> clazz, InvocationHandler invocationHandler) {
-		return clazz.cast(
-			Proxy.newProxyInstance(
-				clazz.getClassLoader(), new Class<?>[] {clazz},
-				invocationHandler));
+	@Test
+	public void emptySiteListsOnlyRoot() throws Exception {
+		JSONArray options = _siteOptions(List.of());
+
+		assertEquals(1, options.length());
+		assertOption(options, 0, "ルート", "0");
 	}
 
-	private static final InvocationHandler _UNEXPECTED =
-		(proxy, method, args) -> {
-			throw new AssertionError(method);
-		};
+	@Test
+	public void foreignGroupIsRejectedBeforeCategoryQuery() throws Exception {
+		inject(
+			_provider, "_mbCategoryLocalService",
+			proxy(MBCategoryLocalService.class, UNEXPECTED));
 
-	private final List<String> _calls = new ArrayList<>();
-	private OrderFactory _orderFactory;
-	private RestrictionsFactory _restrictionsFactory;
+		assertForeignGroupRejected(_provider);
+	}
+
+	@Test
+	public void zeroGroupListsCompanyCategoriesWithoutGroupLookup()
+		throws Exception {
+
+		inject(
+			_provider, "_mbCategoryLocalService",
+			queryService(
+				MBCategoryLocalService.class, () -> List.of(_category())));
+
+		JSONArray options = groupOptions(_provider, 0);
+
+		assertEquals(1, options.length());
+		assertOption(options, 0, "News", "30");
+		assertEquals(
+			List.of(
+				"dynamicQuery()", "eq companyId 10", "add",
+				"asc parentCategoryId", "addOrder",
+				"asc name", "addOrder", "dynamicQuery"),
+			queryCalls);
+	}
+
+	private MBCategory _category() {
+		return TestModelProxyUtil.proxy(
+			MBCategory.class, Map.of("getName", "News", "getCategoryId", 30L));
+	}
+
+	private JSONArray _siteOptions(List<MBCategory> categories)
+		throws Exception {
+
+		inject(
+			_provider, "_mbCategoryLocalService",
+			proxy(
+				MBCategoryLocalService.class,
+				(proxy, method, args) -> {
+					assertEquals("getCategories", method.getName());
+					assertArrayEquals(new Object[] {20L}, args);
+
+					return categories;
+				}));
+
+		return localizedGroupOptions(_provider, 20, "root", "ルート");
+	}
+
+	private final MBCategoriesDataListProvider _provider =
+		new MBCategoriesDataListProvider();
 
 }

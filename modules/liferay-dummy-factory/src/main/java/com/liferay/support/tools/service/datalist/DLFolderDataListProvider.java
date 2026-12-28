@@ -3,17 +3,21 @@ package com.liferay.support.tools.service.datalist;
 import com.liferay.document.library.kernel.model.DLFolder;
 import com.liferay.document.library.kernel.model.DLFolderConstants;
 import com.liferay.document.library.kernel.service.DLFolderLocalService;
-import com.liferay.portal.kernel.dao.orm.QueryUtil;
+import com.liferay.portal.kernel.dao.orm.DynamicQuery;
+import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
-import com.liferay.portal.kernel.log.Log;
-import com.liferay.portal.kernel.log.LogFactoryUtil;
+import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.util.ParamUtil;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.support.tools.service.CompanyScopedIds;
 import com.liferay.support.tools.service.DataListProvider;
 
-import java.util.List;
-
 import jakarta.servlet.http.HttpServletRequest;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -23,11 +27,7 @@ public class DLFolderDataListProvider implements DataListProvider {
 
 	@Override
 	public JSONArray getOptions(long companyId, String type) {
-		JSONArray jsonArray = JSONFactoryUtil.createJSONArray();
-
-		jsonArray.put(createOption("Root Folder", 0));
-
-		return jsonArray;
+		return JSONFactoryUtil.createJSONArray();
 	}
 
 	@Override
@@ -37,7 +37,10 @@ public class DLFolderDataListProvider implements DataListProvider {
 
 		JSONArray jsonArray = JSONFactoryUtil.createJSONArray();
 
-		jsonArray.put(createOption("Root Folder", 0));
+		jsonArray.put(
+			createOption(
+				_language.get(httpServletRequest, "root-folder"),
+				DLFolderConstants.DEFAULT_PARENT_FOLDER_ID));
 
 		long groupId = ParamUtil.getLong(httpServletRequest, "groupId", 0);
 
@@ -45,20 +48,40 @@ public class DLFolderDataListProvider implements DataListProvider {
 			return jsonArray;
 		}
 
-		try {
-			List<DLFolder> dlFolders = _dlFolderLocalService.getFolders(
-				groupId, DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
-				QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
+		_companyScopedIds.group(companyId, "groupId", groupId);
 
-			for (DLFolder dlFolder : dlFolders) {
-				jsonArray.put(
-					createOption(dlFolder.getName(), dlFolder.getFolderId()));
+		DynamicQuery dynamicQuery = _dlFolderLocalService.dynamicQuery();
+
+		dynamicQuery.add(RestrictionsFactoryUtil.eq("groupId", groupId));
+		dynamicQuery.add(RestrictionsFactoryUtil.eq("hidden", false));
+		dynamicQuery.add(
+			RestrictionsFactoryUtil.ne(
+				"status", WorkflowConstants.STATUS_IN_TRASH));
+
+		List<DLFolder> folders = _dlFolderLocalService.dynamicQuery(dynamicQuery);
+		Map<Long, DLFolder> foldersById = new HashMap<>();
+
+		for (DLFolder folder : folders) {
+			foldersById.put(folder.getFolderId(), folder);
+		}
+
+		Map<Long, String> paths = new HashMap<>();
+
+		for (DLFolder folder : folders) {
+			String path = _getPath(folder, foldersById);
+
+			if (path != null) {
+				paths.put(folder.getFolderId(), path);
 			}
 		}
-		catch (Exception exception) {
-			_log.error(
-				"Failed to load folders for group " + groupId, exception);
-		}
+
+		paths.entrySet(
+		).stream(
+		).sorted(
+			Map.Entry.comparingByValue(String.CASE_INSENSITIVE_ORDER)
+		).forEach(
+			entry -> jsonArray.put(createOption(entry.getValue(), entry.getKey()))
+		);
 
 		return jsonArray;
 	}
@@ -68,10 +91,32 @@ public class DLFolderDataListProvider implements DataListProvider {
 		return new String[] {"folders"};
 	}
 
-	private static final Log _log = LogFactoryUtil.getLog(
-		DLFolderDataListProvider.class);
+	private String _getPath(DLFolder folder, Map<Long, DLFolder> foldersById) {
+		String path = folder.getName();
+
+		while (folder.getParentFolderId() !=
+					DLFolderConstants.DEFAULT_PARENT_FOLDER_ID) {
+
+			folder = foldersById.get(folder.getParentFolderId());
+
+			if (folder == null) {
+				// An ancestor is hidden or in the trash.
+				return null;
+			}
+
+			path = folder.getName() + "/" + path;
+		}
+
+		return path;
+	}
+
+	@Reference
+	private CompanyScopedIds _companyScopedIds;
 
 	@Reference
 	private DLFolderLocalService _dlFolderLocalService;
+
+	@Reference
+	private Language _language;
 
 }

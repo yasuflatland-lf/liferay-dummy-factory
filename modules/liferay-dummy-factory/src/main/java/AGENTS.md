@@ -9,13 +9,13 @@ Explanations live in [`docs/architecture/backend.md`](../../../../../docs/archit
 - **Creators** return `BatchResult<T>` via `BatchResult.success(...)` / `failure(...)`, declare `throws Throwable`, and wrap each entity in `BatchTransaction.run(...)`. No local `TransactionConfig`, no direct `TransactionInvokerUtil`. New Creators get all of this from [`BatchRunner.run`](../../../../../docs/architecture/backend.md#creators); do not write another loop.
 - **`success` is strict** (`count == requested`); `error` is set iff `success == false`; `requested`/`skipped` always present; the items key is `items`. A catch-and-continue loop must count `skipped`.
 - **Input boundary:** reject user input (never rewrite it), sanitize generated data (`ScreenNameSanitizer`), and throw validation errors before the first transaction.
-- **Resource commands** delegate to `PortletJsonCommandTemplate.serveJsonWithProgress` (except `DocumentUploadResourceCommand`), serialize with `ResourceCommandUtil.toJson`, read optional ids with `parseOptionalId`, validate ids with `validatePositiveId` (plain `< 0` only where `0` is a sentinel). The failure field name is `error` — nothing else.
+- **Resource commands** delegate to `PortletJsonCommandTemplate.serveJsonWithProgress` (see [Resource commands](../../../../../docs/architecture/backend.md#resource-commands) for exceptions), serialize with `ResourceCommandUtil.toJson`, read optional ids with `parseOptionalId`, validate ids with `validatePositiveId` (plain `< 0` only where `0` is a sentinel). The failure field name is `error` — nothing else.
 - **New `/ldf/*` command** ⇒ register it in `view.jsp` (resource URL + `actionResourceURLs` entry) in the same change.
 - **Workflow adapters** return `WorkflowResultNormalizer.normalize(...)`, read optional parameters with `WorkflowParameterValues.optional*`, and expose exactly the same item fields, in the same order, as the resource command ([parity table](../../../../../docs/reference/workflow-api.md#rc--workflow-adapter-field-parity)). When a `*BatchSpec` changes, update both the adapter and any `*Request` helper.
 - **`parseBatchSpec`** requires a `baseName` field in the matching frontend form.
 - **Constants** shared between layers live in `constants/LDFPortletKeys`; the service layer never references a resource command class (e.g. use `LDFPortletKeys.DOCUMENT_TEMP_FOLDER_NAME`).
-- **UseCase** only for read-only, non-fatal enrichment after the Creator (catch `Exception`, WARN with the exception, sentinel values). Never inside a Creator loop; not for mere field projection.
-- **`DataListProvider`** needing request parameters overrides the 3-argument `getOptions`.
+- **UseCase** only for read-only, non-fatal enrichment after the Creator (catch `Exception`, ERROR with the exception, sentinel values). Never inside a Creator loop; not for mere field projection.
+- **`DataListProvider`** needing request parameters overrides the 3-argument `getOptions`. Validate every entity ID with `CompanyScopedIds` before querying. See [Data list providers](../../../../../docs/architecture/backend.md#data-list-providers).
 
 ## Liferay APIs
 

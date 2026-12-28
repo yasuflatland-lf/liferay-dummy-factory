@@ -7,14 +7,47 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.BatchSpec;
 
+import java.math.BigInteger;
+
+import java.util.Arrays;
 import java.util.function.Function;
 
 class ResourceCommandUtil {
 
+	static boolean optBoolean(
+		JSONObject data, String key, boolean defaultValue) {
+
+		return GetterUtil.getBoolean(
+			optString(data, key, String.valueOf(defaultValue)));
+	}
+
+	static String optString(JSONObject data, String key, String defaultValue) {
+		String value = data.getString(key);
+
+		if ((value == null) || value.isBlank()) {
+			return defaultValue;
+		}
+
+		return value;
+	}
+
 	static BatchSpec parseBatchSpec(JSONObject data) {
-		return new BatchSpec(
-			GetterUtil.getInteger(data.getString("count")),
-			data.getString("baseName"));
+		return new BatchSpec(parseCount(data), data.getString("baseName"));
+	}
+
+	static int parseCount(JSONObject data) {
+		try {
+			BigInteger count = new BigInteger(data.getString("count").trim());
+
+			return count.max(
+				BigInteger.valueOf(Integer.MIN_VALUE)
+			).min(
+				BigInteger.valueOf(Integer.MAX_VALUE)
+			).intValue();
+		}
+		catch (NumberFormatException numberFormatException) {
+			return 0;
+		}
 	}
 
 	static void setErrorResponse(JSONObject responseJson, Throwable throwable) {
@@ -24,6 +57,18 @@ class ResourceCommandUtil {
 			"error",
 			(message != null) ? message : "An unexpected error occurred");
 		responseJson.put("success", false);
+	}
+
+	static String[] splitValues(String value, String separatorRegex) {
+		return Arrays.stream(
+			value.split(separatorRegex)
+		).map(
+			String::trim
+		).filter(
+			token -> !token.isBlank()
+		).toArray(
+			String[]::new
+		);
 	}
 
 	static <T> JSONObject toJson(

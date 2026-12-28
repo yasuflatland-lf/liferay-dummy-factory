@@ -11,7 +11,6 @@ import com.liferay.portal.kernel.portlet.bridges.mvc.MVCResourceCommand;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
-import com.liferay.portal.kernel.util.Validator;
 import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchResult;
@@ -19,12 +18,11 @@ import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-
 import jakarta.portlet.ResourceRequest;
 import jakarta.portlet.ResourceResponse;
+
+import java.util.Arrays;
+import java.util.Locale;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -62,10 +60,10 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 					groupIds,
 					GetterUtil.getLong(data.getString("folderId")),
 					_parseLocales(data.getString("locales"), groupIds[0]),
-					GetterUtil.getBoolean(
-						data.getString("neverExpire"), true),
-					GetterUtil.getBoolean(
-						data.getString("neverReview"), true),
+					ResourceCommandUtil.optBoolean(
+						data, "neverExpire", true),
+					ResourceCommandUtil.optBoolean(
+						data, "neverReview", true),
 					GetterUtil.getInteger(
 						data.getString("createContentsType")),
 					GetterUtil.getString(data.getString("baseArticle")),
@@ -119,28 +117,24 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 	private long[] _parseGroupIds(JSONObject data) {
 		JSONArray jsonArray = data.getJSONArray("groupIds");
 
-		if ((jsonArray != null) && (jsonArray.length() > 0)) {
-			List<Long> parsed = new ArrayList<>();
+		if (jsonArray != null) {
+			long[] groupIds = new long[jsonArray.length()];
 
-			for (int i = 0; i < jsonArray.length(); i++) {
-				_addParsedGroupId(parsed, jsonArray.get(i));
+			for (int i = 0; i < groupIds.length; i++) {
+				groupIds[i] = _parseGroupId(jsonArray.get(i));
 			}
 
-			return _toLongArray(parsed);
+			return groupIds;
 		}
 
-		String groupIdsString = data.getString("groupIds");
+		String groupIdsCsv = data.getString("groupIds");
 
-		if (Validator.isNotNull(groupIdsString)) {
-			List<Long> parsed = new ArrayList<>();
-
-			for (String token : groupIdsString.split(",")) {
-				if ((token != null) && !token.trim().isEmpty()) {
-					_addParsedGroupId(parsed, token.trim());
-				}
-			}
-
-			return _toLongArray(parsed);
+		if (!groupIdsCsv.isBlank()) {
+			return Arrays.stream(
+				ResourceCommandUtil.splitValues(groupIdsCsv, ",")
+			).mapToLong(
+				this::_parseGroupId
+			).toArray();
 		}
 
 		long legacyGroupId = GetterUtil.getLong(data.getString("groupId"));
@@ -152,35 +146,33 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 		return new long[0];
 	}
 
-	private void _addParsedGroupId(List<Long> parsed, Object rawToken) {
-		long value = GetterUtil.getLong(rawToken);
+	private long _parseGroupId(Object rawToken) {
+		NumberFormatException cause = null;
 
-		if (value <= 0) {
-			_log.warn(
-				"Dropped unparseable or non-positive groupIds entry: " +
-					rawToken);
+		try {
+			long groupId = Long.parseLong(String.valueOf(rawToken).trim());
 
-			return;
+			if (groupId > 0) {
+				return groupId;
+			}
+		}
+		catch (NumberFormatException numberFormatException) {
+			cause = numberFormatException;
 		}
 
-		parsed.add(value);
+		throw new IllegalArgumentException(
+			"groupIds entries must be positive", cause);
 	}
 
 	private String[] _parseLocales(String localesCsv, long groupId) {
-		if (Validator.isNotNull(localesCsv)) {
-			List<String> parsed = new ArrayList<>();
+		String[] locales = ResourceCommandUtil.splitValues(localesCsv, ",");
 
-			for (String token : localesCsv.split(",")) {
-				if ((token != null) && !token.trim().isEmpty()) {
-					parsed.add(token.trim());
-				}
-			}
-
-			if (!parsed.isEmpty()) {
-				return parsed.toArray(new String[0]);
-			}
+		if (locales.length > 0) {
+			return locales;
 		}
 
+		// WebContentCreator writes no body for an empty locales array.
+		// Supply a locale until the Creator resolves the default per site.
 		try {
 			Locale defaultLocale = _portal.getSiteDefaultLocale(groupId);
 
@@ -196,16 +188,6 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 				LocaleUtil.toLanguageId(LocaleUtil.getDefault())
 			};
 		}
-	}
-
-	private long[] _toLongArray(List<Long> values) {
-		long[] result = new long[values.size()];
-
-		for (int i = 0; i < values.size(); i++) {
-			result[i] = values.get(i);
-		}
-
-		return result;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(

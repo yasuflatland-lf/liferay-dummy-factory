@@ -3,8 +3,6 @@ package com.liferay.support.tools.service.datalist;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
-import com.liferay.portal.kernel.log.Log;
-import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.LayoutSetPrototype;
 import com.liferay.portal.kernel.service.LayoutSetPrototypeLocalService;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -24,24 +22,16 @@ public class LayoutSetPrototypeDataListProvider implements DataListProvider {
 
 		jsonArray.put(createOption("none", 0));
 
-		try {
-			List<LayoutSetPrototype> layoutSetPrototypes =
-				_layoutSetPrototypeLocalService.search(
-					companyId, Boolean.TRUE, QueryUtil.ALL_POS,
-					QueryUtil.ALL_POS, null);
+		List<LayoutSetPrototype> layoutSetPrototypes =
+			_layoutSetPrototypeLocalService.search(
+				companyId, Boolean.TRUE, QueryUtil.ALL_POS,
+				QueryUtil.ALL_POS, null);
 
-			for (LayoutSetPrototype layoutSetPrototype : layoutSetPrototypes) {
-				jsonArray.put(
-					createOption(
-						layoutSetPrototype.getName(LocaleUtil.getDefault()),
-						layoutSetPrototype.getLayoutSetPrototypeId()));
-			}
-		}
-		catch (Exception exception) {
-			_log.error(
-				"Failed to load layout set prototypes for company " +
-					companyId,
-				exception);
+		for (LayoutSetPrototype layoutSetPrototype : layoutSetPrototypes) {
+			jsonArray.put(
+				createOption(
+					layoutSetPrototype.getName(LocaleUtil.getDefault()),
+					layoutSetPrototype.getLayoutSetPrototypeId()));
 		}
 
 		return jsonArray;
@@ -51,9 +41,6 @@ public class LayoutSetPrototypeDataListProvider implements DataListProvider {
 	public String[] getSupportedTypes() {
 		return new String[] {"layout-set-prototypes"};
 	}
-
-	private static final Log _log = LogFactoryUtil.getLog(
-		LayoutSetPrototypeDataListProvider.class);
 
 	@Reference
 	private LayoutSetPrototypeLocalService _layoutSetPrototypeLocalService;

@@ -45,8 +45,8 @@ public class LayoutResourceCommand extends BaseMVCResourceCommand {
 
 				ResourceCommandUtil.validatePositiveId(groupId, "groupId");
 
-				String type = GetterUtil.getString(
-					data.getString("type"), "portlet");
+				String type = ResourceCommandUtil.optString(
+					data, "type", "portlet");
 				boolean privateLayout = GetterUtil.getBoolean(
 					data.getString("privateLayout"));
 				boolean hidden = GetterUtil.getBoolean(

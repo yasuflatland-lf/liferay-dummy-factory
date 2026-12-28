@@ -53,10 +53,12 @@ public class BlogsResourceCommand extends BaseMVCResourceCommand {
 					data.getString("allowPingbacks"));
 				boolean allowTrackbacks = GetterUtil.getBoolean(
 					data.getString("allowTrackbacks"));
+				String[] trackbackURLs = ResourceCommandUtil.splitValues(
+					data.getString("trackbackURLs"), "[,\\r\\n]+");
 
 				BlogsBatchSpec blogsBatchSpec = new BlogsBatchSpec(
 					batchSpec, groupId, content, subtitle, description,
-					allowPingbacks, allowTrackbacks, null);
+					allowPingbacks, allowTrackbacks, trackbackURLs);
 
 				long userId = GetterUtil.getLong(
 					data.getString("userId"), context.getUserId());

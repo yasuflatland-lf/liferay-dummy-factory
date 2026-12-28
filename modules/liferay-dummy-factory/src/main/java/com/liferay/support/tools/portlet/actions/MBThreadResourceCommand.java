@@ -46,10 +46,10 @@ public class MBThreadResourceCommand extends BaseMVCResourceCommand {
 				long categoryId = ResourceCommandUtil.parseOptionalId(
 					data, "categoryId");
 
-				String body = GetterUtil.getString(
-					data.getString("body"), "This is a test message.");
-				String format = GetterUtil.getString(
-					data.getString("format"), "html");
+				String body = ResourceCommandUtil.optString(
+					data, "body", "This is a test message.");
+				String format = ResourceCommandUtil.optString(
+					data, "format", "html");
 				AssetTagNames tags = AssetTagNames.of(data.getString("tags"));
 
 				ResourceCommandUtil.validatePositiveId(groupId, "groupId");
