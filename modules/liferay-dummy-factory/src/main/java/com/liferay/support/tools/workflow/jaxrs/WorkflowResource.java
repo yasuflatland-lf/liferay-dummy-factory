@@ -96,9 +96,10 @@ public class WorkflowResource {
 
 		_requirePermission(user, _operations(workflowRequestDto));
 
-		WorkflowEngine workflowEngine = _workflowEngine(_workflowFunctions());
+		Map<String, WorkflowFunction> workflowFunctions = _workflowFunctions();
+		WorkflowEngine workflowEngine = _workflowEngine(workflowFunctions);
 		ValidationResult validationResult = _validatedPlan(
-			workflowRequestDto, workflowEngine);
+			workflowRequestDto, workflowEngine, workflowFunctions);
 
 		if (!validationResult.errors().isEmpty()) {
 			return new WorkflowExecuteResponseDto(null, validationResult.errors());
@@ -172,15 +173,9 @@ public class WorkflowResource {
 							"Unknown operation: " + operation))));
 		}
 
-		List<String> parameterNames =
-			defaultWorkflowFunction.descriptor().parameters(
-			).stream(
-			).map(
-				WorkflowFunctionParameter::name
-			).toList();
 		List<WorkflowValidationErrorDto> errors = parameters.keySet().stream(
 		).filter(
-			key -> !parameterNames.contains(key)
+			key -> !_isDeclaredParameter(defaultWorkflowFunction.descriptor(), key)
 		).sorted(
 		).map(
 			key -> new WorkflowValidationErrorDto(
@@ -206,7 +201,8 @@ public class WorkflowResource {
 				new WorkflowStepDto(
 					"step", operation, UUID.randomUUID().toString(), params, null)));
 		WorkflowEngine workflowEngine = _workflowEngine(workflowFunctions);
-		ValidationResult validationResult = _validatedPlan(request, workflowEngine);
+		ValidationResult validationResult = _validatedPlan(
+			request, workflowEngine, workflowFunctions);
 
 		if (!validationResult.errors().isEmpty()) {
 			return new OperationOutcome(
@@ -267,9 +263,9 @@ public class WorkflowResource {
 	@POST
 	@Path("plan")
 	public WorkflowPlanResponseDto plan(WorkflowRequestDto workflowRequestDto) {
-		WorkflowEngine workflowEngine = _workflowEngine(_workflowFunctions());
+		Map<String, WorkflowFunction> workflowFunctions = _workflowFunctions();
 		ValidationResult validationResult = _validatedPlan(
-			workflowRequestDto, workflowEngine);
+			workflowRequestDto, _workflowEngine(workflowFunctions), workflowFunctions);
 
 		return new WorkflowPlanResponseDto(
 			validationResult.plan(), validationResult.errors());
@@ -330,6 +326,18 @@ public class WorkflowResource {
 		}
 
 		return Map.copyOf(document);
+	}
+
+	private boolean _isDeclaredParameter(
+		WorkflowFunctionDescriptor descriptor, String name) {
+
+		for (WorkflowFunctionParameter parameter : descriptor.parameters()) {
+			if (parameter.name().equals(name)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private List<Map<String, Object>> _parameterDocuments(
@@ -637,9 +645,11 @@ public class WorkflowResource {
 	}
 
 	private ValidationResult _validatedPlan(
-		WorkflowRequestDto workflowRequestDto, WorkflowEngine workflowEngine) {
+		WorkflowRequestDto workflowRequestDto, WorkflowEngine workflowEngine,
+		Map<String, WorkflowFunction> workflowFunctions) {
 
-		List<WorkflowValidationErrorDto> errors = _validateRequest(workflowRequestDto);
+		List<WorkflowValidationErrorDto> errors = _validateRequest(
+			workflowRequestDto, workflowFunctions);
 
 		if (!errors.isEmpty()) {
 			return new ValidationResult(null, errors);
@@ -657,7 +667,8 @@ public class WorkflowResource {
 	}
 
 	private List<WorkflowValidationErrorDto> _validateRequest(
-		WorkflowRequestDto workflowRequestDto) {
+		WorkflowRequestDto workflowRequestDto,
+		Map<String, WorkflowFunction> workflowFunctions) {
 
 		List<WorkflowValidationErrorDto> errors = new ArrayList<>();
 
@@ -696,7 +707,8 @@ public class WorkflowResource {
 
 		for (int i = 0; i < workflowRequestDto.steps().size(); i++) {
 			_validateStep(
-				workflowRequestDto.steps().get(i), "/steps/" + i, errors);
+				workflowRequestDto.steps().get(i), "/steps/" + i,
+				workflowFunctions, errors);
 		}
 
 		return List.copyOf(errors);
@@ -704,6 +716,7 @@ public class WorkflowResource {
 
 	private void _validateStep(
 		WorkflowStepDto workflowStepDto, String stepPath,
+		Map<String, WorkflowFunction> workflowFunctions,
 		List<WorkflowValidationErrorDto> errors) {
 
 		if (workflowStepDto == null) {
@@ -731,13 +744,17 @@ public class WorkflowResource {
 					"Step id must contain only letters, digits, hyphens, or underscores."));
 		}
 
-		if ((workflowStepDto.operation() == null) ||
-			workflowStepDto.operation().isBlank()) {
+		String operation = workflowStepDto.operation();
+		WorkflowFunction workflowFunction = null;
 
+		if ((operation == null) || operation.isBlank()) {
 			errors.add(
 				new WorkflowValidationErrorDto(
 					"STEP_OPERATION_REQUIRED", stepPath + "/operation",
 					"Step operation is required."));
+		}
+		else {
+			workflowFunction = workflowFunctions.get(operation);
 		}
 
 		if ((workflowStepDto.idempotencyKey() == null) ||
@@ -757,13 +774,13 @@ public class WorkflowResource {
 		for (int j = 0; j < workflowStepDto.params().size(); j++) {
 			_validateParameter(
 				workflowStepDto.params().get(j), stepPath + "/params/" + j,
-				errors);
+				workflowFunction, errors);
 		}
 	}
 
 	private void _validateParameter(
 		WorkflowParameterDto workflowParameterDto, String parameterPath,
-		List<WorkflowValidationErrorDto> errors) {
+		WorkflowFunction workflowFunction, List<WorkflowValidationErrorDto> errors) {
 
 		if (workflowParameterDto == null) {
 			errors.add(
@@ -774,13 +791,23 @@ public class WorkflowResource {
 			return;
 		}
 
-		if ((workflowParameterDto.name() == null) ||
-			workflowParameterDto.name().isBlank()) {
+		String name = workflowParameterDto.name();
 
+		if ((name == null) || name.isBlank()) {
 			errors.add(
 				new WorkflowValidationErrorDto(
 					"STEP_PARAMETER_NAME_REQUIRED", parameterPath + "/name",
 					"Parameter name is required."));
+		}
+		else if ((workflowFunction instanceof DefaultWorkflowFunction
+					defaultWorkflowFunction) &&
+				 !_isDeclaredParameter(
+					 defaultWorkflowFunction.descriptor(), name)) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"UNKNOWN_PARAMETER", parameterPath + "/name",
+					"Unknown parameter: " + name));
 		}
 
 		String from = workflowParameterDto.from();
