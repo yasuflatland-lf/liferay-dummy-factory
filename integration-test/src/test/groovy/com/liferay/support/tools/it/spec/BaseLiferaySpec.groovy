@@ -425,12 +425,8 @@ abstract class BaseLiferaySpec extends Specification {
 			}
 		}
 
-		try {
-			ids.each { id -> attempt { delete.call(id) } }
-		}
-		finally {
-			closeActions.each { attempt(it) }
-		}
+		ids.each { id -> attempt { delete.call(id) } }
+		closeActions.each { attempt(it) }
 
 		if (failures) {
 			def error = new IllegalStateException("${failures.size()} cleanup actions failed")

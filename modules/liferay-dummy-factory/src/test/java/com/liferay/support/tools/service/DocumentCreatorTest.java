@@ -1,5 +1,12 @@
 package com.liferay.support.tools.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.liferay.document.library.kernel.service.DLAppLocalService;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Repository;
@@ -27,52 +34,51 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class DocumentCreatorTest {
 
 	@Test
 	void uploadedFileUsesDisplayTitleWithoutExtension() throws Throwable {
-		Assertions.assertTrue(_create(1, "template.pdf").success());
+		assertTrue(_create(1, "template.pdf").success());
 
 		Object[] args = _calls.get(0);
 
-		Assertions.assertEquals("Report 1.pdf", args[4]);
-		Assertions.assertEquals("Report 1", args[6]);
+		assertEquals("Report 1.pdf", args[4]);
+		assertEquals("Report 1", args[6]);
 	}
 
 	@Test
 	void missingUploadPreservesOtherUploadsAndRejectsBatch() {
-		IllegalArgumentException exception = Assertions.assertThrows(
+		IllegalArgumentException exception = assertThrows(
 			IllegalArgumentException.class,
 			() -> _create(2, "template.pdf", "missing.pdf"));
 
-		Assertions.assertTrue(exception.getMessage().contains("missing.pdf"));
-		Assertions.assertSame(_missing, exception.getCause());
-		Assertions.assertTrue(_calls.isEmpty());
-		Assertions.assertTrue(_deleted.isEmpty());
+		assertTrue(exception.getMessage().contains("missing.pdf"));
+		assertSame(_missing, exception.getCause());
+		assertTrue(_calls.isEmpty());
+		assertTrue(_deleted.isEmpty());
 	}
 
 	@Test
 	void blankNamesAreIgnoredAmongUploads() throws Throwable {
-		Assertions.assertTrue(_create(1, "", "template.pdf", " ").success());
-		Assertions.assertEquals(List.of("template.pdf"), _loaded);
-		Assertions.assertEquals("Report 1.pdf", _calls.get(0)[4]);
+		assertTrue(_create(1, "", "template.pdf", " ").success());
+		assertEquals(List.of("template.pdf"), _loaded);
+		assertEquals("Report 1.pdf", _calls.get(0)[4]);
 	}
 
 	@Test
 	void onlyBlankNamesGenerateTextPlaceholders() throws Throwable {
-		Assertions.assertTrue(_create(2, "", " ").success());
-		Assertions.assertTrue(_loaded.isEmpty());
-		Assertions.assertEquals(2, _calls.size());
+		assertTrue(_create(2, "", " ").success());
+		assertTrue(_loaded.isEmpty());
+		assertEquals(2, _calls.size());
 
 		for (int i = 0; i < 2; i++) {
 			Object[] args = _calls.get(i);
 
-			Assertions.assertEquals("Report " + (i + 1) + ".txt", args[4]);
-			Assertions.assertEquals("text/plain", args[5]);
-			Assertions.assertInstanceOf(byte[].class, args[10]);
+			assertEquals("Report " + (i + 1) + ".txt", args[4]);
+			assertEquals("text/plain", args[5]);
+			assertInstanceOf(byte[].class, args[10]);
 		}
 	}
 
@@ -82,12 +88,12 @@ class DocumentCreatorTest {
 
 		BatchResult<FileEntry> result = _create(3);
 
-		Assertions.assertFalse(result.success());
-		Assertions.assertEquals(3, result.requested());
-		Assertions.assertEquals(2, result.count());
-		Assertions.assertEquals(1, result.skipped());
-		Assertions.assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
-		Assertions.assertEquals(
+		assertFalse(result.success());
+		assertEquals(3, result.requested());
+		assertEquals(2, result.count());
+		assertEquals(1, result.skipped());
+		assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
+		assertEquals(
 			"Created 2 of 3 documents; 1 skipped (last: quota exceeded).",
 			result.error());
 	}
@@ -98,24 +104,24 @@ class DocumentCreatorTest {
 
 		BatchResult<FileEntry> result = _create(3, "a.pdf", "b.pdf");
 
-		Assertions.assertFalse(result.success());
-		Assertions.assertEquals(3, result.requested());
-		Assertions.assertEquals(1, result.count());
-		Assertions.assertEquals(List.of(_first), result.items());
-		Assertions.assertEquals(0, result.skipped());
-		Assertions.assertTrue(result.error().contains(_failure.getMessage()));
-		Assertions.assertEquals(2, _calls.size());
+		assertFalse(result.success());
+		assertEquals(3, result.requested());
+		assertEquals(1, result.count());
+		assertEquals(List.of(_first), result.items());
+		assertEquals(0, result.skipped());
+		assertTrue(result.error().contains(_failure.getMessage()));
+		assertEquals(2, _calls.size());
 		_assertDeletedOnce();
 	}
 
 	@Test
 	void successfulBatchDeletesUploads() throws Throwable {
-		Assertions.assertTrue(_create(3, "a.pdf", "b.pdf").success());
+		assertTrue(_create(3, "a.pdf", "b.pdf").success());
 		_assertDeletedOnce();
 	}
 
 	private void _assertDeletedOnce() {
-		Assertions.assertEquals(
+		assertEquals(
 			List.of("a.pdf", "b.pdf"), _deleted.stream().sorted().toList());
 	}
 
@@ -131,7 +137,7 @@ class DocumentCreatorTest {
 			_proxy(
 				DLAppLocalService.class,
 				(proxy, method, args) -> {
-					Assertions.assertEquals("addFileEntry", method.getName());
+					assertEquals("addFileEntry", method.getName());
 
 					_calls.add(args);
 
@@ -204,7 +210,7 @@ class DocumentCreatorTest {
 					return null;
 				}
 
-				Assertions.assertEquals(
+				assertEquals(
 					"getTemporaryFileEntry", method.getName());
 
 				_loaded.add(name);

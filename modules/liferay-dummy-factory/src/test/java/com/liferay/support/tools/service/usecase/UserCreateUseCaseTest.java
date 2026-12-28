@@ -33,7 +33,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, false), ProgressCallback.NOOP);
@@ -51,7 +51,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -79,7 +79,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -105,7 +105,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -127,7 +127,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(null, null),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -160,7 +160,8 @@ class UserCreateUseCaseTest {
 				});
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
-			throwingService, _stubUserCreator(List.of(mockUser), 1));
+			throwingService,
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -187,7 +188,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
-			_failingUserCreator(
+			_stubUserCreator(
 				BatchResult.failure(requested, List.of(mockUser), skipped, error)));
 
 		BatchResult<UserItemResult> result = useCase.create(
@@ -280,22 +281,6 @@ class UserCreateUseCaseTest {
 	}
 
 	private static UserCreator _stubUserCreator(
-		List<User> users, int requested) {
-
-		return new UserCreator() {
-
-			@Override
-			public BatchResult<User> create(
-				long creatorUserId, long companyId, UserBatchSpec spec,
-				ProgressCallback progress) {
-
-				return BatchResult.success(requested, users, 0);
-			}
-
-		};
-	}
-
-	private static UserCreator _failingUserCreator(
 		BatchResult<User> result) {
 
 		return new UserCreator() {
