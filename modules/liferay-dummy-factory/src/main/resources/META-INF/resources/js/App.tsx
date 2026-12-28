@@ -38,13 +38,6 @@ function App({
 	);
 
 	const entityConfig = getEntityConfig(selectedEntity);
-	const handleWorkflowJsonSampleLoadProxy = () => {
-		(
-			document.querySelector(
-				'[data-testid="workflow-json-load-sample"]'
-			) as HTMLButtonElement | null
-		)?.click();
-	};
 	const createEntitiesLabel = translate('create-entities');
 
 	return (
@@ -96,20 +89,7 @@ function App({
 
 			<div className="container-fluid container-fluid-max-xl">
 				{selectedTab === APP_TABS.WORKFLOW_JSON ? (
-					<div className="position-relative">
-						<button
-							className="btn btn-link p-0 position-absolute"
-							data-testid="workflow-json-sample-load"
-							onClick={handleWorkflowJsonSampleLoadProxy}
-							style={{
-								left: '-9999px',
-								top: 0,
-							}}
-							type="button"
-						>
-							{translate('load-sample')}
-						</button>
-
+					<div>
 						<WorkflowJsonEditor
 							executeResourceURL={
 								WORKFLOW_JSON_RESOURCE_URLS.execute
