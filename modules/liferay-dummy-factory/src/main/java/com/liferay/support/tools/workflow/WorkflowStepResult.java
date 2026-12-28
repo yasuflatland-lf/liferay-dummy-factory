@@ -17,17 +17,17 @@ public record WorkflowStepResult(
 
 	public WorkflowStepResult {
 		if (requested < 0) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"requested must be greater than or equal to 0");
 		}
 
 		if (count < 0) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"count must be greater than or equal to 0");
 		}
 
 		if (skipped < 0) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"skipped must be greater than or equal to 0");
 		}
 
@@ -36,27 +36,27 @@ public record WorkflowStepResult(
 		data = _copyMap(data);
 
 		if (((long)count + skipped) > requested) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"count + skipped must be less than or equal to requested");
 		}
 
 		if (success && (count != requested)) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"success requires count to equal requested");
 		}
 
 		if (!success && (count == requested)) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"failure requires count to differ from requested");
 		}
 
 		if (success && (error != null)) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"error must be null when success is true");
 		}
 
 		if (!success && (error == null)) {
-			throw new IllegalArgumentException(
+			throw new IllegalStateException(
 				"error is required when success is false");
 		}
 	}

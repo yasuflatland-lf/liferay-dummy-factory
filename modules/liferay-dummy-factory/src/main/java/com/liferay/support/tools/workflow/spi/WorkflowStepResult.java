@@ -27,15 +27,15 @@ public record WorkflowStepResult(
 
 	public WorkflowStepResult {
 		if (requested < 0) {
-			throw new IllegalArgumentException("requested must be >= 0");
+			throw new IllegalStateException("requested must be >= 0");
 		}
 
 		if (count < 0) {
-			throw new IllegalArgumentException("count must be >= 0");
+			throw new IllegalStateException("count must be >= 0");
 		}
 
 		if (skipped < 0) {
-			throw new IllegalArgumentException("skipped must be >= 0");
+			throw new IllegalStateException("skipped must be >= 0");
 		}
 
 		error = ((error == null) || error.isBlank()) ? null : error;
