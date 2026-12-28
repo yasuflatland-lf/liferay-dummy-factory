@@ -387,6 +387,16 @@ describe('document submissions', () => {
 		}
 	);
 
+	it('enables submit on a new site before the old upload settles', async () => {
+		const form = await documents();
+		const pending = Promise.withResolvers<Response>();
+		form.upload.mockReturnValueOnce(pending.promise);
+		chooseFile('file.txt');
+		expect(form.button.disabled).toBe(true);
+		await select('doc-group-id-select', '12');
+		expect(form.button.disabled).toBe(false);
+	});
+
 	it('discards a late upload after the selected site changes', async () => {
 		const form = await documents();
 		const pending = Promise.withResolvers<Response>();

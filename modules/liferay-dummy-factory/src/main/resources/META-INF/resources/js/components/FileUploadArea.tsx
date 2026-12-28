@@ -24,14 +24,13 @@ function FileUploadArea({
 	const [selections, setSelections] = useState<File[][]>([]);
 	const [errors, setErrors] = useState<Record<string, string>>({});
 
-	const latestGroupId = useRef<string | null>(groupId);
+	const generationRef = useRef(0);
 	const pending = selections.length > 0;
 
 	useLayoutEffect(() => {
-		latestGroupId.current = groupId;
-
 		return () => {
-			latestGroupId.current = null;
+			generationRef.current++;
+			setSelections([]);
 		};
 	}, [groupId]);
 
@@ -75,6 +74,7 @@ function FileUploadArea({
 	};
 
 	const handleFileChange = async (target: HTMLInputElement) => {
+		const generation = generationRef.current;
 		const fileList = target.files;
 
 		if (!fileList || fileList.length === 0) {
@@ -82,6 +82,8 @@ function FileUploadArea({
 		}
 
 		const files = Array.from(fileList);
+		target.value = '';
+
 		setSelections((prev) => [...prev, files]);
 		setErrors((prev) => {
 			const next = {...prev};
@@ -97,7 +99,7 @@ function FileUploadArea({
 			try {
 				const fileName = await uploadFile(file);
 
-				if (groupId !== latestGroupId.current) {
+				if (generation !== generationRef.current) {
 					break;
 				}
 
@@ -106,7 +108,7 @@ function FileUploadArea({
 				);
 			}
 			catch (error) {
-				if (groupId !== latestGroupId.current) {
+				if (generation !== generationRef.current) {
 					break;
 				}
 
@@ -124,8 +126,6 @@ function FileUploadArea({
 		setSelections((prev) =>
 			prev.filter((selection) => selection !== files)
 		);
-
-		target.value = '';
 	};
 
 	const handleRemove = async (fileName: string) => {

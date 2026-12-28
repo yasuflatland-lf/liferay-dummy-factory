@@ -60,7 +60,7 @@ Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.targe
 
 Each submission uses a fresh [`progressId`](backend.md#resource-commands) for both the POST and its progress polls. The alert shows the per-site breakdown even on failure, with a warning for partial results.
 
-Pending uploads block submission. Each completed upload appends its name to the latest list. If the selected site has changed, the form discards the completion and stops uploading the rest of that selection. Once the batch has run (success or a failure with a numeric `requested`), the form removes only the submitted names. It keeps files added during the batch and retains the whole list on a plain error.
+Pending uploads block submission. Each completed upload appends its name to the latest list. Every site change abandons all selections in progress, even if the user switches back. These selections no longer block submission. The form discards their upload results and skips their remaining files. Once the batch has run (success or a failure with a numeric `requested`), the form removes only the submitted names. It keeps files added during the batch and retains the whole list on a plain error.
 
 ### `data-testid` contract
 

@@ -224,13 +224,89 @@ describe('FileUploadArea concurrent changes', () => {
 		}
 	);
 
-	it('clears pending when unmounted during an upload', () => {
-		deferredRequest();
+	it('continues a selection after a rejected file', async () => {
+		const first = deferredRequest();
+		const second = deferredRequest();
+		const third = deferredRequest();
+		render(<Host />);
+		choose('a.txt', 'b.txt', 'c.txt');
+		await first({fileName: 'stored-a.txt', success: true});
+		await second({error: 'Rejected', success: false});
+		await third({fileName: 'stored-c.txt', success: true});
+
+		expect(mockFetch).toHaveBeenCalledTimes(3);
+		expect(
+			mockFetch.mock.calls.map(([, init]) => {
+				const file = (init?.body as FormData).get('file') as File;
+				return file.name;
+			})
+		).toEqual(['a.txt', 'b.txt', 'c.txt']);
+		const list = screen.getByTestId(listId);
+		expect(list.textContent).toContain('stored-a.txt');
+		expect(list.textContent).toContain('stored-c.txt');
+		expect(list.children).toHaveLength(2);
+		expect(screen.queryByText('b.txt: Rejected')).not.toBeNull();
+	});
+
+	it('clears the input while the upload is pending', async () => {
+		const finish = deferredRequest();
+		render(<Host />);
+		const input = screen.getByTestId<HTMLInputElement>(
+			'doc-uploaded-files-file-input'
+		);
+		Object.defineProperty(input, 'value', {value: 'a.txt', writable: true});
+		choose('a.txt');
+		expect(mockFetch).toHaveBeenCalledOnce();
+		expect(input.value).toBe('');
+		await finish({fileName: 'a.txt', success: true});
+	});
+
+	it('clears pending when unmounted during an upload', async () => {
+		const finish = deferredRequest();
 		const pending = vi.fn();
 		const {unmount} = render(<Host onPendingChange={pending} />);
-		choose('a.txt');
+		choose('a.txt', 'b.txt');
 		unmount();
 		expect(pending.mock.calls).toEqual([[true], [false]]);
+		await finish({fileName: 'a.txt', success: true});
+		expect(mockFetch).toHaveBeenCalledOnce();
+		expect(pending.mock.calls).toEqual([[true], [false]]);
+	});
+
+	it('abandons the selection even after switching back to the original site', async () => {
+		const finish = deferredRequest();
+		mockFetch.mockResolvedValueOnce(
+			Response.json({fileName: 'b.txt', success: true})
+		);
+		const {rerender} = render(<Host groupId="11" />);
+		choose('a.txt', 'b.txt');
+		rerender(<Host groupId="12" />);
+		rerender(<Host groupId="11" />);
+		await finish({fileName: 'a.txt', success: true});
+		expect(mockFetch).toHaveBeenCalledOnce();
+		expect(screen.queryByTestId(listId)).toBeNull();
+	});
+
+	it('tracks only the new site while the old upload is unresolved', async () => {
+		const oldUpload = deferredRequest();
+		const newUpload = deferredRequest();
+		const pending = vi.fn();
+		const {rerender} = render(
+			<Host groupId="11" onPendingChange={pending} />
+		);
+		choose('old.txt');
+		rerender(<Host groupId="12" onPendingChange={pending} />);
+		expect(pending.mock.calls).toEqual([[true], [false]]);
+		choose('new.txt');
+		expect(pending.mock.calls).toEqual([[true], [false], [true]]);
+		await newUpload({fileName: 'new.txt', success: true});
+		expect(pending.mock.calls).toEqual([[true], [false], [true], [false]]);
+		expect(screen.getByTestId(listId).textContent).toContain('new.txt');
+		await oldUpload({fileName: 'old.txt', success: true});
+		expect(pending).toHaveBeenCalledTimes(4);
+		const list = screen.getByTestId(listId);
+		expect(list.textContent).toContain('new.txt');
+		expect(list.children).toHaveLength(1);
 	});
 
 	it.each([true, false])(
