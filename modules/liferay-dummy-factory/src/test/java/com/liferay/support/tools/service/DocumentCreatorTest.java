@@ -67,9 +67,11 @@ class DocumentCreatorTest {
 
 	@Test
 	void createsDocumentInFolderOfSameSite() throws Throwable {
-		assertTrue(_create(_companyScopedIds(20L), 40L, 1).success());
+		assertTrue(
+			_create(_companyScopedIds(20L), 40L, 1, "template.pdf").success());
 		assertEquals(1, _calls.size());
 		assertEquals(40L, _calls.get(0)[3]);
+		_assertServiceContext();
 	}
 
 	@Test
