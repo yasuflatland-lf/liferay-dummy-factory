@@ -60,7 +60,9 @@ function ResultAlert({
 				<span aria-hidden="true">&times;</span>
 			</button>
 
-			{multiSite ? (
+			{message}
+
+			{multiSite && (
 				<>
 					<div>
 						{translate('per-site-results')} {totalCreated}/
@@ -78,8 +80,6 @@ function ResultAlert({
 						))}
 					</ul>
 				</>
-			) : (
-				message
 			)}
 		</div>
 	);
