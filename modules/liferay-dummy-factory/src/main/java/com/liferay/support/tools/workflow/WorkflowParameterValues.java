@@ -138,11 +138,8 @@ public class WorkflowParameterValues {
 			return new String[0];
 		}
 
-		return _flattenValues(value).stream(
-		).filter(
+		return _arrayValues(value).filter(
 			rawValue -> !_isNullOrBlank(rawValue)
-		).flatMap(
-			this::_splitCommas
 		).map(
 			rawValue -> {
 				if (rawValue instanceof String string) {
@@ -211,6 +208,14 @@ public class WorkflowParameterValues {
 	}
 
 	public record BatchInput(int count, String baseName) {
+	}
+
+	private Stream<?> _arrayValues(Object value) {
+		if (value instanceof String) {
+			return _splitCommas(value);
+		}
+
+		return _flattenValues(value).stream();
 	}
 
 	private BigDecimal _asBigDecimal(Number number) {
