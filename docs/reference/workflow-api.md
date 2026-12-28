@@ -65,7 +65,7 @@ Portlet authorization is described under [Resource commands](../architecture/bac
 input
 steps.<stepId>
 input.<property>
-steps.<stepId>.<property>[<index>]
+steps.<stepId>.<property>
 ```
 
 On its own, `input` resolves to the whole input object and `steps.<stepId>` resolves to the whole step result. You can append any number of `.<property>` and `[<index>]` segments. An index can only follow a property or another index.

@@ -338,7 +338,7 @@ class WorkflowResourceTest {
 				"pattern", "input.<property>", "example", "input.groupId",
 				"description", "Read a value from workflow input." + suffix),
 			Map.of(
-				"pattern", "steps.<stepId>.<property>[<index>]",
+				"pattern", "steps.<stepId>.<property>",
 				"example", "steps.createSite.items[0].groupId",
 				"description", "Read a value from an earlier step result." + suffix));
 
