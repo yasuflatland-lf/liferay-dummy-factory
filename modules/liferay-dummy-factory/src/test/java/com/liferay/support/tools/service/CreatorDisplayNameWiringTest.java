@@ -330,7 +330,9 @@ class CreatorDisplayNameWiringTest {
 					_names.add((String)name);
 
 					return TestModelProxyUtil.proxy(
-						method.getReturnType(), Map.of());
+						method.getReturnType(),
+						(creator instanceof OrganizationCreator) ?
+							Map.of("getParentOrganizationId", args[1]) : Map.of());
 				}));
 	}
 
