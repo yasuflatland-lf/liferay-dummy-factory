@@ -145,16 +145,29 @@ function EntityForm({
 					: value;
 		}
 
-		const response = await postResource(actionURL, submitValues, {
-			progressId,
-		});
+		const response = await postResource<
+			Partial<MultiSiteResult> & {requested?: number}
+		>(actionURL, submitValues, {progressId});
 
 		endSubmit();
 		reset();
 
-		const payload = response.success
-			? (response.data as unknown as Partial<MultiSiteResult> | undefined)
-			: undefined;
+		const payload = response.data;
+
+		if (response.success || typeof payload?.requested === 'number') {
+			for (const {name, type} of visibleFields) {
+				if (type === 'file' && values[name]) {
+					const submitted = new Set(values[name].split(','));
+
+					setValue(name, (current) =>
+						current
+							.split(',')
+							.filter((file) => !submitted.has(file))
+							.join(',')
+					);
+				}
+			}
+		}
 
 		if (payload && Array.isArray(payload.perSite)) {
 			const multiSite = payload as MultiSiteResult;
