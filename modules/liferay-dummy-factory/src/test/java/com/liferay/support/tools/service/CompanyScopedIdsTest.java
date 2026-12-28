@@ -136,6 +136,22 @@ public class CompanyScopedIdsTest {
 	}
 
 	@Test
+	public void dlFolderChecksCompanyAndSite() throws Exception {
+		CompanyScopedIds ids = new CompanyScopedIds();
+
+		_checkCompanyAndSite(
+			ids, "_dlFolderLocalService", "folderId", ids::dlFolder);
+	}
+
+	@Test
+	public void mbCategoryChecksCompanyAndSite() throws Exception {
+		CompanyScopedIds ids = new CompanyScopedIds();
+
+		_checkCompanyAndSite(
+			ids, "_mbCategoryLocalService", "categoryId", ids::mbCategory);
+	}
+
+	@Test
 	public void roleChecksCompanyAndExistenceBeforeType() throws Exception {
 		CompanyScopedIds ids = new CompanyScopedIds();
 		List<Long> calls = new ArrayList<>();
@@ -216,6 +232,48 @@ public class CompanyScopedIdsTest {
 		assertEquals("groupIds 21 does not belong to the caller's company", error.getMessage());
 	}
 
+	private static void _checkCompanyAndSite(
+			CompanyScopedIds ids, String serviceField, String parameter,
+			SiteResolver resolver)
+		throws ReflectiveOperationException {
+
+		injectProxy(
+			ids, serviceField,
+			(proxy, fetch, args) -> {
+				if ((long)args[0] != 30L) {
+					return null;
+				}
+
+				return TestModelProxyUtil.proxy(
+					fetch.getReturnType(),
+					Map.of("getCompanyId", 10L, "getGroupId", 20L));
+			});
+
+		assertDoesNotThrow(() -> resolver.resolve(10L, 20L, parameter, 30L));
+
+		var otherSite = assertThrows(
+			IllegalArgumentException.class,
+			() -> resolver.resolve(10L, 21L, parameter, 30L));
+
+		assertEquals(
+			parameter + " 30 does not belong to groupId 21",
+			otherSite.getMessage());
+
+		var otherCompany = assertThrows(
+			IllegalArgumentException.class,
+			() -> resolver.resolve(11L, 21L, parameter, 30L));
+
+		assertEquals(
+			parameter + " 30 does not belong to the caller's company",
+			otherCompany.getMessage());
+
+		var missing = assertThrows(
+			IllegalArgumentException.class,
+			() -> resolver.resolve(10L, 20L, parameter, 31L));
+
+		assertEquals(parameter + " 31 does not exist", missing.getMessage());
+	}
+
 	private static void _setUserCompany(CompanyScopedIds ids, long companyId)
 		throws ReflectiveOperationException {
 
@@ -247,6 +305,13 @@ public class CompanyScopedIdsTest {
 		catch (ReflectiveOperationException exception) {
 			throw new AssertionError(exception);
 		}
+	}
+
+	@FunctionalInterface
+	private interface SiteResolver {
+
+		void resolve(long companyId, long groupId, String parameter, long id);
+
 	}
 
 }
