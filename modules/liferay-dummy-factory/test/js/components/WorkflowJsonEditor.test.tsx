@@ -1,4 +1,4 @@
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import WorkflowJsonEditor from '../../../src/main/resources/META-INF/resources/js/components/WorkflowJsonEditor';
@@ -690,6 +690,76 @@ describe('WorkflowJsonEditor layout', () => {
 				i18n('workflow-json-schema-unavailable')
 			);
 		});
+	});
+});
+
+describe('WorkflowJsonEditor schema loading', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	function expectActionsDisabled(disabled: boolean) {
+		for (const id of ['workflow-json-plan', 'workflow-json-execute']) {
+			expect
+				.soft(screen.getByTestId<HTMLButtonElement>(id).disabled)
+				.toBe(disabled);
+		}
+	}
+
+	async function debounce() {
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(300);
+		});
+	}
+
+	it.each([
+		['after typing valid JSON', false],
+		['after clearing the edit during the retry', true],
+	] as const)('recovers the schema %s', async (_, clear) => {
+		const retry = Promise.withResolvers<Response>();
+		vi.mocked(fetch)
+			.mockResolvedValueOnce(new Response(null, {status: 503}))
+			.mockReturnValueOnce(retry.promise);
+
+		await act(async () => {
+			render(<WorkflowJsonEditor {...defaultProps} />);
+		});
+		expect(screen.getByRole('alert').textContent).toBe(
+			i18n('workflow-json-schema-unavailable')
+		);
+		expectActionsDisabled(true);
+		const textarea = screen.getByTestId('workflow-json-textarea');
+		fireEvent.change(textarea, {target: {value: MINIMAL_WORKFLOW_JSON}});
+		await debounce();
+		expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+			'/o/ldf-workflow/schema',
+			'/o/ldf-workflow/schema',
+		]);
+		if (clear) {
+			fireEvent.change(textarea, {target: {value: ''}});
+		}
+		await act(async () => {
+			retry.resolve(Response.json({schema: VALID_SCHEMA}));
+		});
+		expect(screen.getByTestId('workflow-json-textarea')).toBe(textarea);
+		expect.soft(screen.queryByRole('alert')).toBeNull();
+		expectActionsDisabled(false);
+	});
+
+	it('keeps actions disabled after the empty debounce while the first schema request is pending', async () => {
+		const schema = Promise.withResolvers<Response>();
+		vi.mocked(fetch).mockReturnValueOnce(schema.promise);
+		render(<WorkflowJsonEditor {...defaultProps} />);
+		expectActionsDisabled(true);
+		await debounce();
+		expectActionsDisabled(true);
+		await act(async () => {
+			schema.resolve(Response.json({schema: VALID_SCHEMA}));
+		});
+		expectActionsDisabled(false);
 	});
 });
 

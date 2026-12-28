@@ -34,6 +34,10 @@ const _resultTitleKeys: Record<WorkflowJsonResultTone, string> = {
 
 const _workflowJsonSamples = getWorkflowJsonSamples();
 
+function _getSchemaStatus(): 'error' | 'ready' {
+	return schemaError() !== null ? 'error' : 'ready';
+}
+
 function _stringifyValue(value: unknown): string {
 	if (typeof value === 'string') {
 		return value;
@@ -149,7 +153,7 @@ function WorkflowJsonEditor({
 
 	useEffect(() => {
 		initSchema().then(() => {
-			setSchemaStatus(schemaError() !== null ? 'error' : 'ready');
+			setSchemaStatus(_getSchemaStatus());
 		});
 	}, []);
 
@@ -162,6 +166,10 @@ function WorkflowJsonEditor({
 
 		_debounceRef.current = setTimeout(async () => {
 			const outcome = await validateWorkflowJsonText(draftValue);
+
+			if (outcome.kind !== 'empty') {
+				setSchemaStatus(_getSchemaStatus());
+			}
 
 			if (!cancelled) {
 				setLiveValidity(outcome.kind);
