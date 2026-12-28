@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {SelectOption} from '../types';
 import {fetchResource} from '../utils/api';
@@ -9,45 +9,49 @@ interface UseApiDataResult {
 	loading: boolean;
 }
 
+const idleState: UseApiDataResult = {data: [], error: null, loading: false};
+
 export function useApiData(
 	resourceURL: string | undefined,
 	dataSource: string | undefined,
-	extraParams?: Record<string, string>
+	extraParams?: Record<string, string>,
+	enabled = true
 ): UseApiDataResult {
-	const [data, setData] = useState<SelectOption[]>([]);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	const [state, setState] = useState(idleState);
 
+	const canFetch = enabled && !!resourceURL && !!dataSource;
 	const extraParamsKey = extraParams ? JSON.stringify(extraParams) : '';
 
-	const load = useCallback(async () => {
-		if (!resourceURL || !dataSource) {
+	useEffect(() => {
+		if (!canFetch) {
+			setState(idleState);
+
 			return;
 		}
 
-		setLoading(true);
-		setError(null);
+		let ignore = false;
+
+		setState({data: [], error: null, loading: true});
 
 		const params: Record<string, string> = {
 			type: dataSource.split('/').pop() || '',
 			...(extraParams || {}),
 		};
 
-		const result = await fetchResource<SelectOption[]>(resourceURL, params);
+		fetchResource<SelectOption[]>(resourceURL, params).then((result) => {
+			if (!ignore) {
+				setState(
+					result.success
+						? {data: result.data, error: null, loading: false}
+						: {data: [], error: result.error, loading: false}
+				);
+			}
+		});
 
-		if (result.success) {
-			setData(result.data);
-		}
-		else {
-			setError(result.error);
-		}
+		return () => {
+			ignore = true;
+		};
+	}, [resourceURL, dataSource, extraParamsKey, canFetch]);
 
-		setLoading(false);
-	}, [resourceURL, dataSource, extraParamsKey]);
-
-	useEffect(() => {
-		load();
-	}, [load]);
-
-	return {data, error, loading};
+	return canFetch ? state : idleState;
 }

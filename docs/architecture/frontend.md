@@ -44,7 +44,7 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 
 | Property | Kind | Behaviour | Example |
 |---|---|---|---|
-| `dependsOn: {field, paramName}` | data | Options are fetched from `/ldf/data` with the parent's value as a parameter; `DynamicSelect` waits until the parent has a value | categories filtered by the selected site |
+| `dependsOn: {field, paramName}` | data | `DynamicSelect` sends no request until the parent has a value. It then fetches options from `/ldf/data` with that value as a parameter. | categories filtered by the selected site |
 | `visibleWhen: {field, value}` | existence | Field is removed from the DOM unless the control matches | structure id only when `createContentsType === '2'` |
 | `disabledWhen: {field, value}` | interactivity | Field stays but is disabled when the control matches | `fakerEnable` and `body` disable each other |
 
@@ -71,7 +71,7 @@ Practical rule: prefer passing keys through variables (the entity configs do); a
 
 The editor is a thin client of the server contract ([workflow-api](../reference/workflow-api.md)).
 
-- **Schema comes from the server.** `GET /o/ldf-workflow/schema` is fetched on mount and compiled with Ajv (`import Ajv2020 from 'ajv/dist/2020'` — the default `ajv` export does not know draft 2020-12). There is no static schema file. The client must not add required fields the server does not require (e.g. `workflowId` is optional). The TypeScript `WorkflowRequestPayload` in `types/workflow.ts` is maintained by hand against `WorkflowResource._schemaDocument()`; change both together.
+- **Schema comes from the server.** `GET /o/ldf-workflow/schema` is fetched on mount and compiled with Ajv (`import Ajv2020 from 'ajv/dist/2020'` — the default `ajv` export does not know draft 2020-12). There is no static schema file. The client caches only successful loads. After a failure, the next validation fetches the schema again. The editor reads the load status only on mount, so after a failed load the alert stays and Plan/Execute stay disabled until the editor is remounted (switch tabs or reload). The client must not add required fields the server does not require (e.g. `workflowId` is optional). The TypeScript `WorkflowRequestPayload` in `types/workflow.ts` is maintained by hand against `WorkflowResource._schemaDocument()`; change both together.
 - **Blank until the user loads a sample.** If the editor started pre-filled, the "load sample" action would be a no-op on first render and tests could not observe it. The selected sample is client-side metadata and is never sent.
 - **Actions.** *Plan* (`/plan`) and *Execute* (`/execute`) go through the JSON transport (`postJsonResource`), not the form transport, and unit tests click each button so a missing handler import fails in Vitest rather than as a Playwright timeout. Both run Ajv first; there is no separate Validate button. Buttons are disabled while the schema is loading or failed, while a request is in flight, or when the resource URL is missing.
 - **One result pane.** Ajv errors and server responses share one `role="status" aria-live="polite"` region with a source badge (`Ajv` / `Plan` / `Execute` / `Load`). Details are collapsed behind a toggle.
