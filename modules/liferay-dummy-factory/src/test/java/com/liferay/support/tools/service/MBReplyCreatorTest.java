@@ -15,6 +15,7 @@ import com.liferay.message.boards.exception.NoSuchThreadException;
 import com.liferay.message.boards.model.MBMessage;
 import com.liferay.message.boards.model.MBThread;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
@@ -51,6 +52,8 @@ class MBReplyCreatorTest {
 				assertEquals("addMessage", method.getName());
 				_events.add("add");
 				_messages.add(args);
+				_scopeGroupIds.add(
+					((ServiceContext)args[14]).getScopeGroupId());
 
 				if (_messages.size() == 1) {
 					return _first;
@@ -73,7 +76,8 @@ class MBReplyCreatorTest {
 				return TestModelProxyUtil.proxy(
 					MBThread.class,
 					Map.of(
-						"getGroupId", 20L, "getCategoryId", 40L + _lookups,
+						"getGroupId", 20L + _lookups,
+						"getCategoryId", 40L + _lookups,
 						"getRootMessageId", 50L + _lookups));
 			});
 	}
@@ -107,15 +111,20 @@ class MBReplyCreatorTest {
 	}
 
 	@Test
-	void readsCurrentCategoryAndRootInsideEachTransaction() throws Throwable {
+	void readsCurrentThreadDetailsInsideEachTransaction() throws Throwable {
 		assertTrue(_create(2, "Base").success());
 		assertEquals(
 			List.of(
 				"begin", "get", "add", "end", "begin", "get", "add", "end"),
 			_events);
+		assertEquals(List.of(21L, 22L), _scopeGroupIds);
+		assertEquals(21L, _messages.get(0)[3]);
 		assertEquals(41L, _messages.get(0)[4]);
+		assertEquals(30L, _messages.get(0)[5]);
 		assertEquals(51L, _messages.get(0)[6]);
+		assertEquals(22L, _messages.get(1)[3]);
 		assertEquals(42L, _messages.get(1)[4]);
+		assertEquals(30L, _messages.get(1)[5]);
 		assertEquals(52L, _messages.get(1)[6]);
 	}
 
@@ -160,6 +169,7 @@ class MBReplyCreatorTest {
 	private final MBReplyCreator _creator = new MBReplyCreator();
 	private final List<String> _events = new ArrayList<>();
 	private final List<Object[]> _messages = new ArrayList<>();
+	private final List<Long> _scopeGroupIds = new ArrayList<>();
 	private int _userLookups;
 
 }
