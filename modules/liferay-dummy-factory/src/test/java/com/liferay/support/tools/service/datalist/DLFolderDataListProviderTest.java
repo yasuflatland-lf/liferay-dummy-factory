@@ -27,6 +27,8 @@ public class DLFolderDataListProviderTest extends DataListProviderTestSupport {
 			queryService(
 				DLFolderLocalService.class,
 				() -> List.of(
+					_folder(34, 31, "2024", false),
+					_folder(35, 32, "Orphan child", false),
 					_folder(31, 30, "Events", false),
 					_folder(32, 99, "Missing parent", false),
 					_folder(30, root, "Photos", false),
@@ -40,11 +42,12 @@ public class DLFolderDataListProviderTest extends DataListProviderTestSupport {
 				"add", "ne status " + WorkflowConstants.STATUS_IN_TRASH, "add",
 				"dynamicQuery"),
 			queryCalls);
-		assertEquals(4, options.length());
+		assertEquals(5, options.length());
 		assertOption(options, 0, "ルートフォルダ", "0");
 		assertOption(options, 1, "archive", "33");
 		assertOption(options, 2, "Photos", "30");
 		assertOption(options, 3, "Photos/Events", "31");
+		assertOption(options, 4, "Photos/Events/2024", "34");
 	}
 
 	@Test

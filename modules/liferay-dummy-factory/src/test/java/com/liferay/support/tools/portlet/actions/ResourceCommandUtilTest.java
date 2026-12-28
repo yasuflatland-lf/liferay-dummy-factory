@@ -39,6 +39,15 @@ class ResourceCommandUtilTest {
 			ResourceCommandUtil.optBoolean(_data(value), "key", defaultValue));
 	}
 
+	@ParameterizedTest
+	@CsvSource({"1, 1", "' 5 ', 5", "1000, 1000"})
+	void parseCountAcceptsValidValues(String value, int expected) {
+		assertEquals(
+			expected,
+			ResourceCommandUtil.parseCount(
+				TestJsonObjects.object().put("count", value)));
+	}
+
 	@Test
 	void validateCount_positive_passes() {
 		assertDoesNotThrow(() -> ResourceCommandUtil.validateCount(1));
