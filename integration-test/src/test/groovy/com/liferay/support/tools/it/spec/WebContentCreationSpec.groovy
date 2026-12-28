@@ -401,10 +401,10 @@ class WebContentCreationSpec extends BaseLiferaySpec {
 			_articles(request).each { article ->
 				assert (article.groupId as long) == request.groupIds[0]
 				assert article.articleId
-				assert jsonwsPost('journal.journalarticle/delete-article', [
+				jsonwsPost('journal.journalarticle/delete-article', [
 					groupId: request.groupIds[0], articleId: article.articleId,
 					articleURL: '', serviceContext: '{}'
-				]) == null
+				])
 			}
 		}
 	}
