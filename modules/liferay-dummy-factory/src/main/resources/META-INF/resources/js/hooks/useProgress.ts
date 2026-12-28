@@ -14,8 +14,12 @@ export function useProgress(
 	const [running, setRunning] = useState(false);
 	const intervalRef = useRef<number | null>(null);
 
+	const runRef = useRef(0);
+
 	const stop = useCallback(() => {
-		if (intervalRef.current) {
+		runRef.current++;
+
+		if (intervalRef.current !== null) {
 			clearInterval(intervalRef.current);
 			intervalRef.current = null;
 		}
@@ -25,9 +29,13 @@ export function useProgress(
 
 	const start = useCallback(
 		(progressId: string) => {
+			stop();
+
 			if (!resourceURL) {
 				return;
 			}
+
+			const run = runRef.current;
 
 			setPercent(0);
 			setRunning(true);
@@ -42,6 +50,10 @@ export function useProgress(
 					);
 					const data = await response.json();
 
+					if (run !== runRef.current) {
+						return;
+					}
+
 					setPercent(data.percent || 0);
 
 					if (data.percent >= 100) {
@@ -49,6 +61,10 @@ export function useProgress(
 					}
 				}
 				catch (err) {
+					if (run !== runRef.current) {
+						return;
+					}
+
 					console.warn(
 						'Progress polling failed, stopping updates',
 						err
@@ -65,13 +81,7 @@ export function useProgress(
 		setPercent(0);
 	}, [stop]);
 
-	useEffect(() => {
-		return () => {
-			if (intervalRef.current) {
-				clearInterval(intervalRef.current);
-			}
-		};
-	}, []);
+	useEffect(() => stop, [stop]);
 
 	return {percent, reset, running, start};
 }
