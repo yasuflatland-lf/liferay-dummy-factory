@@ -30,10 +30,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.osgi.service.component.annotations.Component;
@@ -46,20 +43,10 @@ public class WebContentCreator {
 			long userId, WebContentBatchSpec spec, ProgressCallback progress)
 		throws Throwable {
 
-		BatchSpec batch = spec.batch();
 		long[] groupIds = spec.groupIds();
 		long folderId = spec.folderId();
-		boolean neverExpire = spec.neverExpire();
-		boolean neverReview = spec.neverReview();
-		int createContentsType = spec.createContentsType();
-		String baseArticle = spec.baseArticle();
-		int titleWords = spec.titleWords();
-		int totalParagraphs = spec.totalParagraphs();
-		int randomAmount = spec.randomAmount();
-		String linkLists = spec.linkLists();
 		long ddmStructureId = spec.ddmStructureId();
 		long ddmTemplateId = spec.ddmTemplateId();
-		AssetTagNames tags = spec.tags();
 
 		long companyId = _companyScopedIds.companyId(userId);
 
@@ -81,26 +68,7 @@ public class WebContentCreator {
 				companyId, "ddmTemplateId", ddmTemplateId);
 		}
 
-		if ((createContentsType < 0) || (createContentsType > 2)) {
-			throw new IllegalArgumentException(
-				"Unknown createContentsType: " + createContentsType);
-		}
-
-		if (createContentsType == 2) {
-			if (ddmStructureId <= 0) {
-				throw new IllegalArgumentException(
-					"ddmStructureId must be a positive number");
-			}
-
-			if (ddmTemplateId <= 0) {
-				throw new IllegalArgumentException(
-					"ddmTemplateId must be a positive number");
-			}
-		}
-
-		int count = batch.count();
-		String baseName = batch.baseName();
-
+		int count = spec.batch().count();
 		int totalEntities = count * groupIds.length;
 		AtomicInteger globalIndex = new AtomicInteger(0);
 
@@ -131,29 +99,62 @@ public class WebContentCreator {
 				}
 			}
 
-			WebContentPerSiteResult siteResult;
+			String siteName = _resolveSiteName(groupId);
+			DDMStructure ddmStructure;
+			String templateKey = LDFPortletKeys.DDM_STRUCTURE_KEY;
 
-			if (createContentsType == 0) {
-				siteResult = _createSimpleForSite(
-					userId, groupId, count, baseName, baseArticle, folderId,
-					locales, neverExpire, neverReview, tags, progress,
-					totalEntities, globalIndex);
-			}
-			else if (createContentsType == 1) {
-				siteResult = _createDummyForSite(
-					userId, groupId, count, baseName, folderId, locales,
-					titleWords, totalParagraphs, randomAmount, linkLists,
-					neverExpire, neverReview, tags, progress, totalEntities,
-					globalIndex);
+			if (spec.mode() == WebContentMode.STRUCTURE_TEMPLATE) {
+				try {
+					ddmStructure = _ddmStructureLocalService.getStructure(
+						ddmStructureId);
+
+					DDMTemplate ddmTemplate =
+						_ddmTemplateLocalService.getTemplate(ddmTemplateId);
+
+					templateKey = ddmTemplate.getTemplateKey();
+				}
+				catch (Exception exception) {
+					perSiteResults.add(
+						new WebContentPerSiteResult(
+							groupId, siteName, 0, count,
+							_errorMessage(exception)));
+
+					continue;
+				}
 			}
 			else {
-				siteResult = _createWithStructureTemplateForSite(
-					userId, groupId, count, baseName, folderId, locales,
-					ddmStructureId, ddmTemplateId, neverExpire, neverReview,
-					tags, progress, totalEntities, globalIndex);
+				ddmStructure = _ddmStructureLocalService.fetchStructure(
+					groupId, PortalUtil.getClassNameId(JournalArticle.class),
+					LDFPortletKeys.DDM_STRUCTURE_KEY, true);
+
+				if (ddmStructure == null) {
+					perSiteResults.add(
+						new WebContentPerSiteResult(
+							groupId, siteName, 0, count,
+							"Basic Web Content structure '" +
+								LDFPortletKeys.DDM_STRUCTURE_KEY +
+									"' not found for group " + groupId));
+
+					continue;
+				}
 			}
 
-			perSiteResults.add(siteResult);
+			ArticleDraftFactory factory = switch (spec.mode()) {
+				case SIMPLE -> new SimpleArticleDraftFactory(
+					_journalUtils, groupId, locales, ddmStructure, spec);
+				case DUMMY -> new DummyArticleDraftFactory(
+					_journalUtils, _randomizeContentGenerator, _imageSource,
+					groupId, locales, ddmStructure, spec);
+				case STRUCTURE_TEMPLATE ->
+					new StructureTemplateArticleDraftFactory(
+						_journalUtils, groupId, locales, ddmStructure,
+						templateKey, spec);
+			};
+
+			perSiteResults.add(
+				_createForSite(
+					userId, groupId, siteName, spec, factory, progress,
+					totalEntities, globalIndex));
 		}
 
 		return _buildBatchResult(count, groupIds.length, perSiteResults);
@@ -235,245 +236,37 @@ public class WebContentCreator {
 			false, totalCreated, requested, totalFailed, perSiteResults, error);
 	}
 
-	private WebContentPerSiteResult _createSimpleForSite(
-		long userId, long groupId, int count, String baseName,
-		String baseArticle, long folderId, String[] locales,
-		boolean neverExpire, boolean neverReview, AssetTagNames tags,
-		ProgressCallback progress, int totalEntities,
-		AtomicInteger globalIndex) {
+	private WebContentPerSiteResult _createForSite(
+		long userId, long groupId, String siteName, WebContentBatchSpec spec,
+		ArticleDraftFactory factory, ProgressCallback progress,
+		int totalEntities, AtomicInteger globalIndex) {
 
-		String siteName = _resolveSiteName(groupId);
+		int count = spec.batch().count();
+		String baseName = spec.batch().baseName();
 		int created = 0;
 
-		Locale defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
-
-		DDMStructure ddmStructure =
-			_ddmStructureLocalService.fetchStructure(
-				groupId,
-				PortalUtil.getClassNameId(JournalArticle.class),
-				LDFPortletKeys.DDM_STRUCTURE_KEY,
-				true);
-
-		if (ddmStructure == null) {
-			return new WebContentPerSiteResult(
-				groupId, siteName, 0, count,
-				"Basic Web Content structure '" +
-					LDFPortletKeys.DDM_STRUCTURE_KEY +
-						"' not found for group " + groupId);
-		}
-
-		Map<Locale, String> descriptionMap = new HashMap<>();
-		descriptionMap.put(defaultLocale, baseName);
-
 		for (int i = 0; i < count; i++) {
+			final int index = i;
 			final String title = NamingPolicy.DISPLAY.resolve(baseName, i);
-			final Map<Locale, String> titleMap = new HashMap<>();
-			titleMap.put(defaultLocale, title);
 
 			try {
 				BatchTransaction.run(
 					() -> {
-						String content = _journalUtils.buildFields(
-							groupId, locales, baseArticle);
+						ArticleDraft draft = factory.draft(title, index);
 
 						ServiceContext serviceContext = _newServiceContext(
-							userId, groupId, tags);
+							userId, groupId, spec.tags());
 
 						JournalArticle added =
 							_journalArticleLocalService.addArticle(
-								null, userId, groupId, folderId, titleMap,
-								descriptionMap, content,
-								ddmStructure.getStructureId(),
-								LDFPortletKeys.DDM_STRUCTURE_KEY,
-								serviceContext);
+								null, userId, groupId, spec.folderId(),
+								draft.titleMap(), draft.descriptionMap(),
+								draft.content(), draft.ddmStructureId(),
+								draft.ddmTemplateKey(), serviceContext);
 
 						return _updateArticleLifecycle(
-							added, serviceContext, neverExpire, neverReview);
-					});
-
-				created++;
-
-				progress.onProgress(
-					globalIndex.incrementAndGet(), totalEntities);
-			}
-			catch (Throwable throwable) {
-				if (throwable instanceof Error) {
-					throw (Error)throwable;
-				}
-
-				_log.error(
-					"Failed to create article " + (i + 1) + " of " + count +
-						" in group " + groupId,
-					throwable);
-
-				progress.onProgress(
-					globalIndex.incrementAndGet(), totalEntities);
-
-				return new WebContentPerSiteResult(
-					groupId, siteName, created, count - created,
-					_errorMessage(throwable));
-			}
-		}
-
-		return new WebContentPerSiteResult(groupId, siteName, created, 0, null);
-	}
-
-	private WebContentPerSiteResult _createDummyForSite(
-		long userId, long groupId, int count, String baseName, long folderId,
-		String[] locales, int titleWords, int totalParagraphs, int randomAmount,
-		String linkLists, boolean neverExpire, boolean neverReview,
-		AssetTagNames tags, ProgressCallback progress, int totalEntities,
-		AtomicInteger globalIndex) {
-
-		String siteName = _resolveSiteName(groupId);
-		int created = 0;
-
-		Locale defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
-		String language = defaultLocale.getLanguage();
-
-		DDMStructure ddmStructure =
-			_ddmStructureLocalService.fetchStructure(
-				groupId,
-				PortalUtil.getClassNameId(JournalArticle.class),
-				LDFPortletKeys.DDM_STRUCTURE_KEY,
-				true);
-
-		if (ddmStructure == null) {
-			return new WebContentPerSiteResult(
-				groupId, siteName, 0, count,
-				"Basic Web Content structure '" +
-					LDFPortletKeys.DDM_STRUCTURE_KEY +
-						"' not found for group " + groupId);
-		}
-
-		Map<Locale, String> descriptionMap = new HashMap<>();
-		descriptionMap.put(defaultLocale, baseName);
-
-		for (int i = 0; i < count; i++) {
-			String randomTitle =
-				_randomizeContentGenerator.generateRandomTitleString(
-					language, titleWords);
-
-			if (count > 1) {
-				randomTitle = randomTitle + " " + (i + 1);
-			}
-
-			final String titleFinal = randomTitle;
-			final Map<Locale, String> titleMap = new HashMap<>();
-			titleMap.put(defaultLocale, titleFinal);
-
-			try {
-				BatchTransaction.run(
-					() -> {
-						String mergedLinks = resolveImageLinks(
-							_randomizeContentGenerator, _imageSource,
-							linkLists, randomAmount);
-
-						String randomArticle =
-							_randomizeContentGenerator.generateRandomContents(
-								language, totalParagraphs, randomAmount,
-								mergedLinks);
-
-						String content = _journalUtils.buildFields(
-							groupId, locales, randomArticle);
-
-						ServiceContext serviceContext = _newServiceContext(
-							userId, groupId, tags);
-
-						JournalArticle added =
-							_journalArticleLocalService.addArticle(
-								null, userId, groupId, folderId, titleMap,
-								descriptionMap, content,
-								ddmStructure.getStructureId(),
-								LDFPortletKeys.DDM_STRUCTURE_KEY,
-								serviceContext);
-
-						return _updateArticleLifecycle(
-							added, serviceContext, neverExpire, neverReview);
-					});
-
-				created++;
-
-				progress.onProgress(
-					globalIndex.incrementAndGet(), totalEntities);
-			}
-			catch (Throwable throwable) {
-				if (throwable instanceof Error) {
-					throw (Error)throwable;
-				}
-
-				_log.error(
-					"Failed to create article " + (i + 1) + " of " + count +
-						" in group " + groupId,
-					throwable);
-
-				progress.onProgress(
-					globalIndex.incrementAndGet(), totalEntities);
-
-				return new WebContentPerSiteResult(
-					groupId, siteName, created, count - created,
-					_errorMessage(throwable));
-			}
-		}
-
-		return new WebContentPerSiteResult(groupId, siteName, created, 0, null);
-	}
-
-	private WebContentPerSiteResult _createWithStructureTemplateForSite(
-		long userId, long groupId, int count, String baseName, long folderId,
-		String[] locales, long ddmStructureId, long ddmTemplateId,
-		boolean neverExpire, boolean neverReview, AssetTagNames tags,
-		ProgressCallback progress, int totalEntities,
-		AtomicInteger globalIndex) {
-
-		String siteName = _resolveSiteName(groupId);
-		int created = 0;
-
-		Locale defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
-
-		final DDMStructure ddmStructure;
-		final String templateKey;
-
-		try {
-			ddmStructure = _ddmStructureLocalService.getStructure(
-				ddmStructureId);
-
-			DDMTemplate ddmTemplate = _ddmTemplateLocalService.getTemplate(
-				ddmTemplateId);
-
-			templateKey = ddmTemplate.getTemplateKey();
-		}
-		catch (Exception exception) {
-			return new WebContentPerSiteResult(
-				groupId, siteName, 0, count, _errorMessage(exception));
-		}
-
-		Map<Locale, String> descriptionMap = new HashMap<>();
-		descriptionMap.put(defaultLocale, baseName);
-
-		for (int i = 0; i < count; i++) {
-			final String title = NamingPolicy.DISPLAY.resolve(baseName, i);
-			final Map<Locale, String> titleMap = new HashMap<>();
-			titleMap.put(defaultLocale, title);
-
-			try {
-				BatchTransaction.run(
-					() -> {
-						String content = _journalUtils.buildFields(
-							groupId, ddmStructure, locales);
-
-						ServiceContext serviceContext = _newServiceContext(
-							userId, groupId, tags);
-
-						JournalArticle added =
-							_journalArticleLocalService.addArticle(
-								null, userId, groupId, folderId, titleMap,
-								descriptionMap, content,
-								ddmStructure.getStructureId(), templateKey,
-								serviceContext);
-
-						return _updateArticleLifecycle(
-							added, serviceContext, neverExpire, neverReview);
+							added, serviceContext, spec.neverExpire(),
+							spec.neverReview());
 					});
 
 				created++;

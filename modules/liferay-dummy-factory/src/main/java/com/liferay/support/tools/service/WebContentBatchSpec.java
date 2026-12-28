@@ -7,7 +7,7 @@ public record WebContentBatchSpec(
 	String[] locales,
 	boolean neverExpire,
 	boolean neverReview,
-	int createContentsType,
+	WebContentMode mode,
 	String baseArticle,
 	int titleWords,
 	int totalParagraphs,
@@ -28,6 +28,22 @@ public record WebContentBatchSpec(
 			throw new IllegalArgumentException(
 				"count multiplied by the number of groupIds must be less " +
 					"than or equal to " + BatchSpec.MAX_COUNT);
+		}
+
+		if (mode == null) {
+			throw new IllegalArgumentException("mode is required");
+		}
+
+		if (mode == WebContentMode.STRUCTURE_TEMPLATE) {
+			if (ddmStructureId <= 0) {
+				throw new IllegalArgumentException(
+					"ddmStructureId must be a positive number");
+			}
+
+			if (ddmTemplateId <= 0) {
+				throw new IllegalArgumentException(
+					"ddmTemplateId must be a positive number");
+			}
 		}
 	}
 

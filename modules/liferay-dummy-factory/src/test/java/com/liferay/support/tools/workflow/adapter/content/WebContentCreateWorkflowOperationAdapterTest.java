@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
+import com.liferay.support.tools.service.WebContentMode;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
@@ -65,6 +66,24 @@ class WebContentCreateWorkflowOperationAdapterTest {
 
 			assertEquals("TRUE".equals(flag), creator._spec.neverExpire());
 		}
+	}
+
+	@Test
+	void executeRejectsUnknownModeBeforeCreation() {
+		_StubWebContentCreator creator = new _StubWebContentCreator();
+		WebContentCreateWorkflowOperationAdapter adapter =
+			new WebContentCreateWorkflowOperationAdapter(creator);
+
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> adapter.execute(
+				new WorkflowExecutionContext(41L),
+				Map.of(
+					"count", 3, "baseName", "Article", "groupIds", List.of(201L),
+					"createContentsType", 3)));
+
+		assertEquals("Unknown createContentsType: 3", exception.getMessage());
+		assertNull(creator._spec);
 	}
 
 	@Test
@@ -139,6 +158,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 				"locales", List.of("en_US"), "createContentsType", 2,
 				"ddmStructureId", 999L, "ddmTemplateId", 999L, "folderId", 0));
 
+		assertEquals(WebContentMode.STRUCTURE_TEMPLATE, creator._spec.mode());
 		assertFalse(result.success());
 		assertEquals(2, result.requested());
 		assertEquals(0, result.count());

@@ -3,6 +3,7 @@ package com.liferay.support.tools.service.usecase;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.portal.kernel.model.Group;
@@ -26,6 +27,40 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class UserCreateUseCaseTest {
+
+	@Test
+	void createPassesSpecToCreatorUnchanged() throws Throwable {
+		UserBatchSpec spec = new UserBatchSpec(
+			new BatchSpec(1, "testuser"), EmailDomain.of(null), "test", true, "",
+			new long[] {11L}, new long[] {22L}, new long[0], new long[] {33L},
+			new long[] {44L}, false, "en_US", false, 0L, 0L, new long[] {55L});
+		User user = _user("testuser-1@liferay.com", "testuser-1", 101L);
+		var creator = new UserCreator() {
+
+			@Override
+			public BatchResult<User> create(
+				long creatorUserId, long companyId, UserBatchSpec actualSpec,
+				ProgressCallback progress) {
+
+				calls++;
+				assertEquals(1L, creatorUserId);
+				assertEquals(10L, companyId);
+				assertSame(spec, actualSpec);
+				assertSame(ProgressCallback.NOOP, progress);
+
+				return BatchResult.success(1, List.of(user), 0);
+			}
+
+			int calls;
+
+		};
+		UserCreateUseCase useCase = new UserCreateUseCase(
+			_neverCalledLayoutSetLocalService(), creator);
+
+		useCase.create(1L, 10L, spec, ProgressCallback.NOOP);
+
+		assertEquals(1, creator.calls);
+	}
 
 	@Test
 	void createReturnsGroupIdZeroWhenGenerateLayoutsFalse() throws Throwable {
