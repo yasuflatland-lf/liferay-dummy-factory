@@ -12,6 +12,7 @@ import {getEntityConfig} from './config/entities';
 import EntityForm from './components/EntityForm';
 import EntitySelector from './components/EntitySelector';
 import WorkflowJsonEditor from './components/WorkflowJsonEditor';
+import {FormVisibilityContext} from './hooks/useFormVisibility';
 import {
 	RunningEntitiesContext,
 	useRunningEntitiesState,
@@ -57,16 +58,21 @@ function App({
 
 	function renderEntity(entityType: EntityType) {
 		const entityConfig = getEntityConfig(entityType);
+		const visible =
+			entityType === selectedEntity &&
+			selectedTab === APP_TABS.OTHER_ENTITIES;
 
 		return (
 			<div hidden={entityType !== selectedEntity} key={entityType}>
 				{entityConfig ? (
-					<EntityForm
-						actionResourceURLs={actionResourceURLs}
-						config={entityConfig}
-						dataResourceURL={dataResourceURL}
-						progressResourceURL={progressResourceURL}
-					/>
+					<FormVisibilityContext.Provider value={visible}>
+						<EntityForm
+							actionResourceURLs={actionResourceURLs}
+							config={entityConfig}
+							dataResourceURL={dataResourceURL}
+							progressResourceURL={progressResourceURL}
+						/>
+					</FormVisibilityContext.Provider>
 				) : (
 					<div className="sheet">
 						<div className="sheet-section">

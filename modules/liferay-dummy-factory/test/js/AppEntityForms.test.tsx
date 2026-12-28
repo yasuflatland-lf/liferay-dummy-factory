@@ -25,6 +25,12 @@ function startOrg() {
 	expect(get<HTMLButtonElement>('org-submit').disabled).toBe(true);
 }
 
+async function advance(ms: number) {
+	await act(async () => {
+		await vi.advanceTimersByTimeAsync(ms);
+	});
+}
+
 async function click(id: string) {
 	await act(async () => {
 		fireEvent.click(get(id));
@@ -41,10 +47,12 @@ function markedEntities() {
 }
 
 describe('App entity forms', () => {
+	let percent: number;
 	let pending: PromiseWithResolvers<Response>;
 
 	beforeEach(() => {
 		vi.useFakeTimers();
+		percent = 45;
 		pending = Promise.withResolvers<Response>();
 		vi.stubGlobal(
 			'fetch',
@@ -53,7 +61,7 @@ describe('App entity forms', () => {
 					return pending.promise;
 				}
 				if (url.startsWith('/o/progress&')) {
-					return Response.json({percent: 45});
+					return Response.json({percent});
 				}
 				if (url === '/o/ldf-workflow/schema') {
 					return Response.json({schema: {type: 'object'}});
@@ -76,7 +84,7 @@ describe('App entity forms', () => {
 		});
 	}
 
-	it.each([
+	const switches = [
 		[
 			'ROLES',
 			'entity-selector-ROLES',
@@ -89,34 +97,41 @@ describe('App entity forms', () => {
 			'app-tab-create-entities',
 			'workflow-json-textarea',
 		],
-	])(
+	];
+
+	it.each(switches)(
 		'keeps input, progress and the result across switches to %s',
 		async (_, away, back, visible) => {
 			render(<App {...resources} />);
 			startOrg();
-			await act(async () => {
-				await vi.advanceTimersByTimeAsync(1000);
-			});
+			await advance(1000);
 			expect(get('org-progress').textContent).toContain('45%');
 
 			await click(away);
 			expect(get(visible).closest('[hidden]')).toBeNull();
 			expect(get('org-submit').closest('[hidden]')).not.toBeNull();
 
+			percent = 75;
+			await advance(1000);
 			await click(back);
 			expect(get('org-submit').closest('[hidden]')).toBeNull();
 			expect(get<HTMLInputElement>('org-count-input').value).toBe('2');
 			expect(get<HTMLInputElement>('org-base-name-input').value).toBe(
 				'Branch'
 			);
-			expect(get('org-progress').textContent).toContain('45%');
+			expect(get('org-progress').textContent).toContain('75%');
 
 			await click(away);
 			await finishOrg();
 			expect(get('org-result').closest('[hidden]')).not.toBeNull();
+			await advance(6000);
 			await click(back);
 			expect(get('org-result').closest('[hidden]')).toBeNull();
 			expect(get('org-result').classList).toContain('alert-success');
+			await advance(4900);
+			expect(get('org-result').classList).toContain('alert-success');
+			await advance(100);
+			expect(query('org-result')).toBeNull();
 			expect(
 				vi
 					.mocked(fetch)
@@ -125,6 +140,55 @@ describe('App entity forms', () => {
 			).toEqual(['/o/org']);
 		}
 	);
+
+	const parentId = 'org-parent-organization-id-select';
+	const parent = {label: 'Parent', value: '12'};
+
+	async function renderApp() {
+		await act(async () => {
+			render(<App {...resources} />);
+		});
+	}
+
+	it.each(switches)(
+		'refreshes options and keeps the selected parent after visiting %s',
+		async (_, away, back) => {
+			vi.mocked(fetch).mockResolvedValueOnce(Response.json([parent]));
+			await renderApp();
+			fireEvent.change(get(parentId), {target: {value: parent.value}});
+			expect(get<HTMLSelectElement>(parentId).value).toBe(parent.value);
+
+			await click(away);
+			vi.mocked(fetch).mockResolvedValueOnce(
+				Response.json([parent, {label: 'New', value: '34'}])
+			);
+			await click(back);
+			const select = get<HTMLSelectElement>(parentId);
+			expect(
+				Array.from(select.options, (option) => option.value)
+			).toContain('34');
+			expect(select.value).toBe(parent.value);
+		}
+	);
+
+	it('retries a failed parent options request on return', async () => {
+		vi.mocked(fetch).mockRejectedValueOnce(
+			new Error('Options unavailable')
+		);
+		await renderApp();
+		expect(screen.getByText('Options unavailable').classList).toContain(
+			'alert-danger'
+		);
+
+		await click('entity-selector-ROLES');
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json([parent]));
+		await click('entity-selector-ORG');
+		expect(screen.queryByText('Options unavailable')).toBeNull();
+		const select = get<HTMLSelectElement>(parentId);
+		expect(select.disabled).toBe(false);
+		fireEvent.change(select, {target: {value: parent.value}});
+		expect(select.value).toBe(parent.value);
+	});
 
 	it('mounts forms on first visit and keeps them hidden after leaving', async () => {
 		render(<App {...resources} />);

@@ -1,5 +1,6 @@
 import {FieldDefinition} from '../types';
 import {useApiData} from '../hooks/useApiData';
+import {useFormVisibility} from '../hooks/useFormVisibility';
 import {translate} from '../utils/i18n';
 
 import FormField from './FormField';
@@ -25,6 +26,7 @@ function DynamicSelect({
 	testId,
 	value,
 }: DynamicSelectProps) {
+	const visible = useFormVisibility();
 	const id = testId ?? field.name;
 	const enabled = !field.dependsOn || Boolean(dependsOnValue);
 
@@ -36,7 +38,12 @@ function DynamicSelect({
 		data,
 		error: apiError,
 		loading,
-	} = useApiData(dataResourceURL, field.dataSource, extraParams, enabled);
+	} = useApiData(
+		dataResourceURL,
+		field.dataSource,
+		extraParams,
+		enabled && visible
+	);
 
 	if (!enabled) {
 		return (

@@ -28,7 +28,7 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 | `components/FormField.tsx`, `DynamicSelect.tsx`, `FileUploadArea.tsx` | Field widgets |
 | `components/ResultAlert.tsx`, `ProgressBar.tsx` | Result and progress display |
 | `components/WorkflowJsonEditor.tsx` and `WorkflowJson*` | Workflow JSON tab |
-| `hooks/` | `useFormState`, `useApiData`, `useProgress`, `useRunningEntities`, `useRunningEntitiesState` |
+| `hooks/` | `useFormState`, `useFormVisibility`, `useApiData`, `useProgress`, `useRunningEntities`, `useRunningEntitiesState` |
 | `utils/api.ts` | Transport (`postResource`, `postJsonResource`, `parseResponse`) |
 | `utils/workflowJsonSchema.ts`, `workflowJsonWorkspace.ts` | Schema loading / Ajv validation, sample workflows |
 
@@ -58,11 +58,11 @@ Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.targe
 
 ### Switching entities and tabs
 
-Each form mounts on its first visit. Switching entities or tabs hides the form but keeps it mounted, so inputs, progress and results survive the switch. Several forms can have fields with the same name. Each control uses its entity-specific test ID as its HTML ID so its label targets the right control.
+Each form mounts on its first visit. Switching entities or tabs hides the form but keeps it mounted, so inputs, progress and results survive the switch. Controls use entity-specific test IDs as HTML IDs so labels target the right fields. Only one form has a file field, so `FileUploadArea` keeps the fixed ID `ldf-file-upload-area`.
 
 `App` holds the set of running entities in `RunningEntitiesContext`. Each form sets its flag while submitting and clears it when the run ends or the form unmounts. The selector shows **Running** beside each flagged entity.
 
-Returning to a form keeps its loaded select options. Reload the page to refresh them. Dependent selects also update when their parent value changes. A success alert still dismisses itself after its timeout while hidden. Reloading the page clears all form state.
+`useFormVisibility` reports whether the form is selected on the active **Create Entities** tab. Hidden forms keep polling for progress. Dynamic selects stay idle while hidden. On return, they fetch fresh options and keep the selected values. This also retries failed requests. Dependent selects still wait for a parent value. Success alerts get a full five seconds each time the form becomes visible. Reloading the page clears all form state.
 
 ### Entity form submission and uploads
 
