@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import com.liferay.support.tools.service.RoleType;
+import com.liferay.support.tools.workflow.WorkflowParameterValues.BatchInput;
+
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Arrays;
@@ -97,16 +100,46 @@ class WorkflowParameterValuesTest {
 		_assertResult(expected, () -> values.get("value"));
 	}
 
-	@Test
-	void requireCountAcceptsMax() {
-		assertEquals(1000, _values("count", 1000).requireCount());
+	@ParameterizedTest
+	@MethodSource("_requireCountCases")
+	void requireCount(Object raw, Object expected) {
+		WorkflowParameterValues values = _values("count", raw);
+
+		_assertResult(expected, values::requireCount);
 	}
 
-	@Test
-	void requireCountRejectsAboveMax() {
-		_assertRejected(
-			"count must be less than or equal to 1000",
-			_values("count", 1001)::requireCount);
+	@ParameterizedTest
+	@MethodSource("_requireTextCases")
+	void requireText(Object raw, Object expected) {
+		WorkflowParameterValues values = _values("title", raw);
+
+		_assertResult(expected, () -> values.requireText("title"));
+	}
+
+	@ParameterizedTest
+	@MethodSource("_requireBatchInputCases")
+	void requireBatchInput(
+		Object rawCount, Object rawBaseName, Object expected) {
+
+		Map<String, Object> parameters = new HashMap<>();
+
+		parameters.put("count", rawCount);
+		parameters.put("baseName", rawBaseName);
+
+		WorkflowParameterValues values = new WorkflowParameterValues(parameters);
+
+		_assertResult(expected, values::requireBatchInput);
+	}
+
+	@ParameterizedTest
+	@MethodSource("_optionalEnumCases")
+	void optionalEnum(Object raw, Object expected) {
+		WorkflowParameterValues values = _values("roleType", raw);
+
+		_assertResult(
+			expected,
+			() -> values.optionalEnum(
+				"roleType", RoleType::fromString, RoleType.REGULAR));
 	}
 
 	@Test
@@ -114,25 +147,6 @@ class WorkflowParameterValuesTest {
 		WorkflowParameterValues values = new WorkflowParameterValues(Map.of());
 
 		_assertRejected("count must be greater than 0", values::requireCount);
-	}
-
-	@Test
-	void requireBatchInputAcceptsMax() {
-		WorkflowParameterValues values = new WorkflowParameterValues(
-			Map.of("count", 1000, "baseName", "a"));
-
-		assertEquals(
-			new WorkflowParameterValues.BatchInput(1000, "a"),
-			values.requireBatchInput());
-	}
-
-	@Test
-	void requireBatchInputRejectsAboveMax() {
-		WorkflowParameterValues values = new WorkflowParameterValues(
-			Map.of("count", 1001, "baseName", "a"));
-
-		_assertRejected(
-			"count must be less than or equal to 1000", values::requireBatchInput);
 	}
 
 	@Test
@@ -149,35 +163,12 @@ class WorkflowParameterValuesTest {
 	}
 
 	@Test
-	void requireBatchInputRejectsBlankBaseName() {
-		WorkflowParameterValues values = new WorkflowParameterValues(
-			Map.of("count", 1, "baseName", " "));
-
-		_assertRejected("baseName is required", values::requireBatchInput);
-	}
-
-	@Test
 	void requirePositiveLongArrayRequiresNamedArrayInput() {
 		WorkflowParameterValues values = _values("groupId", new long[] {1L, 2L});
 
 		_assertRejected(
 			"groupIds is required",
 			() -> values.requirePositiveLongArray("groupIds"));
-	}
-
-	@Test
-	void requireTextRejectsBlankText() {
-		_assertRejected(
-			"title is required", () -> _values("title", " ").requireText("title"));
-	}
-
-	@Test
-	void optionalEnumParsesText() {
-		WorkflowParameterValues values = _values("state", "NEW");
-
-		assertEquals(
-			Thread.State.NEW,
-			values.optionalEnum("state", Thread.State::valueOf, Thread.State.RUNNABLE));
 	}
 
 	private static void _assertRejected(String message, Supplier<?> accessor) {
@@ -211,12 +202,15 @@ class WorkflowParameterValuesTest {
 			arguments("TRUE", integer),
 			arguments(" true ", integer),
 			arguments("", -99),
+			arguments("   ", -99),
 			arguments(null, -99),
 			arguments(1, 1),
 			arguments(1.0, 1),
 			arguments(1.1, integer),
 			arguments(1e30, integer),
 			arguments("12", 12),
+			arguments(" 12 ", 12),
+			arguments("1.0", integer),
 			arguments("abc", integer),
 			arguments(0x1p30f, 1 << 30),
 			arguments(_FRACTIONAL_DECIMAL, integer),
@@ -234,6 +228,7 @@ class WorkflowParameterValuesTest {
 			arguments("TRUE", true),
 			arguments(" true ", invalid),
 			arguments("", null),
+			arguments("   ", null),
 			arguments(null, null),
 			arguments(1, invalid),
 			arguments(1.0, invalid),
@@ -244,6 +239,7 @@ class WorkflowParameterValuesTest {
 			arguments(false, false),
 			arguments("false", false),
 			arguments("FALSE", false),
+			arguments(" false ", invalid),
 			arguments("yes", invalid));
 	}
 
@@ -257,12 +253,16 @@ class WorkflowParameterValuesTest {
 			arguments("TRUE", invalid),
 			arguments(" true ", invalid),
 			arguments("", -99L),
+			arguments("   ", -99L),
 			arguments(null, -99L),
 			arguments(1, 1L),
 			arguments(1.0, 1L),
 			arguments(1.1, integer),
 			arguments(1e30, integer),
 			arguments("12", 12L),
+			arguments(" 12 ", 12L),
+			arguments("1.0", invalid),
+			arguments("9223372036854775808", invalid),
 			arguments("abc", invalid),
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
@@ -312,12 +312,16 @@ class WorkflowParameterValuesTest {
 			arguments("TRUE", invalid),
 			arguments(" true ", invalid),
 			arguments("", positive),
+			arguments("   ", positive),
 			arguments(null, positive),
 			arguments(1, 1L),
 			arguments(1.0, 1L),
 			arguments(1.1, integer),
 			arguments(1e30, integer),
 			arguments("12", 12L),
+			arguments(" 12 ", 12L),
+			arguments("1.0", invalid),
+			arguments("9223372036854775808", invalid),
 			arguments("abc", invalid),
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
@@ -348,12 +352,14 @@ class WorkflowParameterValuesTest {
 			arguments("TRUE", invalid),
 			arguments(" true ", invalid),
 			arguments("", new long[0]),
+			arguments("   ", new long[0]),
 			arguments(null, new long[0]),
 			arguments(1, new long[] {1L}),
 			arguments(1.0, new long[] {1L}),
 			arguments(1.1, integer),
 			arguments(1e30, integer),
 			arguments("12", new long[] {12L}),
+			arguments(" 12 ", new long[] {12L}),
 			arguments("abc", invalid),
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
@@ -377,6 +383,11 @@ class WorkflowParameterValuesTest {
 			arguments(List.of(1, " "), new long[] {1L}),
 			arguments(List.of(1, "abc"), invalid),
 			arguments("1, 2", new long[] {1L, 2L}),
+			arguments("1,,2", new long[] {1L, 2L}),
+			arguments(",", new long[0]),
+			arguments(List.of("1, 2"), new long[] {1L, 2L}),
+			arguments(List.of("1,,2"), new long[] {1L, 2L}),
+			arguments(List.of(" , "), new long[0]),
 			arguments(new long[] {1L, 2L}, new long[] {1L, 2L}),
 			arguments(List.of(), new long[0]),
 			arguments(List.of(1, 0), positive));
@@ -394,12 +405,14 @@ class WorkflowParameterValuesTest {
 			arguments("TRUE", invalid),
 			arguments(" true ", invalid),
 			arguments("", invalid),
+			arguments("   ", invalid),
 			arguments(null, required),
 			arguments(1, new long[] {1L}),
 			arguments(1.0, new long[] {1L}),
 			arguments(1.1, integer),
 			arguments(1e30, integer),
 			arguments("12", new long[] {12L}),
+			arguments(" 12 ", new long[] {12L}),
 			arguments("abc", invalid),
 			arguments(20123.9, integer),
 			arguments(Double.NaN, integer),
@@ -423,6 +436,11 @@ class WorkflowParameterValuesTest {
 			arguments(List.of(1, " "), invalid),
 			arguments(List.of(1, "abc"), invalid),
 			arguments("1, 2", new long[] {1L, 2L}),
+			arguments("1,,2", new long[] {1L, 2L}),
+			arguments(",", required),
+			arguments(List.of("1, 2"), new long[] {1L, 2L}),
+			arguments(List.of("1,,2"), new long[] {1L, 2L}),
+			arguments(List.of(" , "), required),
 			arguments(new long[] {1L, 2L}, new long[] {1L, 2L}),
 			arguments(List.of(), required),
 			arguments(List.of(1, 0), positive));
@@ -449,6 +467,11 @@ class WorkflowParameterValuesTest {
 			arguments(Arrays.asList("a", null), new String[] {"a"}),
 			arguments(List.of("a", " "), new String[] {"a"}),
 			arguments("1, 2", new String[] {"1", "2"}),
+			arguments("1,,2", new String[] {"1", "2"}),
+			arguments(",", new String[0]),
+			arguments(List.of("1, 2"), new String[] {"1", "2"}),
+			arguments(List.of("1,,2"), new String[] {"1", "2"}),
+			arguments(List.of(" , "), new String[0]),
 			arguments(new long[] {1L, 2L}, invalid),
 			arguments(List.of(), new String[0]),
 			arguments(List.of(0), invalid));
@@ -468,6 +491,116 @@ class WorkflowParameterValuesTest {
 			arguments(1e30, 1e30),
 			arguments("12", "12"),
 			arguments("abc", "abc"));
+	}
+
+	private static Stream<Arguments> _requireCountCases() {
+		_Rejection integer = new _Rejection("count must be an integer");
+		_Rejection positive = new _Rejection("count must be greater than 0");
+		_Rejection maximum = new _Rejection(
+			"count must be less than or equal to 1000");
+
+		return Stream.of(
+			arguments(true, integer),
+			arguments("true", integer),
+			arguments("TRUE", integer),
+			arguments(" true ", integer),
+			arguments("", positive),
+			arguments(null, positive),
+			arguments(1, 1),
+			arguments(1.0, 1),
+			arguments(1.1, integer),
+			arguments(1e30, integer),
+			arguments("12", 12),
+			arguments("abc", integer),
+			arguments("   ", positive),
+			arguments(" 12 ", 12),
+			arguments(0, positive),
+			arguments(-1, positive),
+			arguments(1000, 1000),
+			arguments(1001, maximum));
+	}
+
+	private static Stream<Arguments> _requireTextCases() {
+		_Rejection invalid = new _Rejection("title must be a string");
+		_Rejection required = new _Rejection("title is required");
+
+		return Stream.of(
+			arguments(true, invalid),
+			arguments("true", "true"),
+			arguments("TRUE", "TRUE"),
+			arguments(" true ", " true "),
+			arguments("", required),
+			arguments(null, required),
+			arguments(1, invalid),
+			arguments(1.0, invalid),
+			arguments(1.1, invalid),
+			arguments(1e30, invalid),
+			arguments("12", "12"),
+			arguments("abc", "abc"),
+			arguments("   ", required));
+	}
+
+	private static Stream<Arguments> _requireBatchInputCases() {
+		_Rejection integer = new _Rejection("count must be an integer");
+		_Rejection positive = new _Rejection("count must be greater than 0");
+		_Rejection maximum = new _Rejection(
+			"count must be less than or equal to 1000");
+		_Rejection invalid = new _Rejection("baseName must be a string");
+		_Rejection required = new _Rejection("baseName is required");
+
+		return Stream.of(
+			arguments(true, "a", integer),
+			arguments("true", "a", integer),
+			arguments("TRUE", "a", integer),
+			arguments(" true ", "a", integer),
+			arguments("", "a", positive),
+			arguments(null, "a", positive),
+			arguments(1, "a", new BatchInput(1, "a")),
+			arguments(1.0, "a", new BatchInput(1, "a")),
+			arguments(1.1, "a", integer),
+			arguments(1e30, "a", integer),
+			arguments("12", "a", new BatchInput(12, "a")),
+			arguments("abc", "a", integer),
+			arguments("   ", "a", positive),
+			arguments(" 12 ", "a", new BatchInput(12, "a")),
+			arguments(0, "a", positive),
+			arguments(-1, "a", positive),
+			arguments(1000, "a", new BatchInput(1000, "a")),
+			arguments(1001, "a", maximum),
+			arguments(1, true, invalid),
+			arguments(1, "true", new BatchInput(1, "true")),
+			arguments(1, "TRUE", new BatchInput(1, "TRUE")),
+			arguments(1, " true ", new BatchInput(1, " true ")),
+			arguments(1, "", required),
+			arguments(1, null, required),
+			arguments(1, 1, invalid),
+			arguments(1, 1.0, invalid),
+			arguments(1, 1.1, invalid),
+			arguments(1, 1e30, invalid),
+			arguments(1, "12", new BatchInput(1, "12")),
+			arguments(1, "abc", new BatchInput(1, "abc")),
+			arguments(1, " ", required));
+	}
+
+	private static Stream<Arguments> _optionalEnumCases() {
+		_Rejection invalid = new _Rejection("roleType must be a string");
+
+		return Stream.of(
+			arguments(true, invalid),
+			arguments("true", new _Rejection("Unknown role type: true")),
+			arguments("TRUE", new _Rejection("Unknown role type: TRUE")),
+			arguments(" true ", new _Rejection("Unknown role type:  true ")),
+			arguments("", RoleType.REGULAR),
+			arguments(null, RoleType.REGULAR),
+			arguments(1, invalid),
+			arguments(1.0, invalid),
+			arguments(1.1, invalid),
+			arguments(1e30, invalid),
+			arguments("12", new _Rejection("Unknown role type: 12")),
+			arguments("abc", new _Rejection("Unknown role type: abc")),
+			arguments("   ", RoleType.REGULAR),
+			arguments("SITE", RoleType.SITE),
+			arguments("site", RoleType.SITE));
 	}
 
 	private static WorkflowParameterValues _values(String name, Object raw) {
