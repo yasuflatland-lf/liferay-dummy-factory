@@ -168,8 +168,9 @@ class UserCreatorTest {
 		assertEquals(1, result.skipped());
 		assertEquals(List.of(1L, 3L), _userIds(result));
 		assertEquals(
-			"Created 2 of 3 users; 1 skipped (last: " + _failure.getMessage() +
-				").",
+			"Created 2 of 3 users; 1 skipped (last: '" +
+				(faker ? "Foo-2" : "foo-2") + "' MustNotBeDuplicate: " +
+					_failure.getMessage() + ").",
 			result.error());
 		assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
 	}

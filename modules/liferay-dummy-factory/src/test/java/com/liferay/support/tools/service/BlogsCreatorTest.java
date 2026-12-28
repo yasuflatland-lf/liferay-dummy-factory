@@ -70,7 +70,8 @@ class BlogsCreatorTest {
 		assertTrue(result.items().isEmpty());
 		assertEquals(3, _titles.size());
 		assertEquals(
-			"Created 0 of 3 blog entries; 3 skipped (last: boom).",
+			"Created 0 of 3 blog entries; 3 skipped " +
+				"(last: 'Foo 3' PortalException: boom).",
 			result.error());
 	}
 
@@ -89,7 +90,8 @@ class BlogsCreatorTest {
 		assertEquals(List.of("Foo 1", "Foo 2", "Foo 3"), _titles);
 		assertEquals(List.of("1/3", "2/3", "3/3"), progress);
 		assertEquals(
-			"Created 2 of 3 blog entries; 1 skipped (last: boom).",
+			"Created 2 of 3 blog entries; 1 skipped " +
+				"(last: 'Foo 2' PortalException: boom).",
 			result.error());
 	}
 
@@ -107,7 +109,8 @@ class BlogsCreatorTest {
 		assertEquals(List.of(_first, _third), result.items());
 		assertEquals(List.of("Foo 1", "Foo 2", "Foo 3"), _titles);
 		assertEquals(
-			"Created 2 of 3 blog entries; 1 skipped (last: boom).",
+			"Created 2 of 3 blog entries; 1 skipped " +
+				"(last: 'Foo 2' IllegalStateException: boom).",
 			result.error());
 	}
 

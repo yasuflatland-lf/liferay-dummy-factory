@@ -126,7 +126,8 @@ class DocumentCreatorTest {
 		assertEquals(1, result.skipped());
 		assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
 		assertEquals(
-			"Created 2 of 3 documents; 1 skipped (last: quota exceeded).",
+			"Created 2 of 3 documents; 1 skipped " +
+				"(last: 'Report 2' PortalException: quota exceeded).",
 			result.error());
 	}
 

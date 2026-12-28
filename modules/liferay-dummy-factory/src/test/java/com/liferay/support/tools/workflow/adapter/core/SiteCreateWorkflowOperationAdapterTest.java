@@ -99,7 +99,9 @@ class SiteCreateWorkflowOperationAdapterTest {
 		assertEquals(1, result.skipped());
 		assertFalse(result.success());
 		assertEquals(
-			"Created 1 of 2 sites; 1 skipped (last: duplicate).", result.error());
+			"Created 1 of 2 sites; 1 skipped " +
+				"(last: 'testsite 2' DuplicateGroupException: duplicate).",
+			result.error());
 	}
 
 	private static class _StubSiteCreateUseCase extends SiteCreateUseCase {
@@ -124,7 +126,8 @@ class SiteCreateWorkflowOperationAdapterTest {
 			return BatchResult.failure(
 				requested, _items, skipped,
 				"Created " + _items.size() + " of " + requested +
-					" sites; " + skipped + " skipped (last: duplicate).");
+					" sites; " + skipped + " skipped " +
+					"(last: 'testsite 2' DuplicateGroupException: duplicate).");
 		}
 
 		private _StubSiteCreateUseCase(List<SiteItemResult> items) {

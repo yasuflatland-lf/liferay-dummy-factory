@@ -139,7 +139,8 @@ class SiteCreateUseCaseTest {
 			_layoutSetLocalService(null, null),
 			_failingSiteCreator(
 				List.of(mockGroup), 2,
-				"Created 1 of 2 sites; 1 skipped (last: duplicate)."));
+				"Created 1 of 2 sites; 1 skipped " +
+					"(last: 'testsite 2' DuplicateGroupException: duplicate)."));
 
 		BatchResult<SiteItemResult> result = _callCreate(useCase, 2);
 
@@ -147,7 +148,9 @@ class SiteCreateUseCaseTest {
 		assertEquals(2, result.requested());
 		assertEquals(1, result.skipped());
 		assertEquals(
-			"Created 1 of 2 sites; 1 skipped (last: duplicate).", result.error());
+			"Created 1 of 2 sites; 1 skipped " +
+				"(last: 'testsite 2' DuplicateGroupException: duplicate).",
+			result.error());
 		assertEquals(1, result.items().size());
 	}
 

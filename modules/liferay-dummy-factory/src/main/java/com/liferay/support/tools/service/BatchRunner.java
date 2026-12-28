@@ -85,13 +85,13 @@ public final class BatchRunner {
 					throwable = throwable.getCause();
 				}
 
-				String message = throwable.getMessage();
-
-				if ((message == null) || message.isBlank()) {
-					message = throwable.getClass().getName();
-				}
-
 				if (!skipRule.isSkip(throwable)) {
+					String message = throwable.getMessage();
+
+					if ((message == null) || message.isBlank()) {
+						message = throwable.getClass().getName();
+					}
+
 					String error =
 						"Created " + items.size() + " of " + count + " " +
 							entityLabel + "; '" + name + "' failed: " + message;
@@ -102,9 +102,9 @@ public final class BatchRunner {
 				}
 
 				skipped++;
-				lastSkip = message;
+				lastSkip = _describeSkip(name, throwable);
 
-				_log.warn(entityLabel + " '" + name + "' skipped: " + message);
+				_log.warn(entityLabel + " skipped: " + lastSkip, throwable);
 			}
 
 			progress.onProgress(index + 1, count);
@@ -137,6 +137,23 @@ public final class BatchRunner {
 			// BatchTransaction rolls back on Exception.
 			throw new PlainThrowableException(throwable);
 		}
+	}
+
+	private static String _describeSkip(String name, Throwable throwable) {
+		String type = throwable.getClass().getSimpleName();
+
+		if (type.isEmpty()) {
+			type = throwable.getClass().getName();
+		}
+
+		String description = "'" + name + "' " + type;
+		String message = throwable.getMessage();
+
+		if ((message == null) || message.isBlank()) {
+			return description;
+		}
+
+		return description + ": " + message;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(BatchRunner.class);

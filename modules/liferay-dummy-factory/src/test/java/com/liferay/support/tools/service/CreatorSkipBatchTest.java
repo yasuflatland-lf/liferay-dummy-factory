@@ -58,7 +58,8 @@ class CreatorSkipBatchTest {
 
 	@ParameterizedTest
 	@MethodSource("_skipCases")
-	void skipsSecondAndReportsEveryAttempt(Creator creator, PortalException skip)
+	void skipsSecondAndReportsEveryAttempt(
+			Creator creator, PortalException skip, String reason)
 		throws Throwable {
 
 		_failure = call -> (call == 2) ? skip : null;
@@ -70,7 +71,7 @@ class CreatorSkipBatchTest {
 		_assertResult(
 			result, 2, 1,
 			"Created 2 of 3 " + creator._label + "; 1 skipped (last: " +
-				_message(skip) + ").");
+				"'Foo 2' " + reason + ").");
 	}
 
 	@ParameterizedTest
@@ -81,7 +82,7 @@ class CreatorSkipBatchTest {
 		_assertResult(
 			_run(creator), 0, 3,
 			"Created 0 of 3 " + creator._label + "; 3 skipped (last: " +
-				_message(_failure.apply(3)) + ").");
+				"'Foo 3' " + creator._reason.formatted(3) + ").");
 		assertEquals(_allNames, _names);
 	}
 
@@ -177,13 +178,6 @@ class CreatorSkipBatchTest {
 			"Created 1 of 3 " + creator._label + "; 'Foo 2' failed: boom");
 	}
 
-	private static String _message(PortalException skip) {
-		String message = skip.getMessage();
-
-		return ((message == null) || message.isBlank()) ?
-			skip.getClass().getName() : message;
-	}
-
 	private BatchResult<?> _run(Creator creator) throws Throwable {
 		return switch (creator) {
 			case RoleCreator -> {
@@ -266,11 +260,16 @@ class CreatorSkipBatchTest {
 	private static Stream<Arguments> _skipCases() {
 		return Stream.concat(
 			Stream.of(Creator.values()).map(
-				creator -> Arguments.of(creator, creator._duplicate.apply(2))),
+				creator -> Arguments.of(
+					creator, creator._duplicate.apply(2),
+					creator._reason.formatted(2))),
 			Stream.of(
-				Arguments.of(Creator.SiteCreator, new GroupKeyException("key")),
 				Arguments.of(
-					Creator.LayoutCreator, new LayoutFriendlyURLException(1))));
+					Creator.SiteCreator, new GroupKeyException("key"),
+					"GroupKeyException: key"),
+				Arguments.of(
+					Creator.LayoutCreator, new LayoutFriendlyURLException(1),
+					"LayoutFriendlyURLException")));
 	}
 
 	private void _wire(Object creator, String field, String add, int nameIndex)
@@ -320,19 +319,30 @@ class CreatorSkipBatchTest {
 
 	private enum Creator {
 
-		RoleCreator("roles", i -> new DuplicateRoleException("role " + i)),
+		RoleCreator(
+			"roles", i -> new DuplicateRoleException("{roleId=0}"),
+			"DuplicateRoleException: {roleId=0}"),
 		OrganizationCreator(
-			"organizations", i -> new DuplicateOrganizationException("org " + i)),
-		SiteCreator("sites", i -> new DuplicateGroupException("site " + i)),
-		LayoutCreator("pages", i -> new LayoutNameException("page " + i));
+			"organizations", i -> new DuplicateOrganizationException("org " + i),
+			"DuplicateOrganizationException: org %d"),
+		SiteCreator(
+			"sites", i -> new DuplicateGroupException("site " + i),
+			"DuplicateGroupException: site %d"),
+		LayoutCreator(
+			"pages", i -> new LayoutNameException("page " + i),
+			"LayoutNameException: page %d");
 
-		Creator(String label, IntFunction<PortalException> duplicate) {
+		Creator(
+			String label, IntFunction<PortalException> duplicate, String reason) {
+
 			_label = label;
 			_duplicate = duplicate;
+			_reason = reason;
 		}
 
 		private final IntFunction<PortalException> _duplicate;
 		private final String _label;
+		private final String _reason;
 
 	}
 
