@@ -11,7 +11,9 @@ import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactory;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.workflow.WorkflowExecutionStatus;
+import com.liferay.support.tools.workflow.WorkflowLiteralValue;
 import com.liferay.support.tools.workflow.WorkflowReferenceParser;
+import com.liferay.support.tools.workflow.WorkflowStepDefinition;
 import com.liferay.support.tools.workflow.WorkflowStepExecutionResult;
 import com.liferay.support.tools.workflow.WorkflowStepStatus;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
@@ -143,39 +145,40 @@ class WorkflowResourceTest {
 
 	@Test
 	void planAcceptsNullableInputValues() {
-		WorkflowResource workflowResource = new WorkflowResource();
-
+		WorkflowResource resource = _resource(_success(), null);
 		Map<String, Object> input = new LinkedHashMap<>();
+
 		input.put("groupId", null);
 
-		WorkflowRequestDto request = new WorkflowRequestDto(
-			"1.0", "wf-1", input,
-			List.of(
-				new WorkflowStepDto(
-					"step-1", "unknown.operation", "idem-1",
-					List.of(
-						new WorkflowParameterDto("count", 1, null),
-						new WorkflowParameterDto("baseName", "Demo", null)),
-					null)));
+		WorkflowPlanResponseDto response = resource.plan(
+			_roleRequest("step-1", input, 1));
 
-		assertNotNull(workflowResource.plan(request));
+		assertEquals(List.of(), response.errors());
+		assertNotNull(response.plan());
+
+		Map<String, Object> plannedInput = response.plan().definition().input();
+
+		assertTrue(plannedInput.containsKey("groupId"));
+		assertNull(plannedInput.get("groupId"));
 	}
 
 	@Test
 	void planAcceptsExplicitNullParameterValues() {
-		WorkflowResource workflowResource = new WorkflowResource();
+		WorkflowResource resource = _resource(_success(), null);
+		WorkflowPlanResponseDto response = resource.plan(
+			_roleRequest("step-1", Map.of(), null));
 
-		WorkflowRequestDto request = new WorkflowRequestDto(
-			"1.0", "wf-1", Map.of(),
-			List.of(
-				new WorkflowStepDto(
-					"step-1", "unknown.operation", "idem-1",
-					List.of(
-						new WorkflowParameterDto("count", null, null),
-						new WorkflowParameterDto("baseName", "Demo", null)),
-					null)));
+		assertEquals(List.of(), response.errors());
+		assertNotNull(response.plan());
 
-		assertNotNull(workflowResource.plan(request));
+		WorkflowStepDefinition step = response.plan().orderedSteps().get(0);
+
+		assertEquals("count", step.parameters().get(0).name());
+
+		WorkflowLiteralValue count = assertInstanceOf(
+			WorkflowLiteralValue.class, step.parameters().get(0).source());
+
+		assertNull(count.value());
 	}
 
 	@Test
@@ -483,7 +486,21 @@ class WorkflowResourceTest {
 			"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
 			"from must not be blank.");
 
+		WorkflowValidationErrorDto missingName = new WorkflowValidationErrorDto(
+			"STEP_PARAMETER_NAME_REQUIRED", "/steps/1/params/2/name",
+			"Parameter name is required.");
+
 		return Stream.of(
+			Arguments.of(
+				null,
+				List.of(
+					new WorkflowValidationErrorDto(
+						"STEP_PARAMETER_REQUIRED", "/steps/1/params/2",
+						"A workflow parameter is required."))),
+			Arguments.of(
+				new WorkflowParameterDto(null, 1, null), List.of(missingName)),
+			Arguments.of(
+				new WorkflowParameterDto("  ", 1, null), List.of(missingName)),
 			Arguments.of(
 				new WorkflowParameterDto("description", "Literal", "input.description"),
 				List.of(both)),
@@ -512,6 +529,20 @@ class WorkflowResourceTest {
 			Arguments.of("steps.step-1.items[0].roleId", 1L));
 	}
 
+	private static WorkflowRequestDto _roleRequest(
+		String id, Map<String, Object> input, Integer count) {
+
+		return new WorkflowRequestDto(
+			"1.0", "wf-1", input,
+			List.of(
+				new WorkflowStepDto(
+					id, "role.create", "idem-1",
+					List.of(
+						new WorkflowParameterDto("count", count, null),
+						new WorkflowParameterDto("baseName", "role", null)),
+					null)));
+	}
+
 	private static WorkflowRequestDto _request(WorkflowParameterDto parameter) {
 		return new WorkflowRequestDto(
 			"1.0", "wf-1", Map.of("description", "From input"),
@@ -524,7 +555,7 @@ class WorkflowResourceTest {
 					null),
 				new WorkflowStepDto(
 					"step-2", "role.create", "idem-2",
-					List.of(
+					Arrays.asList(
 						new WorkflowParameterDto("count", 1, null),
 						new WorkflowParameterDto("baseName", "Second", null),
 						parameter),
