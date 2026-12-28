@@ -16,6 +16,10 @@ import FormField from './FormField';
 import ProgressBar from './ProgressBar';
 import ResultAlert from './ResultAlert';
 
+// Locales use language IDs. Every other multiselect holds numeric IDs.
+
+const LOCALES_DATA_SOURCE = '/ldf/data/locales';
+
 interface EntityFormProps {
 	actionResourceURLs: Record<string, string>;
 	config: EntityFormConfig;
@@ -96,14 +100,17 @@ function EntityForm({
 	};
 
 	const handleSubmit = async () => {
+		setResult(null);
+
 		const visibleFields = config.fields.filter(isFieldVisible);
 
-		if (!validate(visibleFields)) {
+		if (
+			!validate(visibleFields.filter((field) => !isFieldDisabled(field)))
+		) {
 			return;
 		}
 
 		startSubmit();
-		setResult(null);
 
 		const progressId = createProgressId();
 
@@ -121,18 +128,21 @@ function EntityForm({
 			return;
 		}
 
-		const submitValues: Record<
-			string,
-			string | number | boolean | number[]
-		> = {...values};
+		const submitValues: Record<string, string | number[]> = {};
 
-		for (const field of config.fields) {
-			if (field.type === 'multiselect' && submitValues[field.name]) {
-				submitValues[field.name] = String(submitValues[field.name])
-					.split(',')
-					.filter(Boolean)
-					.map(Number);
+		for (const field of visibleFields) {
+			const value = values[field.name];
+
+			if (value === undefined) {
+				continue;
 			}
+
+			submitValues[field.name] =
+				field.type === 'multiselect' &&
+				field.dataSource !== LOCALES_DATA_SOURCE &&
+				value
+					? value.split(',').filter(Boolean).map(Number)
+					: value;
 		}
 
 		const response = await postResource(actionURL, submitValues, {
