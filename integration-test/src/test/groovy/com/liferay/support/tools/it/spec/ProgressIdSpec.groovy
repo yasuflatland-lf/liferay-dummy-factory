@@ -38,12 +38,17 @@ class ProgressIdSpec extends BaseLiferaySpec {
 		assert (user instanceof Map) && !user.containsKey('exception') : "test user lookup failed: ${user}"
 		assert user.screenName == 'test' : "unexpected test user: ${user}"
 
-		when:
-		jsonwsGet(lookup + baseName + '1')
-
-		then:
-		IllegalStateException exception = thrown()
-		assert exception.message.contains('returned HTTP 404') : "unexpected lookup failure: ${exception}"
+		and:
+		// The naming policy determines whether the screen name is <base>1 or <base>-1.
+		for (String suffix in ['1', '-1']) {
+			try {
+				jsonwsGet(lookup + baseName + suffix)
+				assert false : "unexpected user: ${baseName}${suffix}"
+			}
+			catch (IllegalStateException exception) {
+				assert exception.message.contains('returned HTTP 404') : "unexpected lookup failure: ${exception}"
+			}
+		}
 	}
 
 	def 'progress rejects an invalid id with zero percent'() {

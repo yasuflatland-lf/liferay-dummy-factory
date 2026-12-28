@@ -18,15 +18,6 @@ import java.util.function.Function;
 
 class ResourceCommandUtil {
 
-	static String getProgressId(ResourceRequest resourceRequest, Portal portal) {
-		HttpServletRequest httpServletRequest =
-			portal.getOriginalServletRequest(
-				portal.getHttpServletRequest(resourceRequest));
-
-		return ProgressManager.resolveProgressId(
-			httpServletRequest.getParameter(LDFPortletKeys.PROGRESS_ID));
-	}
-
 	static BatchSpec parseBatchSpec(JSONObject data) {
 		return new BatchSpec(
 			GetterUtil.getInteger(data.getString("count")),
@@ -68,6 +59,15 @@ class ResourceCommandUtil {
 
 	static void validateCount(int count) {
 		BatchSpec.validateCount(count);
+	}
+
+	static String getProgressId(ResourceRequest resourceRequest, Portal portal) {
+		HttpServletRequest httpServletRequest =
+			portal.getOriginalServletRequest(
+				portal.getHttpServletRequest(resourceRequest));
+
+		return ProgressManager.resolveProgressId(
+			httpServletRequest.getParameter(LDFPortletKeys.PROGRESS_ID));
 	}
 
 	static void validateNotEmpty(String value, String fieldName) {
