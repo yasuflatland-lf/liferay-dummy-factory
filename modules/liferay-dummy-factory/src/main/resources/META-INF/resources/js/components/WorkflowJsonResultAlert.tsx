@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useLayoutEffect, useState} from 'react';
 
 import type {WorkflowJsonWorkspaceResult} from '../utils/workflowJsonWorkspace';
 import {translate} from '../utils/i18n';
@@ -64,7 +64,9 @@ function _formatError(error: unknown): string {
 function WorkflowJsonResultAlert({result}: WorkflowJsonResultAlertProps) {
 	const [detailsVisible, setDetailsVisible] = useState(false);
 
-	useEffect(() => {
+	// Reset before the toggle becomes interactive so a late reset cannot undo a click.
+
+	useLayoutEffect(() => {
 		setDetailsVisible(false);
 	}, [result?.action, result?.tone, result?.body]);
 
