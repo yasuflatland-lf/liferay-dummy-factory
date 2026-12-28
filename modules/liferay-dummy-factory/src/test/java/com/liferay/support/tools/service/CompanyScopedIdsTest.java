@@ -4,6 +4,7 @@ import static com.liferay.support.tools.service.CreatorTestSupport.inject;
 import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
@@ -60,7 +61,6 @@ public class CompanyScopedIdsTest {
 			Map.entry("layoutSetPrototype", "_layoutSetPrototypeLocalService"),
 			Map.entry("mbCategory", "_mbCategoryLocalService"),
 			Map.entry("organization", "_organizationLocalService"),
-			Map.entry("role", "_roleLocalService"),
 			Map.entry("thread", "_mbThreadLocalService"),
 			Map.entry("user", "_userLocalService"),
 			Map.entry("userGroup", "_userGroupLocalService"),
@@ -152,6 +152,47 @@ public class CompanyScopedIdsTest {
 	}
 
 	@Test
+	public void roleChecksCompanyAndExistenceBeforeType() throws Exception {
+		CompanyScopedIds ids = new CompanyScopedIds();
+		List<Long> calls = new ArrayList<>();
+
+		injectProxy(
+			ids, "_roleLocalService",
+			(proxy, method, args) -> {
+				assertEquals("fetchRole", method.getName());
+				calls.add((long)args[0]);
+
+				return args[0].equals(20L) ? TestModelProxyUtil.proxy(
+					Role.class,
+					Map.of(
+						"getCompanyId", 10L, "getType",
+						RoleType.SITE.toLiferayConstant())) : null;
+			});
+
+		ids.role(10L, "siteRoleIds", 20L, RoleType.SITE);
+
+		assertEquals(
+			"roleIds 20 does not belong to the caller's company",
+			assertThrows(
+				IllegalArgumentException.class,
+				() -> ids.role(11L, "roleIds", 20L, RoleType.REGULAR)
+			).getMessage());
+		assertEquals(
+			"roleIds 21 does not exist",
+			assertThrows(
+				IllegalArgumentException.class,
+				() -> ids.role(10L, "roleIds", 21L, RoleType.REGULAR)
+			).getMessage());
+		assertEquals(
+			"roleIds 20 is not a regular role",
+			assertThrows(
+				IllegalArgumentException.class,
+				() -> ids.role(10L, "roleIds", 20L, RoleType.REGULAR)
+			).getMessage());
+		assertEquals(List.of(20L, 20L, 21L, 20L), calls);
+	}
+
+	@Test
 	public void companyIsDerivedFromCreatorUser() throws Exception {
 		CompanyScopedIds ids = new CompanyScopedIds();
 
@@ -181,8 +222,8 @@ public class CompanyScopedIdsTest {
 		inject(creator, "_companyScopedIds", ids);
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(1, "article"), new long[] {20L, 21L}, 0L,
-			new String[0], true, true, 0, "body", 0, 0, 0, "", 0L, 0L,
-			AssetTagNames.EMPTY);
+			new String[0], true, true, WebContentMode.SIMPLE, "body", 0, 0,
+			0, "", 0L, 0L, AssetTagNames.EMPTY);
 
 		// Creation services are deliberately unset: reaching creation would fail.
 		IllegalArgumentException error = assertThrows(

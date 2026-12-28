@@ -141,12 +141,12 @@ public class CreatorCompanyScopeWiringTest {
 		return List.of(
 			new Call("organization", "organizationIds", 20L),
 			new Call("organization", "organizationIds", 0L),
-			new Call("role", "roleIds", 21L),
-			new Call("role", "roleIds", 0L),
-			new Call("role", "siteRoleIds", 22L),
-			new Call("role", "siteRoleIds", 0L),
-			new Call("role", "orgRoleIds", 23L),
-			new Call("role", "orgRoleIds", 0L),
+			new Call("role", "roleIds", 21L, RoleType.REGULAR),
+			new Call("role", "roleIds", 0L, RoleType.REGULAR),
+			new Call("role", "siteRoleIds", 22L, RoleType.SITE),
+			new Call("role", "siteRoleIds", 0L, RoleType.SITE),
+			new Call("role", "orgRoleIds", 23L, RoleType.ORGANIZATION),
+			new Call("role", "orgRoleIds", 0L, RoleType.ORGANIZATION),
 			new Call("userGroup", "userGroupIds", 24L),
 			new Call("userGroup", "userGroupIds", 0L),
 			new Call("group", "groupIds", 25L),
@@ -161,7 +161,13 @@ public class CreatorCompanyScopeWiringTest {
 			publicId, privateId, new long[] {25L, 0L});
 	}
 
-	private record Call(String method, String parameter, long id) {
+	private record Call(
+		String method, String parameter, long id, RoleType expected) {
+
+		Call(String method, String parameter, long id) {
+			this(method, parameter, id, null);
+		}
+
 	}
 
 	private static class RecordingIds extends CompanyScopedIds {
@@ -193,8 +199,10 @@ public class CreatorCompanyScopeWiringTest {
 		}
 
 		@Override
-		public void role(long companyId, String parameter, long id) {
-			_record(companyId, "role", parameter, id);
+		public void role(
+			long companyId, String parameter, long id, RoleType expected) {
+
+			_record(companyId, new Call("role", parameter, id, expected));
 		}
 
 		@Override
@@ -204,9 +212,12 @@ public class CreatorCompanyScopeWiringTest {
 
 		private void _record(
 			long companyId, String method, String parameter, long id) {
-			assertEquals(10L, companyId);
 
-			Call call = new Call(method, parameter, id);
+			_record(companyId, new Call(method, parameter, id));
+		}
+
+		private void _record(long companyId, Call call) {
+			assertEquals(10L, companyId);
 
 			_calls.add(call);
 

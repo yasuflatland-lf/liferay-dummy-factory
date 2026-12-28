@@ -2,14 +2,19 @@ package com.liferay.support.tools.portlet.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.CompanyCreator;
+import com.liferay.support.tools.service.UserBatchSpec;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
+import com.liferay.support.tools.service.WebContentMode;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
+import com.liferay.support.tools.service.usecase.UserCreateUseCase;
+import com.liferay.support.tools.service.usecase.UserItemResult;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
 
@@ -56,6 +61,61 @@ class ResourceCommandInputTest {
 				new CompanyResourceCommand(), "_companyCreator", creator, data,
 				error),
 			() -> _assertWcmRejected(_data().put("count", count), error));
+	}
+
+	@Test
+	void userPassesRoleAndTargetIdsUnchanged() throws Exception {
+		UserCreateUseCase useCase = new UserCreateUseCase() {
+
+			@Override
+			public BatchResult<UserItemResult> create(
+				long creatorUserId, long companyId, UserBatchSpec spec,
+				ProgressCallback progress) {
+
+				return _support.capture(
+					() -> {
+						assertArrayEquals(new long[] {12, 11}, spec.organizationIds());
+						assertArrayEquals(new long[] {22, 21}, spec.roleIds());
+						assertArrayEquals(new long[] {32, 31}, spec.siteRoleIds());
+						assertArrayEquals(new long[] {42, 41}, spec.orgRoleIds());
+						assertArrayEquals(new long[] {52, 51}, spec.groupIds());
+					});
+			}
+
+		};
+
+		JSONObject data = TestJsonObjects.object();
+
+		data.put("count", "1");
+		data.put("baseName", "testuser");
+		data.put("organizationIds", TestJsonObjects.array().put(12).put(11));
+		data.put("roleIds", TestJsonObjects.array().put(22).put(21));
+		data.put("siteRoleIds", TestJsonObjects.array().put(32).put(31));
+		data.put("orgRoleIds", TestJsonObjects.array().put(42).put(41));
+		data.put("groupIds", TestJsonObjects.array().put(52).put(51));
+
+		_support.serve(
+			new UserResourceCommand(), "_userCreateUseCase", useCase, data);
+	}
+
+	@Test
+	void wcmRejectsUnknownMode() throws Exception {
+		_assertWcmRejected(
+			_data().put("createContentsType", 3), "Unknown createContentsType: 3");
+	}
+
+	@Test
+	void wcmPassesStructureTemplateMode() throws Exception {
+		JSONObject data = _data().put("createContentsType", 2);
+
+		data.put("ddmStructureId", 40L);
+		data.put("ddmTemplateId", 50L);
+
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(
+				spec -> assertEquals(WebContentMode.STRUCTURE_TEMPLATE, spec.mode())),
+			data);
 	}
 
 	@Test
