@@ -36,5 +36,5 @@ export interface WorkflowPlanResponse {
 
 export interface WorkflowExecuteResponse {
 	errors: WorkflowValidationError[];
-	execution?: {status: 'SUCCEEDED' | 'FAILED'; [key: string]: unknown} | null;
+	execution: {status: 'SUCCEEDED' | 'FAILED'; [key: string]: unknown} | null;
 }
