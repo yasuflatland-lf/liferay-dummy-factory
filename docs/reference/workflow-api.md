@@ -78,11 +78,43 @@ Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`. A reference ma
 
 ## Execution model
 
-- `plan` checks the request shape, operation names and required parameters. It rejects duplicate step ids, duplicate parameter names within a step, malformed `from` expressions and references to later or missing steps. For each undeclared parameter name, it reports `UNKNOWN_PARAMETER` at `/steps/<i>/params/<j>/name`. For a step with an unknown operation, `plan` reports `UNKNOWN_OPERATION` and never `UNKNOWN_PARAMETER`.
+- `plan` validates the workflow without running any steps. See [Validation errors](#validation-errors).
 - `execute` runs the same validation first. If it fails, the response carries `errors` and `execution` is `null`.
 - Otherwise steps run sequentially; each successful step's result is available to later `from` references.
 - `onError.policy` supports only `FAIL_FAST`: execution stops at the first failing step.
 - `execute` answers HTTP 200 even when a step fails; the failure is in the body.
+
+### Validation errors
+
+Both `/plan` and `/execute` answer HTTP 200 with validation errors in `errors`. Validation runs in two stages.
+
+1. `WorkflowResource._validateRequest` checks the request shape. If it finds any errors, including `UNKNOWN_PARAMETER`, both endpoints return those errors immediately. The `/plan` response has `plan: null`.
+2. Only requests that pass the first stage reach `WorkflowEngine.validate`, which checks workflow semantics. `/plan` returns any errors alongside the plan.
+
+The table lists request-shape errors through `STEP_PARAMETER_FROM_INVALID`, followed by workflow semantics errors. In the paths, `i` and `j` are zero-based step and parameter indices.
+
+| Code | Path | Cause |
+|---|---|---|
+| `REQUEST_REQUIRED` | `/` | The request is null. |
+| `SCHEMA_VERSION_REQUIRED` | `/schemaVersion` | The schema version is missing or blank. |
+| `SCHEMA_VERSION_UNSUPPORTED` | `/schemaVersion` | The schema version is unsupported. |
+| `STEPS_REQUIRED` | `/steps` | The step list is missing or empty. |
+| `STEP_REQUIRED` | `/steps/<i>` | The step is null. |
+| `STEP_ID_REQUIRED` | `/steps/<i>/id` | The step id is missing or blank. |
+| `STEP_ID_INVALID` | `/steps/<i>/id` | The id contains characters other than ASCII letters, digits, hyphens or underscores. |
+| `STEP_OPERATION_REQUIRED` | `/steps/<i>/operation` | The operation is missing or blank. |
+| `STEP_IDEMPOTENCY_KEY_REQUIRED` | `/steps/<i>/idempotencyKey` | The idempotency key is missing or blank. |
+| `STEP_PARAMETER_REQUIRED` | `/steps/<i>/params/<j>` | The parameter is null. |
+| `STEP_PARAMETER_NAME_REQUIRED` | `/steps/<i>/params/<j>/name` | The name is missing or blank. |
+| `UNKNOWN_PARAMETER` | `/steps/<i>/params/<j>/name` | The operation does not declare this name. The message is `Unknown parameter: <name>`. This error is not reported for a step whose operation is unknown. |
+| `STEP_PARAMETER_VALUE_AND_FROM` | `/steps/<i>/params/<j>` | Both `value` and `from` are non-null. |
+| `STEP_PARAMETER_FROM_INVALID` | `/steps/<i>/params/<j>/from` | `from` is blank or malformed. |
+| `DUPLICATE_STEP_ID` | `/steps/<i>/id` | An earlier step has the same id. |
+| `UNKNOWN_OPERATION` | `/steps/<i>/operation` | The operation is unknown. |
+| `DUPLICATE_PARAMETER_NAME` | `/steps/<i>/params/<j>/name` | The name already appears in this step. |
+| `UNKNOWN_STEP_REFERENCE` | `/steps/<i>/params/<j>/from` | The referenced step does not exist. |
+| `STEP_REFERENCE_ORDER` | `/steps/<i>/params/<j>/from` | The reference targets the current step or a later step. |
+| `INVALID_STEP` | `/steps/<i>` | The step omits a required parameter. |
 
 ### Execute response
 
