@@ -10,19 +10,61 @@ interface FormState {
 }
 
 type FormAction =
-	| {field: string; type: 'SET_VALUE'; value: string}
+	| {
+			dependents: FieldDefinition[];
+			field: string;
+			type: 'SET_VALUE';
+			value: string;
+	  }
 	| {errors: Record<string, string>; type: 'SET_ERRORS'}
 	| {type: 'START_SUBMIT'}
 	| {type: 'END_SUBMIT'};
 
+function getDependents(
+	fields: FieldDefinition[],
+	parentName: string
+): FieldDefinition[] {
+	const names = new Set([parentName]);
+
+	// Iterating a Set also visits names added during the loop, which makes the
+	// lookup transitive and safe for cycles.
+
+	for (const current of names) {
+		for (const {dependsOn, name} of fields) {
+			if (dependsOn?.field === current) {
+				names.add(name);
+			}
+		}
+	}
+
+	names.delete(parentName);
+
+	return fields.filter(({name}) => names.has(name));
+}
+
 function formReducer(state: FormState, action: FormAction): FormState {
 	switch (action.type) {
-		case 'SET_VALUE':
-			return {
-				...state,
-				errors: {...state.errors, [action.field]: ''},
-				values: {...state.values, [action.field]: action.value},
-			};
+		case 'SET_VALUE': {
+			if (state.values[action.field] === action.value) {
+				return state;
+			}
+
+			const errors = {...state.errors, [action.field]: ''};
+			const values = {...state.values, [action.field]: action.value};
+
+			for (const {defaultValue, name} of action.dependents) {
+				delete errors[name];
+
+				if (defaultValue === undefined) {
+					delete values[name];
+				}
+				else {
+					values[name] = String(defaultValue);
+				}
+			}
+
+			return {...state, errors, values};
+		}
 		case 'SET_ERRORS':
 			return {...state, errors: action.errors};
 		case 'START_SUBMIT':
@@ -49,9 +91,14 @@ export function useFormState(fields: FieldDefinition[]) {
 		values: initialValues,
 	});
 
-	const setValue = useCallback((field: string, value: string) => {
-		dispatch({field, type: 'SET_VALUE', value});
-	}, []);
+	const setValue = useCallback(
+		(field: string, value: string) => {
+			const dependents = getDependents(fields, field);
+
+			dispatch({dependents, field, type: 'SET_VALUE', value});
+		},
+		[fields]
+	);
 
 	const validate = useCallback(
 		(visibleFields?: FieldDefinition[]): boolean => {
