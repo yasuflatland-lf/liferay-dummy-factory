@@ -84,7 +84,7 @@ export async function fetchResource<T>(
 
 export async function postResource<T>(
 	resourceURL: string,
-	values: Record<string, string | number | boolean | number[]>,
+	values: Record<string, string | number | boolean | number[] | string[]>,
 	params?: Record<string, string>
 ): Promise<ApiResponse<T>> {
 	try {

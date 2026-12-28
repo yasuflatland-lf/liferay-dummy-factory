@@ -1,4 +1,11 @@
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import {useState} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Mock} from 'vitest';
@@ -179,6 +186,42 @@ function deferredRequest() {
 
 const listId = 'doc-uploaded-files-file-uploaded-list';
 
+describe('FileUploadArea file names', () => {
+	it.each([
+		[0, 'a,b.txt', 'c.pdf'],
+		[1, 'c.pdf', 'a,b.txt'],
+	] as const)(
+		'removes file %i (%s) and keeps %s',
+		async (index, removed, kept) => {
+			const first = deferredRequest();
+			const second = deferredRequest();
+			const remove = deferredRequest();
+			render(<Host />);
+			choose('a,b.txt', 'c.pdf');
+			await first({fileName: 'a,b.txt', success: true});
+			await second({fileName: 'c.pdf', success: true});
+
+			const list = within(screen.getByTestId(listId));
+			expect(list.getAllByRole('listitem')).toHaveLength(2);
+			expect(list.getByText('a,b.txt')).not.toBeNull();
+			expect(list.getByText('c.pdf')).not.toBeNull();
+
+			fireEvent.click(
+				screen.getByTestId(`doc-uploaded-files-file-remove-${index}`)
+			);
+			const body = mockFetch.mock.calls[2][1]?.body as FormData;
+			expect(body.get('cmd')).toBe('delete_temp');
+			expect(body.get('fileName')).toBe(removed);
+			await remove({success: true});
+
+			const remaining = within(screen.getByTestId(listId));
+			expect(remaining.getAllByRole('listitem')).toHaveLength(1);
+			expect(remaining.getByText(kept)).not.toBeNull();
+			expect(remaining.queryByText(removed)).toBeNull();
+		}
+	);
+});
+
 describe('FileUploadArea concurrent changes', () => {
 	it('keeps both server names when the second upload finishes first', async () => {
 		const first = deferredRequest();
@@ -336,7 +379,7 @@ describe('FileUploadArea concurrent changes', () => {
 		async (removalFirst) => {
 			const upload = deferredRequest();
 			const remove = deferredRequest();
-			render(<Host initial="old.txt,keep.txt" />);
+			render(<Host initial={JSON.stringify(['old.txt', 'keep.txt'])} />);
 			choose('new.txt');
 			fireEvent.click(
 				screen.getByTestId('doc-uploaded-files-file-remove-0')

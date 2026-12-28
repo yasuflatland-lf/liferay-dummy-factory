@@ -74,6 +74,11 @@ final class CreatorTestSupport {
 		}
 
 		@Override
+		public void dlFolder(
+				long companyId, long groupId, String parameter, long id) {
+		}
+
+		@Override
 		public void dlFolder(long companyId, String parameter, long id) {
 		}
 
@@ -91,6 +96,11 @@ final class CreatorTestSupport {
 		}
 
 		@Override
+		public void mbCategory(
+				long companyId, long groupId, String parameter, long id) {
+		}
+
+		@Override
 		public void mbCategory(long companyId, String parameter, long id) {
 		}
 
@@ -99,7 +109,8 @@ final class CreatorTestSupport {
 		}
 
 		@Override
-		public void role(long companyId, String parameter, long id) {
+		public void role(
+			long companyId, String parameter, long id, RoleType expected) {
 		}
 
 		@Override

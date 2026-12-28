@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class WebContentBatchSpecTest {
 
@@ -48,6 +49,18 @@ class WebContentBatchSpecTest {
 		WebContentBatchSpec spec = _builder().locales(null).build();
 
 		assertArrayEquals(new String[0], spec.locales());
+	}
+
+	@Test
+	void rejectsDuplicateLocale() {
+		_assertInvalidLocales("en_US", "en_US");
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = {"", " \t "})
+	void rejectsBlankLocale(String locale) {
+		_assertInvalidLocales("en_US", locale);
 	}
 
 	@Test
@@ -254,6 +267,16 @@ class WebContentBatchSpecTest {
 			null);
 
 		assertSame(AssetTagNames.EMPTY, spec.tags());
+	}
+
+	private void _assertInvalidLocales(String... locales) {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _builder().locales(locales).build());
+
+		assertEquals(
+			"locales entries must be non-blank and unique",
+			exception.getMessage());
 	}
 
 	private static _Builder _builder() {

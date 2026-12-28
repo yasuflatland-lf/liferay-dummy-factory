@@ -172,11 +172,14 @@ final class WorkflowFunctionDescriptors {
 						"userGroupIds", "long[]", false, "User group ids.",
 						List.of()),
 					parameter(
-						"siteRoleIds", "long[]", false, "Site role ids.",
+						"siteRoleIds", "long[]", false,
+						"Site role ids. Requires a site in groupIds or an " +
+							"organization with a site in organizationIds.",
 						List.of()),
 					parameter(
 						"orgRoleIds", "long[]", false,
-						"Organization role ids.", List.of()),
+						"Organization role ids. Requires organizationIds.",
+						List.of()),
 					parameter(
 						"groupIds", "long[]", false, "Site group ids.",
 						List.of()),
@@ -305,10 +308,14 @@ final class WorkflowFunctionDescriptors {
 					parameter("folderId", "long", false, "Target folder id.", 0),
 					parameter(
 						"locales", "string[]", false,
-						"The first locale is the article's default language. " +
+						"Blank entries are ignored. Every other entry must " +
+							"be unique and available in every target site, " +
+							"otherwise the request is rejected and no " +
+							"articles are created. An empty or omitted list " +
+							"uses each site's default locale. " +
+							"The first locale is the article's default language. " +
 							"Every requested locale gets the same title and " +
-							"description as the first. If omitted, the default " +
-							"locale of each target site is used.",
+							"description as the first.",
 						List.of()),
 					parameter(
 						"neverExpire", "boolean", false,

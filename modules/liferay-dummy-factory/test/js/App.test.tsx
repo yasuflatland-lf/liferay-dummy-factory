@@ -37,7 +37,7 @@ describe('App tabs', () => {
 		expect(screen.queryByTestId('workflow-json-editor')).toBeNull();
 	});
 
-	it('switches to the workflow json tab without rendering the entity selector', () => {
+	it('keeps the entity selector and form mounted but hidden on the workflow json tab', () => {
 		render(
 			<App
 				actionResourceURLs={{}}
@@ -49,7 +49,11 @@ describe('App tabs', () => {
 		fireEvent.click(screen.getByTestId('app-tab-workflow-json'));
 
 		expect(screen.getByTestId('workflow-json-editor')).not.toBeNull();
-		expect(screen.queryByTestId('entity-selector')).toBeNull();
-		expect(screen.queryByTestId('entity-form')).toBeNull();
+		expect(
+			screen.getByTestId('entity-selector').closest('[hidden]')
+		).not.toBeNull();
+		expect(
+			screen.getByTestId('entity-form').closest('[hidden]')
+		).not.toBeNull();
 	});
 });

@@ -12,6 +12,11 @@ import {getEntityConfig} from './config/entities';
 import EntityForm from './components/EntityForm';
 import EntitySelector from './components/EntitySelector';
 import WorkflowJsonEditor from './components/WorkflowJsonEditor';
+import {FormVisibilityContext} from './hooks/useFormVisibility';
+import {
+	RunningEntitiesContext,
+	useRunningEntitiesState,
+} from './hooks/useRunningEntities';
 import {translate} from './utils/i18n';
 
 const WORKFLOW_JSON_RESOURCE_URLS = {
@@ -38,11 +43,53 @@ function App({
 	);
 	const [workflowOpened, setWorkflowOpened] = useState(false);
 
-	const entityConfig = getEntityConfig(selectedEntity);
+	const [visitedEntities, setVisitedEntities] = useState(
+		() => new Set([selectedEntity])
+	);
+	const runningState = useRunningEntitiesState();
 	const createEntitiesLabel = translate('create-entities');
 
+	function selectEntity(entityType: EntityType) {
+		setSelectedEntity(entityType);
+		setVisitedEntities((visited) =>
+			visited.has(entityType) ? visited : new Set(visited).add(entityType)
+		);
+	}
+
+	function renderEntity(entityType: EntityType) {
+		const entityConfig = getEntityConfig(entityType);
+		const visible =
+			entityType === selectedEntity &&
+			selectedTab === APP_TABS.OTHER_ENTITIES;
+
+		return (
+			<div hidden={entityType !== selectedEntity} key={entityType}>
+				{entityConfig ? (
+					<FormVisibilityContext.Provider value={visible}>
+						<EntityForm
+							actionResourceURLs={actionResourceURLs}
+							config={entityConfig}
+							dataResourceURL={dataResourceURL}
+							progressResourceURL={progressResourceURL}
+						/>
+					</FormVisibilityContext.Provider>
+				) : (
+					<div className="sheet">
+						<div className="sheet-section">
+							<div className="alert alert-info">
+								{translate(
+									'this-entity-type-is-not-yet-available'
+								)}
+							</div>
+						</div>
+					</div>
+				)}
+			</div>
+		);
+	}
+
 	return (
-		<>
+		<RunningEntitiesContext.Provider value={runningState}>
 			<nav className="navbar navbar-collapse-absolute navbar-expand-md navbar-underline navigation-bar navigation-bar-light">
 				<div className="container-fluid container-fluid-max-xl">
 					<ul className="navbar-nav">
@@ -103,42 +150,24 @@ function App({
 					</div>
 				)}
 
-				{selectedTab === APP_TABS.OTHER_ENTITIES && (
+				<div hidden={selectedTab !== APP_TABS.OTHER_ENTITIES}>
 					<div className="row">
 						<div className="col-md-2 pr-0">
 							<EntitySelector
 								entities={OTHER_ENTITY_TYPES}
-								onSelect={setSelectedEntity}
+								onSelect={selectEntity}
 								selected={selectedEntity}
 								testId="entity-selector"
 							/>
 						</div>
 
 						<div className="col-md-10 pl-0">
-							{entityConfig ? (
-								<EntityForm
-									actionResourceURLs={actionResourceURLs}
-									config={entityConfig}
-									dataResourceURL={dataResourceURL}
-									key={selectedEntity}
-									progressResourceURL={progressResourceURL}
-								/>
-							) : (
-								<div className="sheet">
-									<div className="sheet-section">
-										<div className="alert alert-info">
-											{translate(
-												'this-entity-type-is-not-yet-available'
-											)}
-										</div>
-									</div>
-								</div>
-							)}
+							{Array.from(visitedEntities, renderEntity)}
 						</div>
 					</div>
-				)}
+				</div>
 			</div>
-		</>
+		</RunningEntitiesContext.Provider>
 	);
 }
 

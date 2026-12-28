@@ -15,7 +15,7 @@ record ArticleDraft(
 		Map<Locale, String> map = new HashMap<>();
 
 		for (String languageId : locales) {
-			map.put(LocaleUtil.fromLanguageId(languageId), value);
+			map.put(LocaleUtil.fromLanguageId(languageId, false), value);
 		}
 
 		return map;

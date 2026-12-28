@@ -6,6 +6,7 @@ import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
 import com.liferay.journal.model.JournalArticle;
 import com.liferay.journal.service.JournalArticleLocalService;
+import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Group;
@@ -66,6 +67,16 @@ public class WebContentCreator {
 		if (ddmTemplateId != 0) {
 			_companyScopedIds.ddmTemplate(
 				companyId, "ddmTemplateId", ddmTemplateId);
+		}
+
+		for (long groupId : groupIds) {
+			for (String languageId : spec.locales()) {
+				if (!_language.isAvailableLocale(groupId, languageId)) {
+					throw new IllegalArgumentException(
+						"locales entry '" + languageId +
+							"' is not available in groupId " + groupId);
+				}
+			}
 		}
 
 		int count = spec.batch().count();
@@ -499,6 +510,9 @@ public class WebContentCreator {
 
 	@Reference
 	private JournalUtils _journalUtils;
+
+	@Reference
+	private Language _language;
 
 	@Reference
 	private Portal _portal;
