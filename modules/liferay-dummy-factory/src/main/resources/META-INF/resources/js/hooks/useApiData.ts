@@ -19,16 +19,13 @@ export function useApiData(
 ): UseApiDataResult {
 	const [state, setState] = useState(idleState);
 
+	const canFetch = enabled && !!resourceURL && !!dataSource;
 	const extraParamsKey = extraParams ? JSON.stringify(extraParams) : '';
 
 	useEffect(() => {
-		if (!enabled) {
+		if (!canFetch) {
 			setState(idleState);
 
-			return;
-		}
-
-		if (!resourceURL || !dataSource) {
 			return;
 		}
 
@@ -54,7 +51,7 @@ export function useApiData(
 		return () => {
 			ignore = true;
 		};
-	}, [resourceURL, dataSource, extraParamsKey, enabled]);
+	}, [resourceURL, dataSource, extraParamsKey, canFetch]);
 
-	return enabled ? state : idleState;
+	return canFetch ? state : idleState;
 }
