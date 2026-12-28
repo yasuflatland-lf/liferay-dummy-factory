@@ -33,7 +33,7 @@
       "automerge": false
     },
     {
-      "description": "The Groovy major must match the -groovy-N.0 suffix of the Spock pin. Otherwise Gradle silently resolves Groovy to the version Spock requests. Change both numbers by hand in the same commit.",
+      "description": "The Groovy major must match the -groovy-N.0 suffix of the Spock pin. Gradle selects the highest Groovy version. It silently upgrades a lower pin to the version Spock requests. If the pin specifies a higher major, Spock fails during compileTestGroovy with IncompatibleGroovyVersionException. For a major change, update test.groovy.version and test.spock.version in gradle.properties. In the same commit, update both occurrences of the major in this allowedVersions regex.",
       "matchPackageNames": [
         "org.apache.groovy:groovy",
         "org.apache.groovy:groovy-json",

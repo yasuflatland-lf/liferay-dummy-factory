@@ -32,7 +32,7 @@ Yarn only. Use Yarn classic, pinned in `mise.toml`, to install dependencies and 
 | `typescript` | `< 7` | TypeScript 7 (native compiler) not adopted yet |
 | Yarn | `1.x` | Newer Yarn cannot run scripts with the classic lockfile format |
 | `@types/react` / `@types/react-dom` | grouped, no automerge | A grouped PR can update only one package in the [lockstep pair](#lockstep-pairs) |
-| Groovy and Spock | Groovy major matches Spock's `-groovy-N.0` suffix | Otherwise Gradle silently selects the Groovy version Spock requests |
+| Groovy and Spock | Groovy major matches Spock's `-groovy-N.0` suffix | Gradle selects the highest Groovy version. It silently upgrades a lower pin to the version Spock requests. If the pin specifies a higher major, Spock fails during `compileTestGroovy` with `IncompatibleGroovyVersionException`. |
 | Liferay Workspace plugin | no automerge | Must be bumped together with the target platform |
 | `prettier` | no Renovate updates (bump by hand) | Must match the exact dependency of `@liferay/prettier-plugin` |
 | `@liferay/prettier-plugin` | no automerge | If its exact `prettier` dependency changes, the CLI pin must change in the same commit |
@@ -47,7 +47,7 @@ Yarn only. Use Yarn classic, pinned in `mise.toml`, to install dependencies and 
 
 | Pair | Why |
 |---|---|
-| Groovy ↔ Spock suffix | Change both by hand in the same commit. See [Renovate guard-rails](#renovate-guard-rails) |
+| Groovy ↔ Spock suffix | When changing the Groovy major, update `test.groovy.version` and `test.spock.version` in `gradle.properties`. In the same commit, change both occurrences of the major in the Groovy and Spock rule's `allowedVersions` regex in `renovate.json`. See [Renovate guard-rails](#renovate-guard-rails) |
 | `@types/node` ↔ Node in `mise.toml` | Match the major so TypeScript checks against the Node APIs available to the tests |
 | `vitest` ↔ `@vitest/coverage-v8` | Exact peer dependency; a lone `vitest` bump installs with only a warning and then `vitest run --coverage` fails in CI |
 | module `vite` ↔ root `package.json` `resolutions.vite` | The resolution collapses every transitive `vite` request onto one copy. A nested second copy once pulled in a third `esbuild` line whose post-install check failed (`Expected "0.27.7" but got "0.28.1"`) |
