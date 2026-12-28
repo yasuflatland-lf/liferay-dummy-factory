@@ -37,6 +37,8 @@ function App({
 		ENTITY_TYPES.ORGANIZATION
 	);
 
+	const [workflowOpened, setWorkflowOpened] = useState(false);
+
 	const entityConfig = getEntityConfig(selectedEntity);
 	const createEntitiesLabel = translate('create-entities');
 
@@ -69,9 +71,10 @@ function App({
 										: ''
 								}`}
 								data-testid="app-tab-workflow-json"
-								onClick={() =>
-									setSelectedTab(APP_TABS.WORKFLOW_JSON)
-								}
+								onClick={() => {
+									setWorkflowOpened(true);
+									setSelectedTab(APP_TABS.WORKFLOW_JSON);
+								}}
 								type="button"
 							>
 								<span>
@@ -88,8 +91,8 @@ function App({
 			</nav>
 
 			<div className="container-fluid container-fluid-max-xl">
-				{selectedTab === APP_TABS.WORKFLOW_JSON ? (
-					<div>
+				{workflowOpened && (
+					<div hidden={selectedTab !== APP_TABS.WORKFLOW_JSON}>
 						<WorkflowJsonEditor
 							executeResourceURL={
 								WORKFLOW_JSON_RESOURCE_URLS.execute
@@ -99,7 +102,9 @@ function App({
 							value=""
 						/>
 					</div>
-				) : (
+				)}
+
+				{selectedTab === APP_TABS.OTHER_ENTITIES && (
 					<div className="row">
 						<div className="col-md-2 pr-0">
 							<EntitySelector
