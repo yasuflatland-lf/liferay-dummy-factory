@@ -12,13 +12,8 @@ import groovy.json.JsonOutput
 import spock.lang.Shared
 import spock.lang.Stepwise
 
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
-
 @Stepwise
 class VocabularyFunctionalSpec extends BaseLiferaySpec {
-
-	private static final Logger log = LoggerFactory.getLogger(VocabularyFunctionalSpec)
 
 	private static final String BASE_VOCAB_NAME = 'ITVocab'
 	private static final int VOCAB_COUNT = 3
@@ -57,18 +52,12 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 	}
 
 	def cleanupSpec() {
-		createdVocabularyIds.each { id ->
-			try {
-				headlessDelete(
-					"/o/headless-admin-taxonomy/v1.0/taxonomy-vocabularies/${id}")
-			}
-			catch (Exception e) {
-				log.warn('Failed to clean up vocabulary {}: {}', id, e.message)
-			}
-		}
+		cleanupAll(createdVocabularyIds, { id ->
+			int status = headlessDelete(
+				"/o/headless-admin-taxonomy/v1.0/taxonomy-vocabularies/${id}")
 
-		ldf?.close()
-		pw?.close()
+			assert status in 200..299 : "Deleting vocabulary ${id} returned HTTP ${status}"
+		}, { -> ldf?.close() }, { -> pw?.close() })
 	}
 
 	def 'Vocabularies are created via portlet UI'() {
@@ -117,31 +106,17 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 		page.locator('[data-testid="vocabulary-result"].alert-success').isVisible()
 	}
 
-	def 'Created vocabularies are visible via headless taxonomy API'() {
+	def 'Created vocabularies are visible via JSONWS'() {
+		given:
+		List<String> names = (1..VOCAB_COUNT).collect { "itvocab ${it}" as String }
+
 		when:
-		// Drop ?search= — Headless Delivery goes through Elasticsearch which has
-		// ingestion lag after a create. Fetch with pageSize=100 and filter
-		// client-side for deterministic post-condition checks.
-		def response = headlessGet(
-			"/o/headless-admin-taxonomy/v1.0/sites/${guestGroupId}" +
-			"/taxonomy-vocabularies?pageSize=100")
+		def matching = _batchVocabularies(names)
+
+		createdVocabularyIds.addAll(matching.collect { it.vocabularyId as Long })
 
 		then:
-		response != null
-		response.items != null
-
-		when:
-		def items = response.items as List
-		def matching = items.findAll { item ->
-			(item.name as String)?.startsWith(BASE_VOCAB_NAME)
-		}
-
-		createdVocabularyIds.addAll(
-			matching.collect { it.id as Long }
-		)
-
-		then: 'all created vocabularies are found by name prefix'
-		matching.size() == VOCAB_COUNT
+		matching*.name.sort() == names
 	}
 
 	def 'RC response items carry vocabularyId, groupId, and name'() {
@@ -189,15 +164,9 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 		given:
 		String path = "/o/headless-admin-taxonomy/v1.0/sites/${guestGroupId}" +
 			'/taxonomy-vocabularies'
-		def batchVocabularies = {
-			jsonwsGet(
-				"assetvocabulary/get-group-vocabularies/group-id/${guestGroupId}"
-			).findAll {
-				it.name in ['itvocabstop 1', 'itvocabstop 2', 'itvocabstop 3']
-			}
-		}
+		List<String> names = ['itvocabstop 1', 'itvocabstop 2', 'itvocabstop 3']
 
-		assert batchVocabularies().isEmpty() : 'Batch names already in use'
+		assert _batchVocabularies(names).isEmpty() : 'Batch names already in use'
 
 		Map duplicate = headlessPost(
 			path, JsonOutput.toJson([name: 'ITVocabStop 2']))
@@ -220,7 +189,7 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 		}
 		finally {
 			// A stopped batch may have committed rows even if items is missing.
-			stored = batchVocabularies()
+			stored = _batchVocabularies(names)
 			createdVocabularyIds.addAll(
 				stored.collect { it.vocabularyId as Long } - createdVocabularyIds)
 		}
@@ -246,6 +215,16 @@ class VocabularyFunctionalSpec extends BaseLiferaySpec {
 			(response.items[0].vocabularyId as Long)
 		(stored.find { it.name == 'itvocabstop 2' }.vocabularyId as Long) ==
 			(duplicate.id as Long)
+	}
+
+	private List _batchVocabularies(List<String> names) {
+		def rows = jsonwsGet(
+			"assetvocabulary/get-group-vocabularies/group-id/${guestGroupId}"
+		)
+
+		assert rows instanceof List : "Expected vocabulary rows, got ${rows}"
+
+		return rows.findAll { it.name in names }
 	}
 
 }
