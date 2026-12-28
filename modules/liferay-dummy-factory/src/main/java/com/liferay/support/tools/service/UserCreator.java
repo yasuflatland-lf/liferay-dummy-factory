@@ -16,6 +16,7 @@ import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.utils.ScreenNameSanitizer;
 
 import java.util.Calendar;
+import java.util.Locale;
 
 import net.datafaker.Faker;
 
@@ -70,7 +71,7 @@ public class UserCreator {
 		String baseName = batchSpec.baseName();
 
 		if (!spec.fakerEnable()) {
-			String normalizedBaseName = baseName.toLowerCase();
+			String normalizedBaseName = baseName.toLowerCase(Locale.ROOT);
 
 			if (!normalizedBaseName.matches("^[a-z0-9._-]+$")) {
 				throw new IllegalArgumentException(
@@ -99,7 +100,8 @@ public class UserCreator {
 				String firstName = faker.name().firstName();
 				String lastName = faker.name().lastName();
 				String screenName = ScreenNameSanitizer.sanitize(
-					(firstName + "." + lastName + (index + 1)).toLowerCase());
+					(firstName + "." + lastName + (index + 1)).toLowerCase(
+						Locale.ROOT));
 
 				try {
 					return _addUser(

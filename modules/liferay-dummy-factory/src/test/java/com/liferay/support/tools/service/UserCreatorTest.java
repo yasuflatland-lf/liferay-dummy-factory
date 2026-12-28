@@ -23,6 +23,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
@@ -183,6 +184,26 @@ class UserCreatorTest {
 		assertEquals(2, _calls.size());
 		assertTrue(result.error().contains((String)_calls.get(1)[6]));
 		assertTrue(result.error().contains(_failure.getMessage()));
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void lowercasesIndependentlyOfTurkishLocale(boolean faker) throws Throwable {
+		Locale original = Locale.getDefault();
+
+		try {
+			Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+
+			assertTrue(_create(1, "ITUser", faker).success());
+
+			String expected = faker ? "ian.smith1" : "ituser-1";
+
+			assertEquals(expected, _calls.get(0)[6]);
+			assertEquals(expected + "@example.com", _calls.get(0)[7]);
+		}
+		finally {
+			Locale.setDefault(original);
+		}
 	}
 
 	@Test
