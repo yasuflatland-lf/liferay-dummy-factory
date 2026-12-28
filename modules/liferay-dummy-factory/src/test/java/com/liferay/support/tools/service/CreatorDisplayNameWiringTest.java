@@ -37,9 +37,11 @@ import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@ExtendWith(ModelHintsExtension.class)
 class CreatorDisplayNameWiringTest {
 
 	@BeforeEach
@@ -69,11 +71,11 @@ class CreatorDisplayNameWiringTest {
 	void site(int count) throws Throwable {
 		SiteCreator creator = new SiteCreator();
 
-		_capture(creator, "_groupLocalService", "addGroup", 6);
-
 		inject(
 			creator, "_layoutSetPrototypeLinker",
 			new LayoutSetPrototypeLinker());
+
+		_capture(creator, "_groupLocalService", "addGroup", 6);
 
 		_assertNames(
 			count, creator.create(
@@ -138,17 +140,17 @@ class CreatorDisplayNameWiringTest {
 	void category(int count) throws Throwable {
 		CategoryCreator creator = new CategoryCreator();
 
+		inject(
+			creator, "_portal",
+			TestModelProxyUtil.proxy(
+				Portal.class, Map.of("getSiteDefaultLocale", Locale.US)));
+
 		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_assetCategoryLocalService", "addCategory", 4);
 
 		_assertNames(
 			count, creator.create(
 				30L, 20L, 40L, new BatchSpec(count, "Base"), _progress));
-		inject(
-			creator, "_portal",
-			TestModelProxyUtil.proxy(
-				Portal.class, Map.of("getSiteDefaultLocale", Locale.US)));
-
 	}
 
 	@ParameterizedTest

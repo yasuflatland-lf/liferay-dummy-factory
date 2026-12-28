@@ -35,7 +35,9 @@ import java.util.concurrent.Callable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+@ExtendWith(ModelHintsExtension.class)
 class CreatorPartialBatchTest {
 
 	@BeforeEach
@@ -64,13 +66,13 @@ class CreatorPartialBatchTest {
 	void categoryReturnsFirstEntity() throws Throwable {
 		CategoryCreator creator = new CategoryCreator();
 
-		_failSecondAdd(
-			creator, "_assetCategoryLocalService", "addCategory",
 		inject(
 			creator, "_portal",
 			TestModelProxyUtil.proxy(
 				Portal.class, Map.of("getSiteDefaultLocale", Locale.US)));
 
+		_failSecondAdd(
+			creator, "_assetCategoryLocalService", "addCategory",
 			AssetCategory.class);
 
 		_assertPartial(
