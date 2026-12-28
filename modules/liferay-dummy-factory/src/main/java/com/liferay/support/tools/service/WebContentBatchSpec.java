@@ -1,5 +1,8 @@
 package com.liferay.support.tools.service;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public record WebContentBatchSpec(
 	BatchSpec batch,
 	long[] groupIds,
@@ -28,6 +31,17 @@ public record WebContentBatchSpec(
 			throw new IllegalArgumentException(
 				"count multiplied by the number of groupIds must be less " +
 					"than or equal to " + BatchSpec.MAX_COUNT);
+		}
+
+		Set<String> languageIds = new HashSet<>();
+
+		for (String languageId : locales) {
+			if ((languageId == null) || languageId.isBlank() ||
+				!languageIds.add(languageId)) {
+
+				throw new IllegalArgumentException(
+					"locales entries must be non-blank and unique");
+			}
 		}
 
 		if (mode == null) {

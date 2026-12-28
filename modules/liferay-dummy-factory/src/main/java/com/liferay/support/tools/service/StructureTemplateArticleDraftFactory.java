@@ -19,7 +19,7 @@ final class StructureTemplateArticleDraftFactory implements ArticleDraftFactory 
 		_ddmStructure = ddmStructure;
 		_ddmTemplateKey = ddmTemplateKey;
 		_spec = spec;
-		_defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
+		_defaultLocale = LocaleUtil.fromLanguageId(locales[0], false);
 	}
 
 	@Override
