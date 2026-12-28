@@ -13,8 +13,6 @@ import com.liferay.message.boards.service.MBThreadLocalService;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.UserLocalService;
-import com.liferay.portal.kernel.transaction.TransactionConfig;
-import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
@@ -25,7 +23,6 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,17 +33,7 @@ class CreatorPartialBatchTest {
 	@BeforeEach
 	void setUp() {
 		new TransactionInvokerUtil().setTransactionInvoker(
-			new TransactionInvoker() {
-
-				@Override
-				public <T> T invoke(
-						TransactionConfig config, Callable<T> callable)
-					throws Throwable {
-
-					return callable.call();
-				}
-
-			});
+			new DirectTransactionInvoker());
 	}
 
 	@AfterEach

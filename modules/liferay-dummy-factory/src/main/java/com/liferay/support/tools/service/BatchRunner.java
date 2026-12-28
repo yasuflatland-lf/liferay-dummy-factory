@@ -72,10 +72,10 @@ public final class BatchRunner {
 		for (int i = 0; i < count; i++) {
 			int index = i;
 			String name = namingPolicy.resolve(batchSpec.baseName(), index);
-			T item;
 
 			try {
-				item = transaction.run(() -> _create(factory, name, index));
+				items.add(
+					transaction.run(() -> _create(factory, name, index)));
 			}
 			catch (Error error) {
 				throw error;
@@ -101,13 +101,8 @@ public final class BatchRunner {
 				lastSkip = message;
 
 				_log.warn(entityLabel + " '" + name + "' skipped: " + message);
-
-				progress.onProgress(index + 1, count);
-
-				continue;
 			}
 
-			items.add(item);
 			progress.onProgress(index + 1, count);
 		}
 
