@@ -18,15 +18,14 @@ record WebContentCreateRequest(long userId, WebContentBatchSpec batchSpec) {
 			WorkflowParameterValues workflowParameterValues, Portal portal)
 		throws PortalException {
 
-		WorkflowParameterValues.BatchInput batchInput =
-			workflowParameterValues.requireBatchInput();
+		BatchSpec batch = workflowParameterValues.requireBatchInput();
 		long[] groupIds = workflowParameterValues.requirePositiveLongArray(
 			"groupIds");
 
 		return new WebContentCreateRequest(
 			workflowExecutionContext.userId(),
 			new WebContentBatchSpec(
-				new BatchSpec(batchInput.count(), batchInput.baseName()),
+				batch,
 				groupIds,
 				workflowParameterValues.optionalLong("folderId", 0L),
 				_resolveLocales(workflowParameterValues, portal, groupIds[0]),

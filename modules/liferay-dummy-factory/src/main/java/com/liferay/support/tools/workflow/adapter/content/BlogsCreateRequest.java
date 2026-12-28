@@ -11,13 +11,12 @@ record BlogsCreateRequest(long userId, BlogsBatchSpec batchSpec) {
 		WorkflowExecutionContext workflowExecutionContext,
 		WorkflowParameterValues workflowParameterValues) {
 
-		WorkflowParameterValues.BatchInput batchInput =
-			workflowParameterValues.requireBatchInput();
+		BatchSpec batch = workflowParameterValues.requireBatchInput();
 
 		return new BlogsCreateRequest(
 			workflowExecutionContext.userId(),
 			new BlogsBatchSpec(
-				new BatchSpec(batchInput.count(), batchInput.baseName()),
+				batch,
 				workflowParameterValues.requirePositiveLong("groupId"),
 				workflowParameterValues.optionalString("content", ""),
 				workflowParameterValues.optionalString("subtitle", ""),

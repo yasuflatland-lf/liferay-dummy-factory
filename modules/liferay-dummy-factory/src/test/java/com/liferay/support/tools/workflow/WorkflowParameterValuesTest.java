@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import com.liferay.support.tools.service.BatchSpec;
 import com.liferay.support.tools.service.RoleType;
-import com.liferay.support.tools.workflow.WorkflowParameterValues.BatchInput;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -628,8 +628,8 @@ class WorkflowParameterValuesTest {
 			arguments(" true ", "a", integer),
 			arguments("", "a", positive),
 			arguments(null, "a", positive),
-			arguments(1, "a", new BatchInput(1, "a")),
-			arguments(1.0, "a", new BatchInput(1, "a")),
+			arguments(1, "a", new BatchSpec(1, "a")),
+			arguments(1.0, "a", new BatchSpec(1, "a")),
 			arguments(1.1, "a", integer),
 			arguments(1.5, "a", integer),
 			arguments(Double.NaN, "a", integer),
@@ -646,26 +646,26 @@ class WorkflowParameterValuesTest {
 			arguments(_OVERFLOW.toString(), "a", maximum),
 			arguments(_UNDERFLOW, "a", positive),
 			arguments(_UNDERFLOW.toString(), "a", positive),
-			arguments("12", "a", new BatchInput(12, "a")),
+			arguments("12", "a", new BatchSpec(12, "a")),
 			arguments("abc", "a", integer),
 			arguments("   ", "a", positive),
-			arguments(" 12 ", "a", new BatchInput(12, "a")),
+			arguments(" 12 ", "a", new BatchSpec(12, "a")),
 			arguments(0, "a", positive),
 			arguments(-1, "a", positive),
-			arguments(1000, "a", new BatchInput(1000, "a")),
+			arguments(1000, "a", new BatchSpec(1000, "a")),
 			arguments(1001, "a", maximum),
 			arguments(1, true, invalid),
-			arguments(1, "true", new BatchInput(1, "true")),
-			arguments(1, "TRUE", new BatchInput(1, "TRUE")),
-			arguments(1, " true ", new BatchInput(1, " true ")),
+			arguments(1, "true", new BatchSpec(1, "true")),
+			arguments(1, "TRUE", new BatchSpec(1, "TRUE")),
+			arguments(1, " true ", new BatchSpec(1, " true ")),
 			arguments(1, "", required),
 			arguments(1, null, required),
 			arguments(1, 1, invalid),
 			arguments(1, 1.0, invalid),
 			arguments(1, 1.1, invalid),
 			arguments(1, 1e30, invalid),
-			arguments(1, "12", new BatchInput(1, "12")),
-			arguments(1, "abc", new BatchInput(1, "abc")),
+			arguments(1, "12", new BatchSpec(1, "12")),
+			arguments(1, "abc", new BatchSpec(1, "abc")),
 			arguments(1, " ", required));
 	}
 

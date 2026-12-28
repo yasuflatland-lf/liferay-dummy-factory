@@ -16,12 +16,11 @@ record LayoutCreateRequest(
 		WorkflowExecutionContext workflowExecutionContext,
 		WorkflowParameterValues workflowParameterValues) {
 
-		WorkflowParameterValues.BatchInput batchInput =
-			workflowParameterValues.requireBatchInput();
+		BatchSpec batch = workflowParameterValues.requireBatchInput();
 
 		return new LayoutCreateRequest(
 			workflowExecutionContext.userId(),
-			new BatchSpec(batchInput.count(), batchInput.baseName()),
+			batch,
 			workflowParameterValues.requirePositiveLong("groupId"),
 			workflowParameterValues.optionalString("type", "portlet"),
 			workflowParameterValues.optionalBoolean("privateLayout", false),

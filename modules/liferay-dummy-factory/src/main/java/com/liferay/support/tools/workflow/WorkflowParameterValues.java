@@ -149,8 +149,8 @@ public class WorkflowParameterValues {
 		);
 	}
 
-	public BatchInput requireBatchInput() {
-		return new BatchInput(requireCount(), requireText("baseName"));
+	public BatchSpec requireBatchInput() {
+		return new BatchSpec(requireCount(), requireText("baseName"));
 	}
 
 	public int requireCount() {
@@ -183,9 +183,6 @@ public class WorkflowParameterValues {
 		}
 
 		return value;
-	}
-
-	public record BatchInput(int count, String baseName) {
 	}
 
 	private Stream<?> _arrayValues(Object value) {
