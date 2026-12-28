@@ -1,6 +1,7 @@
 package com.liferay.support.tools.service;
 
 import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.model.VirtualHost;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
@@ -29,6 +30,23 @@ public class CompanyCreator {
 
 		BatchSpec batchSpec = new BatchSpec(count, webId);
 
+		_validateWhitespace("webId", webId);
+		_validateWhitespace("virtualHostname", virtualHostname);
+		_validateWhitespace("mx", mx);
+
+		int lastIndex = count - 1;
+
+		GeneratedNameLimit.validate(
+			"webId", NamingPolicy.HOST_PREFIX.resolve(webId, lastIndex),
+			Company.class, "webId");
+		GeneratedNameLimit.validate(
+			"virtualHostname",
+			NamingPolicy.HOST_PREFIX.resolve(virtualHostname, lastIndex),
+			VirtualHost.class, "hostname");
+		GeneratedNameLimit.validate(
+			"mx", NamingPolicy.HOST_PREFIX.resolve(mx, lastIndex),
+			Company.class, "mx");
+
 		return BatchRunner.run(
 			batchSpec, NamingPolicy.HOST_PREFIX, "companies",
 			BatchRunner.SkipRule.NONE, progress,
@@ -54,6 +72,13 @@ public class CompanyCreator {
 		}
 		finally {
 			ServiceContextThreadLocal.popServiceContext();
+		}
+	}
+
+	private static void _validateWhitespace(String field, String value) {
+		if (!value.equals(value.strip())) {
+			throw new IllegalArgumentException(
+				field + " must not have leading or trailing whitespace");
 		}
 	}
 
