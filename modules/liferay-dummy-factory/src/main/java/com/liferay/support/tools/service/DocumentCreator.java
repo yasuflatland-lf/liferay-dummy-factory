@@ -9,7 +9,6 @@ import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.TempFileEntryUtil;
 import com.liferay.support.tools.constants.LDFPortletKeys;
-import com.liferay.support.tools.utils.BatchTransaction;
 import com.liferay.support.tools.utils.ProgressCallback;
 
 import java.nio.charset.StandardCharsets;
@@ -42,105 +41,40 @@ public class DocumentCreator {
 			_companyScopedIds.dlFolder(companyId, "folderId", folderId);
 		}
 
-		int count = spec.batch().count();
-		String baseName = spec.batch().baseName();
-
-		List<FileEntry> created = new ArrayList<>(count);
-		int skipped = 0;
-
 		List<FileEntry> tempFileEntries = _loadTempFiles(
 			groupId, userId, uploadedFiles);
 
 		try {
-			for (int i = 0; i < count; i++) {
-				final String title = NamingPolicy.DISPLAY.resolve(
-					baseName, i);
-
-				try {
-					FileEntry fileEntry;
+			return BatchRunner.run(
+				spec.batch(), NamingPolicy.DISPLAY, "documents",
+				BatchRunner.SkipRule.of(PortalException.class), progress,
+				(title, index) -> {
+					ServiceContext serviceContext = _newServiceContext(
+						userId, tags);
 
 					if (tempFileEntries.isEmpty()) {
-						final String sourceFileName = title + ".txt";
-						final byte[] content =
-							("Test document: " + title).getBytes(
-								StandardCharsets.UTF_8);
+						byte[] content = ("Test document: " + title).getBytes(
+							StandardCharsets.UTF_8);
 
-						fileEntry = BatchTransaction.run(
-							() -> {
-								ServiceContext serviceContext =
-									_newServiceContext(userId, tags);
-
-								return _dlAppLocalService.addFileEntry(
-									null, userId, groupId, folderId,
-									sourceFileName, ContentTypes.TEXT_PLAIN,
-									title, "", description, "", content, null,
-									null, null, serviceContext);
-							});
-					}
-					else {
-						final FileEntry tf = _getRandomFileEntry(
-							tempFileEntries);
-						final String fileName =
-							title + "." + tf.getExtension();
-
-						fileEntry = BatchTransaction.run(
-							() -> {
-								ServiceContext serviceContext =
-									_newServiceContext(userId, tags);
-
-								return _dlAppLocalService.addFileEntry(
-									null, userId, groupId, folderId, fileName,
-									tf.getMimeType(), fileName, "", description,
-									"", tf.getContentStream(), tf.getSize(),
-									null, null, null, serviceContext);
-							});
+						return _dlAppLocalService.addFileEntry(
+							null, userId, groupId, folderId, title + ".txt",
+							ContentTypes.TEXT_PLAIN, title, "", description, "",
+							content, null, null, null, serviceContext);
 					}
 
-					created.add(fileEntry);
-				}
-				catch (PortalException portalException) {
-					_log.warn(
-						"Document '" + title + "' could not be created: " +
-							portalException.getMessage(),
-						portalException);
+					FileEntry template = _getRandomFileEntry(tempFileEntries);
+					String sourceFileName = title + "." + template.getExtension();
 
-					skipped++;
-				}
-
-				progress.onProgress(i + 1, count);
-			}
+					return _dlAppLocalService.addFileEntry(
+						null, userId, groupId, folderId, sourceFileName,
+						template.getMimeType(), title, "", description, "",
+						template.getContentStream(), template.getSize(), null,
+						null, null, serviceContext);
+				});
 		}
 		finally {
 			_cleanupTempFiles(tempFileEntries);
 		}
-
-		int createdCount = created.size();
-		boolean success = (createdCount == count);
-
-		if (success) {
-			return BatchResult.success(count, created, skipped);
-		}
-
-		String errorMessage;
-
-		if (createdCount == 0) {
-			errorMessage =
-				"No documents were created (all titles may already " +
-					"exist or upload sizes were invalid)";
-		}
-		else if (skipped > 0) {
-			errorMessage =
-				"Only " + createdCount + " of " + count +
-					" documents were created; " + skipped +
-						" skipped because the title already existed.";
-		}
-		else {
-			errorMessage =
-				"Only " + createdCount + " of " + count +
-					" documents were created.";
-		}
-
-		return BatchResult.failure(count, created, skipped, errorMessage);
 	}
 
 	private ServiceContext _newServiceContext(
@@ -187,7 +121,7 @@ public class DocumentCreator {
 		}
 
 		for (String name : fileNames) {
-			if ((name == null) || name.isEmpty()) {
+			if ((name == null) || name.isBlank()) {
 				continue;
 			}
 
@@ -198,10 +132,11 @@ public class DocumentCreator {
 						LDFPortletKeys.DOCUMENT_TEMP_FOLDER_NAME, name));
 			}
 			catch (Exception e) {
-				_log.warn(
-					"Temp file '" + name + "' could not be loaded: " +
-						e.getMessage(),
-					e);
+				String message = "Temp file '" + name + "' could not be loaded";
+
+				_log.warn(message, e);
+
+				throw new IllegalArgumentException(message, e);
 			}
 		}
 

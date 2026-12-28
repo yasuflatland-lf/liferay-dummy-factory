@@ -105,9 +105,9 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 | `organization.create` | organizations | Creates an organization site only when `site` is `true` |
 | `role.create` | roles | |
 | `site.create` | sites | A normal top-level site unless a parent or other site options are passed |
-| `user.create` | users | Unless `fakerEnable` is true, `baseName` (lowercased) must match `^[a-z0-9._-]+$`. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. |
+| `user.create` | users | When Faker is off, the lowercased `baseName` must match `^[a-z0-9._-]+$`. It cannot start with a dot or contain consecutive dots. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. |
 | `blogs.create` | blog entries | needs `groupId > 0` |
-| `document.create` | documents | needs `groupId > 0`; with no `uploadedFiles` it generates placeholder text files (`"Test document: <title>"`) |
+| `document.create` | documents | Requires `groupId > 0`. `uploadedFiles` names files the calling user uploaded to the portlet's temporary folder for the same `groupId`. If any file cannot be loaded, the request fails without creating documents or deleting files. Loaded files are deleted after the batch succeeds or fails, so upload them again before reuse in another step or run. Blank entries are ignored. An empty list generates placeholder text files (`"Test document: <title>"`). |
 | `layout.create` | pages | needs `groupId > 0` |
 | `webContent.create` | web content articles | takes `groupIds`; a scalar `from` reference is accepted and wrapped in a one-element list; the input `count` is per site; returns one item per target site (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites, with `requested = count × groupIds.length` and `count` = total articles |
 | `vocabulary.create` | vocabularies | needs `groupId > 0` |

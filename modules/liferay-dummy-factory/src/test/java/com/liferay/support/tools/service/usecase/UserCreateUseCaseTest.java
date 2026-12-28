@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class UserCreateUseCaseTest {
 
@@ -31,7 +33,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, false), ProgressCallback.NOOP);
@@ -49,7 +51,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -77,7 +79,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -103,7 +105,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(mockPublicLayoutSet, mockPrivateLayoutSet),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -125,7 +127,7 @@ class UserCreateUseCaseTest {
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_layoutSetLocalService(null, null),
-			_stubUserCreator(List.of(mockUser), 1));
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -158,7 +160,8 @@ class UserCreateUseCaseTest {
 				});
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
-			throwingService, _stubUserCreator(List.of(mockUser), 1));
+			throwingService,
+			_stubUserCreator(BatchResult.success(1, List.of(mockUser), 0)));
 
 		BatchResult<UserItemResult> result = useCase.create(
 			1L, 10L, _userBatchSpec(1, true), ProgressCallback.NOOP);
@@ -170,22 +173,34 @@ class UserCreateUseCaseTest {
 		assertNull(item.privateLayoutSetPrototypeUuid());
 	}
 
-	@Test
-	void createPropagatesFailureWhenCreatorFails() throws Throwable {
+	@ParameterizedTest
+	@CsvSource(
+		delimiter = '|',
+		value = {
+			"2|1|Created 1 of 2 users; 1 skipped (last: duplicate screen name).",
+			"3|0|Created 1 of 3 users; 'testuser-2' failed: duplicate email"
+		})
+	void createPreservesSkippedAndStoppedResults(
+			int requested, int skipped, String error)
+		throws Throwable {
+
 		User mockUser = _user("testuser-1@liferay.com", "testuser-1", 101L);
 
 		UserCreateUseCase useCase = new UserCreateUseCase(
 			_neverCalledLayoutSetLocalService(),
-			_failingUserCreator(List.of(mockUser), 2, "Only 1 of 2 users created"));
+			_stubUserCreator(
+				BatchResult.failure(requested, List.of(mockUser), skipped, error)));
 
 		BatchResult<UserItemResult> result = useCase.create(
-			1L, 10L, _userBatchSpec(2, false), ProgressCallback.NOOP);
+			1L, 10L, _userBatchSpec(requested, false), ProgressCallback.NOOP);
 
 		assertFalse(result.success());
-		assertEquals(2, result.requested());
-		assertEquals(1, result.skipped());
-		assertEquals("Only 1 of 2 users created", result.error());
+		assertEquals(requested, result.requested());
+		assertEquals(1, result.count());
+		assertEquals(skipped, result.skipped());
+		assertEquals(error, result.error());
 		assertEquals(1, result.items().size());
+		assertEquals(101L, result.items().get(0).userId());
 	}
 
 	private static User _user(
@@ -266,7 +281,7 @@ class UserCreateUseCaseTest {
 	}
 
 	private static UserCreator _stubUserCreator(
-		List<User> users, int requested) {
+		BatchResult<User> result) {
 
 		return new UserCreator() {
 
@@ -275,24 +290,7 @@ class UserCreateUseCaseTest {
 				long creatorUserId, long companyId, UserBatchSpec spec,
 				ProgressCallback progress) {
 
-				return BatchResult.success(requested, users, 0);
-			}
-
-		};
-	}
-
-	private static UserCreator _failingUserCreator(
-		List<User> users, int requested, String error) {
-
-		return new UserCreator() {
-
-			@Override
-			public BatchResult<User> create(
-				long creatorUserId, long companyId, UserBatchSpec spec,
-				ProgressCallback progress) {
-
-				return BatchResult.failure(
-					requested, users, requested - users.size(), error);
+				return result;
 			}
 
 		};

@@ -1,5 +1,13 @@
 apply plugin: 'jacoco'
 
+configurations {
+	// Unit tests stub the bundled Faker.
+	testImplementation.extendsFrom compileInclude
+
+	// DocumentCreatorTest compiles against log4j-core.
+	testCompileClasspath.extendsFrom testRuntimeOnly
+}
+
 dependencies {
 	compileOnly group: "com.liferay.portal", name: "release.dxp.api"
 

@@ -249,7 +249,9 @@ final class WorkflowFunctionDescriptors {
 						"Document description.", ""),
 					parameter(
 						"uploadedFiles", "string[]", false,
-						"Template file paths.", List.of())),
+						"Names of files uploaded to the portlet's " +
+							"temporary folder.",
+						List.of())),
 				"WorkflowStepResult"));
 	}
 

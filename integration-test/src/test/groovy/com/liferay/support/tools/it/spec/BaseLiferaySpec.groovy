@@ -414,6 +414,29 @@ abstract class BaseLiferaySpec extends Specification {
 		return "Basic ${credentials.bytes.encodeBase64().toString()}"
 	}
 
+	protected static void cleanupAll(List<Long> ids, Closure delete, Closure... closeActions) {
+		List<Throwable> failures = []
+		def attempt = { Closure action ->
+			try {
+				action.call()
+			}
+			catch (Throwable failure) {
+				failures << failure
+			}
+		}
+
+		ids.each { id -> attempt { delete.call(id) } }
+		closeActions.each { attempt(it) }
+
+		if (failures) {
+			def error = new IllegalStateException("${failures.size()} cleanup actions failed")
+
+			failures.each { error.addSuppressed(it) }
+
+			throw error
+		}
+	}
+
 	def cleanupSpec() {
 		try {
 			dumpJacocoCoverage(this.class.simpleName)

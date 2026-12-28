@@ -1,8 +1,6 @@
 package com.liferay.support.tools.service;
 
 import com.liferay.portal.kernel.exception.UserScreenNameException;
-import com.liferay.portal.kernel.log.Log;
-import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Organization;
 import com.liferay.portal.kernel.model.User;
@@ -18,9 +16,9 @@ import com.liferay.support.tools.utils.CommonUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.utils.ScreenNameSanitizer;
 
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
 
 import net.datafaker.Faker;
 
@@ -72,29 +70,10 @@ public class UserCreator {
 		}
 
 		BatchSpec batchSpec = spec.batch();
-		int count = batchSpec.count();
 		String baseName = batchSpec.baseName();
 
-		EmailDomain emailDomain = spec.emailDomain();
-		String password = spec.password();
-		boolean male = spec.male();
-		String jobTitle = spec.jobTitle();
-		long[] organizationIds = spec.organizationIds();
-		long[] roleIds = spec.roleIds();
-		long[] userGroupIds = spec.userGroupIds();
-		long[] siteRoleIds = spec.siteRoleIds();
-		long[] orgRoleIds = spec.orgRoleIds();
-		boolean fakerEnable = spec.fakerEnable();
-		String locale = spec.locale();
-		boolean generatePersonalSiteLayouts =
-			spec.generatePersonalSiteLayouts();
-		long publicLayoutSetPrototypeId = spec.publicLayoutSetPrototypeId();
-		long privateLayoutSetPrototypeId =
-			spec.privateLayoutSetPrototypeId();
-		long[] groupIds = spec.groupIds();
-
-		if (!fakerEnable) {
-			String normalizedBaseName = baseName.toLowerCase();
+		if (!spec.fakerEnable()) {
+			String normalizedBaseName = baseName.toLowerCase(Locale.ROOT);
 
 			if (!normalizedBaseName.matches("^[a-z0-9._-]+$")) {
 				throw new IllegalArgumentException(
@@ -102,185 +81,121 @@ public class UserCreator {
 						"': must contain only lowercase letters, digits, " +
 							"'.', '_', or '-'");
 			}
-		}
 
-		final Faker faker = fakerEnable ?
-			_commonUtil.createFaker(locale) : null;
-
-		List<User> created = new ArrayList<>(count);
-		int skippedDuplicates = 0;
-
-		for (int i = 0; i < count; i++) {
-			final int idx = i;
-
-			final String firstName;
-			final String lastName;
-			final String screenName;
-
-			if (fakerEnable) {
-				firstName = faker.name().firstName();
-				lastName = faker.name().lastName();
-				screenName = ScreenNameSanitizer.sanitize(
-					(firstName + "." + lastName + (idx + 1)).toLowerCase());
-			}
-			else {
-				firstName = baseName;
-				lastName = String.valueOf(idx + 1);
-				screenName = NamingPolicy.IDENTIFIER.resolve(
-					baseName.toLowerCase(), idx);
+			if (baseName.startsWith(".") || baseName.contains("..")) {
+				throw new IllegalArgumentException(
+					"Invalid baseName '" + baseName +
+						"': must not start with a dot or contain consecutive dots");
 			}
 
-			final String emailAddress = emailDomain.toEmailAddress(screenName);
-
-			final ServiceContext serviceContext = new ServiceContext();
-
-			serviceContext.setCompanyId(companyId);
-			serviceContext.setUserId(creatorUserId);
-
-			User user;
-
-			try {
-				user = BatchTransaction.run(
-					() -> {
-						User u = _userLocalService.addUserWithWorkflow(
-							creatorUserId, companyId, false, password,
-							password, false, screenName, emailAddress,
-							LocaleUtil.getDefault(), firstName, "",
-							lastName, 0L, 0L, male,
-							Calendar.JANUARY, 1, 1970, jobTitle, UserConstants.TYPE_REGULAR,
-							new long[0], organizationIds, roleIds,
-							userGroupIds, false, serviceContext);
-
-						if ((organizationIds.length > 0) &&
-							((siteRoleIds.length > 0) ||
-								(orgRoleIds.length > 0))) {
-
-							for (long orgId : organizationIds) {
-								Organization org =
-									_organizationLocalService.
-										getOrganization(orgId);
-
-								Group group = org.getGroup();
-								long groupId = org.getGroupId();
-
-								if ((siteRoleIds.length > 0) &&
-									(group != null) && group.isSite() &&
-									(groupId > 0)) {
-
-									_userGroupRoleLocalService.
-										addUserGroupRoles(
-											u.getUserId(), groupId,
-											siteRoleIds);
-								}
-
-								if ((orgRoleIds.length > 0) &&
-									(groupId > 0)) {
-
-									_userGroupRoleLocalService.
-										addUserGroupRoles(
-											u.getUserId(), groupId,
-											orgRoleIds);
-								}
-							}
-						}
-
-						if ((groupIds != null) && (groupIds.length > 0)) {
-							for (long groupId : groupIds) {
-								_groupLocalService.addUserGroup(
-									u.getUserId(), groupId);
-							}
-						}
-
-						if ((siteRoleIds.length > 0) &&
-							(groupIds != null) && (groupIds.length > 0)) {
-
-							for (long groupId : groupIds) {
-								Group group =
-									_groupLocalService.fetchGroup(groupId);
-
-								if ((group != null) && group.isSite()) {
-									_userGroupRoleLocalService.
-										addUserGroupRoles(
-											u.getUserId(), groupId,
-											siteRoleIds);
-								}
-							}
-						}
-
-						if (generatePersonalSiteLayouts) {
-							_userLayoutInitializer.init(u);
-							_layoutSetPrototypeLinker.linkUserPersonalSite(
-								u, publicLayoutSetPrototypeId,
-								privateLayoutSetPrototypeId);
-						}
-
-						return u;
-					});
-			}
-			catch (UserScreenNameException.MustNotBeDuplicate e) {
-				_log.warn(
-					"User '" + screenName + "' already exists, skipping",
-					e);
-
-				skippedDuplicates++;
-
-				progress.onProgress(i + 1, count);
-
-				continue;
-			}
-			catch (UserScreenNameException e) {
-				throw new Exception(
-					"Invalid screen name '" + screenName + "' (" +
-						e.getClass().getSimpleName() + "): " +
-							e.getMessage(),
-					e);
-			}
-			catch (Exception e) {
-				throw new Exception(
-					"Failed to create user '" + screenName + "' (" +
-						(idx + 1) + " of " + count + "): " +
-							e.getMessage(),
-					e);
-			}
-
-			created.add(user);
-
-			progress.onProgress(i + 1, count);
+			batchSpec = new BatchSpec(batchSpec.count(), normalizedBaseName);
 		}
 
-		int createdCount = created.size();
-		boolean success = (createdCount == count);
+		Faker faker = spec.fakerEnable() ?
+			_commonUtil.createFaker(spec.locale()) : null;
+		UserTransaction transaction = new UserTransaction();
 
-		if (success) {
-			return BatchResult.success(count, created, skippedDuplicates);
-		}
+		return BatchRunner.run(
+			batchSpec, NamingPolicy.IDENTIFIER, "users",
+			BatchRunner.SkipRule.of(UserScreenNameException.MustNotBeDuplicate.class),
+			progress,
+			(name, index) -> {
+				if (!spec.fakerEnable()) {
+					return _addUser(
+						creatorUserId, companyId, spec, name, baseName,
+						String.valueOf(index + 1));
+				}
 
-		String errorMessage;
+				String firstName = faker.name().firstName();
+				String lastName = faker.name().lastName();
+				String screenName = ScreenNameSanitizer.sanitize(
+					(firstName + "." + lastName + (index + 1)).toLowerCase(
+						Locale.ROOT));
 
-		if (createdCount == 0) {
-			errorMessage =
-				"No users were created (all screen names may already " +
-					"exist)";
-		}
-		else if (skippedDuplicates > 0) {
-			errorMessage =
-				"Only " + createdCount + " of " + count +
-					" users were created; " + skippedDuplicates +
-						" skipped because the screen name already " +
-							"existed.";
-		}
-		else {
-			errorMessage =
-				"Only " + createdCount + " of " + count +
-					" users were created.";
-		}
+				transaction._screenName = screenName;
 
-		return BatchResult.failure(
-			count, created, skippedDuplicates, errorMessage);
+				return _addUser(
+					creatorUserId, companyId, spec, screenName, firstName,
+					lastName);
+			},
+			transaction);
 	}
 
-	private static final Log _log = LogFactoryUtil.getLog(
-		UserCreator.class);
+	private void _addMembershipsAndRoles(User user, UserBatchSpec spec)
+		throws Exception {
+
+		long[] siteRoleIds = spec.siteRoleIds();
+		long[] orgRoleIds = spec.orgRoleIds();
+
+		if ((siteRoleIds.length > 0) || (orgRoleIds.length > 0)) {
+			for (long orgId : spec.organizationIds()) {
+				Organization org = _organizationLocalService.getOrganization(
+					orgId);
+
+				Group group = org.getGroup();
+				long groupId = org.getGroupId();
+
+				if ((siteRoleIds.length > 0) && (group != null) &&
+					group.isSite() && (groupId > 0)) {
+
+					_userGroupRoleLocalService.addUserGroupRoles(
+						user.getUserId(), groupId, siteRoleIds);
+				}
+
+				if ((orgRoleIds.length > 0) && (groupId > 0)) {
+					_userGroupRoleLocalService.addUserGroupRoles(
+						user.getUserId(), groupId, orgRoleIds);
+				}
+			}
+		}
+
+		for (long groupId : spec.groupIds()) {
+			_groupLocalService.addUserGroup(user.getUserId(), groupId);
+		}
+
+		if (siteRoleIds.length > 0) {
+			for (long groupId : spec.groupIds()) {
+				Group group = _groupLocalService.fetchGroup(groupId);
+
+				if ((group != null) && group.isSite()) {
+					_userGroupRoleLocalService.addUserGroupRoles(
+						user.getUserId(), groupId, siteRoleIds);
+				}
+			}
+		}
+	}
+
+	private User _addUser(
+			long creatorUserId, long companyId, UserBatchSpec spec,
+			String screenName, String firstName, String lastName)
+		throws Exception {
+
+		String emailAddress = spec.emailDomain().toEmailAddress(screenName);
+
+		ServiceContext serviceContext = new ServiceContext();
+
+		serviceContext.setCompanyId(companyId);
+		serviceContext.setUserId(creatorUserId);
+
+		User user = _userLocalService.addUserWithWorkflow(
+			creatorUserId, companyId, false, spec.password(), spec.password(),
+			false, screenName, emailAddress, LocaleUtil.getDefault(), firstName,
+			"", lastName, 0L, 0L, spec.male(), Calendar.JANUARY, 1, 1970,
+			spec.jobTitle(), UserConstants.TYPE_REGULAR, new long[0],
+			spec.organizationIds(), spec.roleIds(), spec.userGroupIds(), false,
+			serviceContext);
+
+		_addMembershipsAndRoles(user, spec);
+
+		if (spec.generatePersonalSiteLayouts()) {
+			_userLayoutInitializer.init(user);
+			_layoutSetPrototypeLinker.linkUserPersonalSite(
+				user, spec.publicLayoutSetPrototypeId(),
+				spec.privateLayoutSetPrototypeId());
+		}
+
+		return user;
+	}
 
 	@Reference
 	private CommonUtil _commonUtil;
@@ -305,5 +220,33 @@ public class UserCreator {
 
 	@Reference
 	private UserLocalService _userLocalService;
+
+	// Commit can fail after the factory returns.
+	private static class UserTransaction
+		implements BatchRunner.TransactionBoundary {
+
+		@Override
+		public <T> T run(Callable<T> callable) throws Throwable {
+			_screenName = null;
+
+			try {
+				return BatchTransaction.run(callable);
+			}
+			catch (UserScreenNameException.MustNotBeDuplicate e) {
+				throw e;
+			}
+			catch (Exception e) {
+				if (_screenName == null) {
+					throw e;
+				}
+
+				throw new Exception(
+					"generated screen name '" + _screenName + "': " + e, e);
+			}
+		}
+
+		private String _screenName;
+
+	}
 
 }
