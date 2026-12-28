@@ -78,7 +78,7 @@ The runner resolves each name with `NamingPolicy` and calls the Creator's factor
 
 `RoleCreator` skips only `DuplicateRoleException`. `OrganizationCreator` skips only `DuplicateOrganizationException`. Invalid names (`RoleNameException`, `OrganizationNameException`) stop those two batches. `SiteCreator` skips `DuplicateGroupException` and `GroupKeyException`. `LayoutCreator` skips `LayoutFriendlyURLException` and `LayoutNameException`. `BlogsCreator` skips any `Exception`. All other Creators on `BatchRunner` use `SkipRule.NONE`.
 
-- `BatchTransaction` (in `utils`) owns the transaction configuration (`Propagation.REQUIRED`, rollback on `Exception`). Creators never declare their own `TransactionConfig` or call `TransactionInvokerUtil` directly, so cross-cutting changes happen in one place.
+- `BatchTransaction` (in `utils`) owns the transaction configuration (`Propagation.REQUIRED`, rollback on `Exception`). If a transaction lifecycle listener throws an exception after commit, `BatchTransaction` logs it at ERROR and keeps the entity in the result. Creators never declare their own `TransactionConfig` or call `TransactionInvokerUtil` directly, so cross-cutting changes happen in one place.
 - One transaction per entity means a failure in the middle of a batch does not roll back the entities already created.
 - `create(...)` declares `throws Throwable` because `BatchTransaction.run` does; resource commands catch `Throwable`. Rationale and trade-offs: [ADR-0001 §7](../adr/0001-integration-test-architecture.md#7-creator-services-declare-throws-throwable).
 
