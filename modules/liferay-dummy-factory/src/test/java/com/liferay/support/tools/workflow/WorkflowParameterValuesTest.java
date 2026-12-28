@@ -1,5 +1,6 @@
 package com.liferay.support.tools.workflow;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -82,6 +83,20 @@ class WorkflowParameterValuesTest {
 		WorkflowParameterValues values = _values("groupIds", raw);
 
 		_assertResult(expected, () -> values.requirePositiveLongArray("groupIds"));
+	}
+
+	@ParameterizedTest
+	@MethodSource("_invalidPositiveLongArrayCases")
+	void positiveLongArrayReadersRejectInvalidValues(
+		Object raw, String message) {
+
+		WorkflowParameterValues values = _values("groupIds", raw);
+
+		assertAll(
+			() -> _assertRejected(
+				message, () -> values.optionalPositiveLongArray("groupIds")),
+			() -> _assertRejected(
+				message, () -> values.requirePositiveLongArray("groupIds")));
 	}
 
 	@ParameterizedTest
@@ -341,6 +356,35 @@ class WorkflowParameterValuesTest {
 			arguments(-1, positive));
 	}
 
+	private static Stream<Arguments> _invalidPositiveLongArrayCases() {
+		String invalid = "groupIds must be a positive long";
+		String positive = "groupIds must be positive";
+		String integer = "groupIds must be an integer";
+
+		return Stream.of(
+			arguments(Arrays.asList(1, null), positive),
+			arguments(List.of(1, " "), positive),
+			arguments(List.of(1, ""), positive),
+			arguments(List.of(1, 0), positive),
+			arguments(List.of(1, -1), positive),
+			arguments(List.of(1, "0"), positive),
+			arguments(List.of(1, "-1"), positive),
+			arguments(List.of(1, "abc"), invalid),
+			arguments(List.of(1, true), invalid),
+			arguments(List.of("1, 2"), invalid),
+			arguments(List.of("1,,2"), invalid),
+			arguments(List.of(" , "), invalid),
+			arguments(List.of(1, 20123.9), integer),
+			arguments(List.of(1, _OVERFLOW), integer),
+			arguments(new Object[] {1, null}, positive),
+			arguments(new String[] {"1", " "}, positive),
+			arguments(new String[] {"1, 2"}, invalid),
+			arguments(0, positive),
+			arguments("abc", invalid),
+			arguments("1,abc", invalid),
+			arguments("1,0", positive));
+	}
+
 	private static Stream<Arguments> _optionalPositiveLongArrayCases() {
 		_Rejection invalid = new _Rejection("groupIds must be a positive long");
 		_Rejection positive = new _Rejection("groupIds must be positive");
@@ -379,24 +423,26 @@ class WorkflowParameterValuesTest {
 			arguments(-1, positive),
 			arguments(List.of(1, 20123.9), integer),
 			arguments(List.of(1, _OVERFLOW), integer),
-			arguments(Arrays.asList(1, null), new long[] {1L}),
-			arguments(List.of(1, " "), new long[] {1L}),
+			arguments(Arrays.asList(1, null), positive),
+			arguments(List.of(1, " "), positive),
 			arguments(List.of(1, "abc"), invalid),
+			arguments("1,2", new long[] {1L, 2L}),
 			arguments("1, 2", new long[] {1L, 2L}),
 			arguments("1,,2", new long[] {1L, 2L}),
 			arguments(",", new long[0]),
-			arguments(List.of("1, 2"), new long[] {1L, 2L}),
-			arguments(List.of("1,,2"), new long[] {1L, 2L}),
-			arguments(List.of(" , "), new long[0]),
+			arguments(List.of("1, 2"), invalid),
+			arguments(List.of("1,,2"), invalid),
+			arguments(List.of(" , "), invalid),
 			arguments(new long[] {1L, 2L}, new long[] {1L, 2L}),
+			arguments(new long[0], new long[0]),
 			arguments(List.of(), new long[0]),
 			arguments(List.of(1, 0), positive));
 	}
 
 	private static Stream<Arguments> _requirePositiveLongArrayCases() {
-		_Rejection invalid = new _Rejection("groupIds must be a long");
+		_Rejection invalid = new _Rejection("groupIds must be a positive long");
 		_Rejection integer = new _Rejection("groupIds must be an integer");
-		_Rejection positive = new _Rejection("groupIds entries must be positive");
+		_Rejection positive = new _Rejection("groupIds must be positive");
 		_Rejection required = new _Rejection("groupIds is required");
 
 		return Stream.of(
@@ -404,8 +450,8 @@ class WorkflowParameterValuesTest {
 			arguments("true", invalid),
 			arguments("TRUE", invalid),
 			arguments(" true ", invalid),
-			arguments("", invalid),
-			arguments("   ", invalid),
+			arguments("", required),
+			arguments("   ", required),
 			arguments(null, required),
 			arguments(1, new long[] {1L}),
 			arguments(1.0, new long[] {1L}),
@@ -432,16 +478,18 @@ class WorkflowParameterValuesTest {
 			arguments(-1, positive),
 			arguments(List.of(1, 20123.9), integer),
 			arguments(List.of(1, _OVERFLOW), integer),
-			arguments(Arrays.asList(1, null), invalid),
-			arguments(List.of(1, " "), invalid),
+			arguments(Arrays.asList(1, null), positive),
+			arguments(List.of(1, " "), positive),
 			arguments(List.of(1, "abc"), invalid),
+			arguments("1,2", new long[] {1L, 2L}),
 			arguments("1, 2", new long[] {1L, 2L}),
 			arguments("1,,2", new long[] {1L, 2L}),
 			arguments(",", required),
-			arguments(List.of("1, 2"), new long[] {1L, 2L}),
-			arguments(List.of("1,,2"), new long[] {1L, 2L}),
-			arguments(List.of(" , "), required),
+			arguments(List.of("1, 2"), invalid),
+			arguments(List.of("1,,2"), invalid),
+			arguments(List.of(" , "), invalid),
 			arguments(new long[] {1L, 2L}, new long[] {1L, 2L}),
+			arguments(new long[0], required),
 			arguments(List.of(), required),
 			arguments(List.of(1, 0), positive));
 	}

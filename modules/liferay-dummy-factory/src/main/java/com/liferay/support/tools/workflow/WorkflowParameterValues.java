@@ -103,16 +103,11 @@ public class WorkflowParameterValues {
 	public long[] optionalPositiveLongArray(String name) {
 		Object value = _parameters.get(name);
 
-		if (value == null) {
+		if (_isNullOrBlank(value)) {
 			return new long[0];
 		}
 
-		return _flattenValues(value).stream(
-		).filter(
-			rawValue -> !_isNullOrBlank(rawValue)
-		).flatMap(
-			this::_splitCommas
-		).mapToLong(
+		return _arrayValues(value).mapToLong(
 			rawValue -> _positiveLong(name, rawValue)
 		).toArray();
 	}
@@ -170,28 +165,10 @@ public class WorkflowParameterValues {
 	}
 
 	public long[] requirePositiveLongArray(String name) {
-		Object value = get(name);
-
-		if (value == null) {
-			throw new IllegalArgumentException(name + " is required");
-		}
-
-		long[] values = _flattenValues(value).stream(
-		).flatMap(
-			this::_splitCommas
-		).mapToLong(
-			rawValue -> _readLong(name, rawValue, "a long")
-		).toArray();
+		long[] values = optionalPositiveLongArray(name);
 
 		if (values.length == 0) {
 			throw new IllegalArgumentException(name + " is required");
-		}
-
-		for (long longValue : values) {
-			if (longValue <= 0) {
-				throw new IllegalArgumentException(
-					name + " entries must be positive");
-			}
 		}
 
 		return values;
