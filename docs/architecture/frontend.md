@@ -44,11 +44,13 @@ Consequences: no content-hashed filenames, no watch mode / HMR (rebuild the JAR 
 
 | Property | Kind | Behaviour | Example |
 |---|---|---|---|
-| `dependsOn: {field, paramName}` | data | The field depends on the parent's value. For fields with a data source, `DynamicSelect` waits for that value and sends it to `/ldf/data` as a parameter. | categories filtered by the selected site |
+| `dependsOn: {field, paramName}` | data | `DynamicSelect` sends no request until the parent has a value. It then fetches options from `/ldf/data` with that value as a parameter. | categories filtered by the selected site |
 | `visibleWhen: {field, value}` | existence | Field is removed from the DOM unless the control matches | structure id only when `createContentsType === '2'` |
 | `disabledWhen: {field, value}` | interactivity | Field stays but is disabled when the control matches | `fakerEnable` and `body` disable each other |
 
 Do not combine `visibleWhen` and `disabledWhen` on the same trigger: if a field is meaningless in a state, hide it; if it is meaningful but locked, disable it.
+
+A field without a data source can also declare `dependsOn` when its value depends on the parent. Example: document uploads belong to the selected site.
 
 Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.target.checked))`, so `formData.fakerEnable` is `'true'`/`'false'`. `isFieldDisabled` compares with `String(...)` on both sides, so configs may write `value: true`; any new comparator must survive the same round-trip.
 

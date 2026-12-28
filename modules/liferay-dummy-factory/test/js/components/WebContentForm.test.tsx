@@ -65,6 +65,15 @@ function expectRequiredError(testId: string) {
 		.toBe(text);
 }
 
+function expectSubmitted(data: Record<string, unknown>) {
+	expect(postResource).toHaveBeenCalledTimes(1);
+
+	const [url, body] = vi.mocked(postResource).mock.calls[0]!;
+
+	expect(url).toBe('/o/wcm');
+	expect(body).toEqual(expect.objectContaining(data));
+}
+
 describe('Web Content form submission', () => {
 	beforeEach(() => {
 		vi.mocked(useProgress).mockReturnValue({
@@ -107,15 +116,12 @@ describe('Web Content form submission', () => {
 		change('wcm-ddm-template-id-select', '30');
 		await run();
 
-		expect(postResource).toHaveBeenCalledWith(
-			'/o/wcm',
-			expect.objectContaining({
-				createContentsType: '2',
-				ddmStructureId: '20',
-				ddmTemplateId: '30',
-				groupIds: [10],
-			})
-		);
+		expectSubmitted({
+			createContentsType: '2',
+			ddmStructureId: '20',
+			ddmTemplateId: '30',
+			groupIds: [10],
+		});
 	});
 
 	it.each(['0', '1'])(
@@ -124,13 +130,10 @@ describe('Web Content form submission', () => {
 			await renderForm(mode);
 			await run();
 
-			expect(postResource).toHaveBeenCalledWith(
-				'/o/wcm',
-				expect.objectContaining({
-					createContentsType: mode,
-					groupIds: [10],
-				})
-			);
+			expectSubmitted({
+				createContentsType: mode,
+				groupIds: [10],
+			});
 		}
 	);
 });
