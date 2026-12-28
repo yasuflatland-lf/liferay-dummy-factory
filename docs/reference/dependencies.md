@@ -20,7 +20,7 @@ Java levels: the bundle compiles for Java 17 (`modules/liferay-dummy-factory/bui
 
 ## Package manager
 
-Yarn only. Use Yarn classic for installs to preserve the format of `yarn.lock`, even if a newer Yarn is on PATH. `package-lock.json` is git-ignored and must never be committed. Never hand-edit `yarn.lock`: resolve a conflict by taking one side wholesale, then run `yarn install` and the tests.
+Yarn only. Use Yarn classic to install dependencies and run package scripts, even if a newer Yarn is on PATH. `yarn.lock` uses the classic format. A newer Yarn stops every script before it starts with the error `This package doesn't seem to be present in your lockfile`. The message suggests running `yarn install`. Do not run that command with the newer Yarn. `package-lock.json` is git-ignored and must never be committed. Never hand-edit `yarn.lock`: resolve a conflict by taking one side wholesale, then run `yarn install` and the tests.
 
 ## Renovate guard-rails
 
@@ -58,7 +58,7 @@ TypeScript 6 rejects `moduleResolution: "node"` and `baseUrl`; `tsconfig.json` u
 
 ### Formatter
 
-Prettier and `@liferay/prettier-plugin` are pinned exactly in the module's `package.json`. Keep the CLI's Prettier pin equal to the plugin's exact dependency so they share one copy. After changing either pin, run `yarn checkFormat`; a mismatch fails every file with `Cannot read properties of undefined (reading 'comments')`. The module's `.prettierrc.js` mirrors liferay-portal's [modules/.prettierrc.js](https://github.com/liferay/liferay-portal/blob/master/modules/.prettierrc.js), with a two-space override for `package.json`. The plugin adds Liferay's comment spacing and block-statement newline rules; `.prettierignore` excludes build output, dependencies, coverage, generated files and non-frontend languages. Formatting commands and scope are in the [development guide](../guides/development.md#format).
+Prettier and `@liferay/prettier-plugin` are pinned exactly in the module's `package.json`. Keep the CLI's Prettier pin equal to the plugin's exact dependency so they share one copy. After changing either pin, run `yarn checkFormat` with [Yarn classic](#package-manager). A mismatch fails every file with `Cannot read properties of undefined (reading 'comments')`. The module's `.prettierrc.js` mirrors liferay-portal's [modules/.prettierrc.js](https://github.com/liferay/liferay-portal/blob/master/modules/.prettierrc.js), with a two-space override for `package.json`. The plugin adds Liferay's comment spacing and block-statement newline rules; `.prettierignore` excludes build output, dependencies, coverage, generated files and non-frontend languages. Formatting commands and scope are in the [development guide](../guides/development.md#format).
 
 ## Upgrading the Liferay target
 
