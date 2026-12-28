@@ -695,114 +695,125 @@ public class WorkflowResource {
 		}
 
 		for (int i = 0; i < workflowRequestDto.steps().size(); i++) {
-			WorkflowStepDto workflowStepDto = workflowRequestDto.steps().get(i);
-
-			if (workflowStepDto == null) {
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_REQUIRED", "/steps/" + i,
-						"A workflow step is required."));
-
-				continue;
-			}
-
-			if ((workflowStepDto.id() == null) || workflowStepDto.id().isBlank()) {
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_ID_REQUIRED", "/steps/" + i + "/id",
-						"Step id is required."));
-			}
-			else if (!WorkflowStepDefinition.STEP_ID_PATTERN.matcher(
-						workflowStepDto.id()
-					).matches()) {
-
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_ID_INVALID", "/steps/" + i + "/id",
-						"Step id must contain only letters, digits, hyphens, or underscores."));
-			}
-
-			if ((workflowStepDto.operation() == null) ||
-				workflowStepDto.operation().isBlank()) {
-
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_OPERATION_REQUIRED", "/steps/" + i + "/operation",
-						"Step operation is required."));
-			}
-
-			if ((workflowStepDto.idempotencyKey() == null) ||
-				workflowStepDto.idempotencyKey().isBlank()) {
-
-				errors.add(
-					new WorkflowValidationErrorDto(
-						"STEP_IDEMPOTENCY_KEY_REQUIRED",
-						"/steps/" + i + "/idempotencyKey",
-						"Step idempotencyKey is required."));
-			}
-
-			if (workflowStepDto.params() == null) {
-				continue;
-			}
-
-			for (int j = 0; j < workflowStepDto.params().size(); j++) {
-				WorkflowParameterDto workflowParameterDto =
-					workflowStepDto.params().get(j);
-				String parameterPath = "/steps/" + i + "/params/" + j;
-
-				if (workflowParameterDto == null) {
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_REQUIRED", parameterPath,
-							"A workflow parameter is required."));
-
-					continue;
-				}
-
-				if ((workflowParameterDto.name() == null) ||
-					workflowParameterDto.name().isBlank()) {
-
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_NAME_REQUIRED", parameterPath + "/name",
-							"Parameter name is required."));
-				}
-
-				String from = workflowParameterDto.from();
-
-				if (from == null) {
-					continue;
-				}
-
-				if (workflowParameterDto.value() != null) {
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_VALUE_AND_FROM", parameterPath,
-							"A parameter must have either value or from, not both."));
-				}
-
-				if (from.isBlank()) {
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
-							"from must not be blank."));
-
-					continue;
-				}
-
-				try {
-					_workflowReferenceParser.parse(from);
-				}
-				catch (IllegalArgumentException illegalArgumentException) {
-					errors.add(
-						new WorkflowValidationErrorDto(
-							"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
-							illegalArgumentException.getMessage()));
-				}
-			}
+			_validateStep(
+				workflowRequestDto.steps().get(i), "/steps/" + i, errors);
 		}
 
 		return List.copyOf(errors);
+	}
+
+	private void _validateStep(
+		WorkflowStepDto workflowStepDto, String stepPath,
+		List<WorkflowValidationErrorDto> errors) {
+
+		if (workflowStepDto == null) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_REQUIRED", stepPath,
+					"A workflow step is required."));
+
+			return;
+		}
+
+		if ((workflowStepDto.id() == null) || workflowStepDto.id().isBlank()) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_ID_REQUIRED", stepPath + "/id",
+					"Step id is required."));
+		}
+		else if (!WorkflowStepDefinition.STEP_ID_PATTERN.matcher(
+					workflowStepDto.id()
+				).matches()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_ID_INVALID", stepPath + "/id",
+					"Step id must contain only letters, digits, hyphens, or underscores."));
+		}
+
+		if ((workflowStepDto.operation() == null) ||
+			workflowStepDto.operation().isBlank()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_OPERATION_REQUIRED", stepPath + "/operation",
+					"Step operation is required."));
+		}
+
+		if ((workflowStepDto.idempotencyKey() == null) ||
+			workflowStepDto.idempotencyKey().isBlank()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_IDEMPOTENCY_KEY_REQUIRED",
+					stepPath + "/idempotencyKey",
+					"Step idempotencyKey is required."));
+		}
+
+		if (workflowStepDto.params() == null) {
+			return;
+		}
+
+		for (int j = 0; j < workflowStepDto.params().size(); j++) {
+			_validateParameter(
+				workflowStepDto.params().get(j), stepPath + "/params/" + j,
+				errors);
+		}
+	}
+
+	private void _validateParameter(
+		WorkflowParameterDto workflowParameterDto, String parameterPath,
+		List<WorkflowValidationErrorDto> errors) {
+
+		if (workflowParameterDto == null) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_REQUIRED", parameterPath,
+					"A workflow parameter is required."));
+
+			return;
+		}
+
+		if ((workflowParameterDto.name() == null) ||
+			workflowParameterDto.name().isBlank()) {
+
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_NAME_REQUIRED", parameterPath + "/name",
+					"Parameter name is required."));
+		}
+
+		String from = workflowParameterDto.from();
+
+		if (from == null) {
+			return;
+		}
+
+		if (workflowParameterDto.value() != null) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_VALUE_AND_FROM", parameterPath,
+					"A parameter must have either value or from, not both."));
+		}
+
+		if (from.isBlank()) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
+					"from must not be blank."));
+
+			return;
+		}
+
+		try {
+			_workflowReferenceParser.parse(from);
+		}
+		catch (IllegalArgumentException illegalArgumentException) {
+			errors.add(
+				new WorkflowValidationErrorDto(
+					"STEP_PARAMETER_FROM_INVALID", parameterPath + "/from",
+					illegalArgumentException.getMessage()));
+		}
 	}
 
 	private WorkflowErrorPolicy _onErrorPolicy(WorkflowOnErrorDto workflowOnErrorDto) {
