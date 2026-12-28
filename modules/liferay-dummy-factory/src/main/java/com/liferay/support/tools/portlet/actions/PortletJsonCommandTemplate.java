@@ -35,7 +35,9 @@ class PortletJsonCommandTemplate {
 		boolean progressStarted = false;
 
 		try {
-			progressManager.start(resourceRequest);
+			progressManager.start(
+				resourceRequest,
+				ResourceCommandUtil.getProgressId(resourceRequest, portal));
 			progressStarted = true;
 
 			JSONObject data = JSONFactoryUtil.createJSONObject(dataString);

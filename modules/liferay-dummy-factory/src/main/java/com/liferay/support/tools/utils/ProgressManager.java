@@ -1,6 +1,5 @@
 package com.liferay.support.tools.utils;
 
-import com.liferay.portal.kernel.util.ParamUtil;
 import com.liferay.portal.kernel.util.ProgressTracker;
 import com.liferay.portal.kernel.util.ProgressTrackerThreadLocal;
 import com.liferay.support.tools.constants.LDFPortletKeys;
@@ -9,14 +8,22 @@ import jakarta.portlet.PortletRequest;
 
 public class ProgressManager {
 
-	public void start(PortletRequest request) {
+	public static String resolveProgressId(String progressId) {
+		if ((progressId == null) || progressId.isEmpty()) {
+			return LDFPortletKeys.COMMON_PROGRESS_ID;
+		}
+
+		if (!progressId.matches(_PROGRESS_ID_REGEX)) {
+			throw new IllegalArgumentException(
+				LDFPortletKeys.PROGRESS_ID + " must match " + _PROGRESS_ID_REGEX);
+		}
+
+		return progressId;
+	}
+
+	public void start(PortletRequest request, String progressId) {
 		_request = request;
-
-		String commonProgressId = ParamUtil.getString(
-			request, LDFPortletKeys.COMMON_PROGRESS_ID,
-			LDFPortletKeys.COMMON_PROGRESS_ID);
-
-		_progressTracker = new ProgressTracker(commonProgressId);
+		_progressTracker = new ProgressTracker(progressId);
 		ProgressTrackerThreadLocal.setProgressTracker(_progressTracker);
 		_progressTracker.start(request);
 	}
@@ -50,6 +57,8 @@ public class ProgressManager {
 			_progressTracker.finish(_request);
 		}
 	}
+
+	private static final String _PROGRESS_ID_REGEX = "[A-Za-z0-9_-]{1,64}";
 
 	private ProgressTracker _progressTracker;
 	private PortletRequest _request;

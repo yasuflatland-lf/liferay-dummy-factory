@@ -131,6 +131,10 @@ Validation helpers in `ResourceCommandUtil`: `validateCount`, `validatePositiveI
 
 A new command is only reachable from the UI and the test client after it is registered in `view.jsp` — see [adding an entity](../guides/adding-an-entity.md).
 
+The UI sends `data` and `progressId` without a portlet namespace. Liferay filters these parameters out of the `ResourceRequest`, so `ParamUtil` cannot see them there. Resource commands read them from the original servlet request.
+
+Both the batch command and the progress poll use `ProgressManager.resolveProgressId`. A missing or empty `progressId` defaults to `LDFPortletKeys.COMMON_PROGRESS_ID`. Any other value must match `[A-Za-z0-9_-]{1,64}` in full. The resolver rejects invalid IDs and returns valid IDs unchanged.
+
 ## UseCases: non-fatal enrichment
 
 `UserCreateUseCase` and `SiteCreateUseCase` call their Creator and then look up extra data (layout-set prototype UUIDs) for a richer item DTO. Those lookups run after the entities are committed, so a failed lookup must not fail the batch. Both use cases catch `Exception`, log it at ERROR, and return `null`/`0L` for the optional fields.

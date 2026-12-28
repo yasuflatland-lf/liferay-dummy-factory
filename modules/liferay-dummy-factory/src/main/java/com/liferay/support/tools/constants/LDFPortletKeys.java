@@ -11,6 +11,8 @@ public class LDFPortletKeys {
 
 	public static final String COMMON_PROGRESS_ID = "COMMON_PROGRESS_ID";
 
+	public static final String PROGRESS_ID = "progressId";
+
 	public static final String EOL = "\n";
 
 	public static final String DOCUMENT_TEMP_FOLDER_NAME =
