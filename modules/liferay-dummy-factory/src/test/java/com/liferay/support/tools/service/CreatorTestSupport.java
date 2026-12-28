@@ -74,6 +74,11 @@ final class CreatorTestSupport {
 		}
 
 		@Override
+		public void dlFolder(
+				long companyId, long groupId, String parameter, long id) {
+		}
+
+		@Override
 		public void dlFolder(long companyId, String parameter, long id) {
 		}
 
@@ -88,6 +93,11 @@ final class CreatorTestSupport {
 		@Override
 		public void layoutSetPrototype(
 				long companyId, String parameter, long id) {
+		}
+
+		@Override
+		public void mbCategory(
+				long companyId, long groupId, String parameter, long id) {
 		}
 
 		@Override
