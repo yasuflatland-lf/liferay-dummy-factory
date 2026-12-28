@@ -1,6 +1,14 @@
 package com.liferay.support.tools.service;
 
+import com.liferay.portal.kernel.transaction.TransactionConfig;
+import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Proxy;
+
+import java.util.List;
+import java.util.concurrent.Callable;
 
 final class CreatorTestSupport {
 
@@ -11,6 +19,40 @@ final class CreatorTestSupport {
 
 		field.setAccessible(true);
 		field.set(target, value);
+	}
+
+	static void injectProxy(
+			Object creator, String name, InvocationHandler handler)
+		throws ReflectiveOperationException {
+
+		Class<?> type = creator.getClass().getDeclaredField(name).getType();
+
+		inject(
+			creator, name,
+			Proxy.newProxyInstance(
+				type.getClassLoader(), new Class<?>[] {type}, handler));
+	}
+
+	static void recordTransactions(List<String> events) {
+		new TransactionInvokerUtil().setTransactionInvoker(
+			new DirectTransactionInvoker() {
+
+				@Override
+				public <T> T invoke(
+						TransactionConfig config, Callable<T> callable)
+					throws Throwable {
+
+					events.add("begin");
+
+					try {
+						return super.invoke(config, callable);
+					}
+					finally {
+						events.add("end");
+					}
+				}
+
+			});
 	}
 
 	private CreatorTestSupport() {

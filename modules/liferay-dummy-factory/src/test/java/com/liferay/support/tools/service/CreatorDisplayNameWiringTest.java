@@ -140,6 +140,11 @@ class CreatorDisplayNameWiringTest {
 		_assertNames(
 			count, creator.create(
 				30L, 20L, 40L, new BatchSpec(count, "Base"), _progress));
+		inject(
+			creator, "_portal",
+			TestModelProxyUtil.proxy(
+				Portal.class, Map.of("getSiteDefaultLocale", Locale.US)));
+
 	}
 
 	@ParameterizedTest

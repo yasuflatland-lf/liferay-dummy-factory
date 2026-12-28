@@ -20,6 +20,7 @@ import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
@@ -27,6 +28,7 @@ import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
@@ -64,6 +66,11 @@ class CreatorPartialBatchTest {
 
 		_failSecondAdd(
 			creator, "_assetCategoryLocalService", "addCategory",
+		inject(
+			creator, "_portal",
+			TestModelProxyUtil.proxy(
+				Portal.class, Map.of("getSiteDefaultLocale", Locale.US)));
+
 			AssetCategory.class);
 
 		_assertPartial(
