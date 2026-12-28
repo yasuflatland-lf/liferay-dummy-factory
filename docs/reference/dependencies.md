@@ -60,7 +60,7 @@ Yarn only. Use Yarn classic, pinned in `mise.toml`, to install dependencies and 
 
 `yarn typecheck` checks the sources and tests without emitting files. esbuild and Vitest only strip types.
 
-The esbuild banner in `modules/liferay-dummy-factory/scripts/build.mjs` imports React from Liferay for the whole bundle. `allowUmdGlobalAccess` lets JSX use React without a separate import in each module. `"types": ["node"]` loads Node globals for the tests and excludes unrelated ambient types.
+The esbuild banner in `modules/liferay-dummy-factory/scripts/build.mjs` imports React from Liferay for the whole bundle. `allowUmdGlobalAccess` lets JSX use React without a separate import in each module. `"types": ["node"]` loads Node globals for the tests and excludes unrelated ambient types. Browser sources share the same `tsconfig.json`, so TypeScript also accepts Node-only globals like `Buffer` there.
 
 `tsconfig.json` leaves `typeRoots` unset because Yarn hoists `@types` to the repository root.
 
