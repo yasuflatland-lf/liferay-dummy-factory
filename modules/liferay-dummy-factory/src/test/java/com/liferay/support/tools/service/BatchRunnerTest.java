@@ -47,6 +47,32 @@ class BatchRunnerTest {
 	}
 
 	@Test
+	void skipsPlainThrowableByItsOriginalType() throws Throwable {
+		BatchResult<String> result = _run(
+			3, SkipRule.of(Signal.class), Map.of(1, new Signal("duplicate")));
+
+		assertFalse(result.success());
+		assertEquals(2, result.count());
+		assertEquals(3, result.requested());
+		assertEquals(1, result.skipped());
+		assertEquals(List.of("Foo 1", "Foo 3"), result.items());
+		assertEquals(
+			"Created 2 of 3 vocabularies; 1 skipped (last: duplicate).",
+			result.error());
+	}
+
+	@Test
+	void reportsOriginalTypeForPlainThrowableWithoutMessage() throws Throwable {
+		BatchResult<String> result = _run(
+			3, SkipRule.NONE, Map.of(1, new Signal(null)));
+
+		assertFalse(result.success());
+		assertEquals(
+			"Created 1 of 3 vocabularies; 'Foo 2' failed: " + Signal.class.getName(),
+			result.error());
+	}
+
+	@Test
 	void firstFailureReturnsNoItems() throws Throwable {
 		BatchResult<String> result = _run(
 			3, SkipRule.NONE, Map.of(0, new Exception("boom")));
@@ -255,5 +281,13 @@ class BatchRunnerTest {
 			}
 
 		};
+
+	private static class Signal extends Throwable {
+
+		private Signal(String message) {
+			super(message);
+		}
+
+	}
 
 }

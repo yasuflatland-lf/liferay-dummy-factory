@@ -81,6 +81,10 @@ public final class BatchRunner {
 				throw error;
 			}
 			catch (Throwable throwable) {
+				if (throwable instanceof PlainThrowableException) {
+					throwable = throwable.getCause();
+				}
+
 				String message = throwable.getMessage();
 
 				if ((message == null) || message.isBlank()) {
@@ -131,10 +135,18 @@ public final class BatchRunner {
 		}
 		catch (Throwable throwable) {
 			// BatchTransaction rolls back on Exception.
-			throw new Exception(throwable.getMessage(), throwable);
+			throw new PlainThrowableException(throwable);
 		}
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(BatchRunner.class);
+
+	private static final class PlainThrowableException extends Exception {
+
+		private PlainThrowableException(Throwable throwable) {
+			super(throwable.getMessage(), throwable);
+		}
+
+	}
 
 }
