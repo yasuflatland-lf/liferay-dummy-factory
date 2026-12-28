@@ -10,6 +10,7 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactory;
 import com.liferay.portal.kernel.util.Portal;
+import com.liferay.support.tools.workflow.WorkflowExecutionStatus;
 import com.liferay.support.tools.workflow.WorkflowReferenceParser;
 import com.liferay.support.tools.workflow.WorkflowStepExecutionResult;
 import com.liferay.support.tools.workflow.WorkflowStepStatus;
@@ -28,6 +29,7 @@ import com.liferay.support.tools.workflow.spi.WorkflowStepResult;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -204,23 +206,23 @@ class WorkflowResourceTest {
 	@ParameterizedTest
 	@MethodSource("_invalidParameters")
 	void planRejectsInvalidParameters(
-		WorkflowParameterDto parameter, WorkflowValidationErrorDto expectedError) {
+		WorkflowParameterDto parameter, List<WorkflowValidationErrorDto> expectedErrors) {
 
 		WorkflowResource resource = _resource(_success(), null);
 		WorkflowPlanResponseDto response = resource.plan(_request(parameter));
 
-		assertEquals(List.of(expectedError), response.errors());
+		assertEquals(expectedErrors, response.errors());
 		assertNull(response.plan());
 	}
 
 	@ParameterizedTest
 	@MethodSource("_invalidParameters")
 	void executeRejectsInvalidParametersBeforeRunningAnyStep(
-			WorkflowParameterDto parameter, WorkflowValidationErrorDto expectedError)
+			WorkflowParameterDto parameter, List<WorkflowValidationErrorDto> expectedErrors)
 		throws ReflectiveOperationException {
 
-		AtomicBoolean executed = new AtomicBoolean();
-		WorkflowResource resource = _resource(_success(), null, executed);
+		List<Map<String, Object>> calls = new ArrayList<>();
+		WorkflowResource resource = _resource(_success(), null, calls);
 
 		_signInCompanyAdmin(resource);
 
@@ -228,9 +230,35 @@ class WorkflowResourceTest {
 			TestModelProxyUtil.proxy(HttpServletRequest.class, Map.of()),
 			_request(parameter));
 
-		assertEquals(List.of(expectedError), response.errors());
+		assertEquals(expectedErrors, response.errors());
 		assertNull(response.execution());
-		assertEquals(false, executed.get());
+		assertEquals(List.of(), calls);
+	}
+
+	@ParameterizedTest
+	@MethodSource("_validReferences")
+	void planAndExecuteAcceptValidReferences(String from, Object expectedDescription)
+		throws ReflectiveOperationException {
+
+		List<Map<String, Object>> calls = new ArrayList<>();
+		WorkflowResource resource = _resource(_success(), null, calls);
+		WorkflowRequestDto request = _request(
+			new WorkflowParameterDto("description", null, from));
+
+		WorkflowPlanResponseDto plan = resource.plan(request);
+
+		assertEquals(List.of(), plan.errors());
+		assertNotNull(plan.plan());
+
+		_signInCompanyAdmin(resource);
+
+		WorkflowExecuteResponseDto response = resource.execute(
+			TestModelProxyUtil.proxy(HttpServletRequest.class, Map.of()), request);
+
+		assertEquals(List.of(), response.errors());
+		assertEquals(WorkflowExecutionStatus.SUCCEEDED, response.execution().status());
+		assertEquals(2, calls.size());
+		assertEquals(expectedDescription, calls.get(1).get("description"));
 	}
 
 	@Test
@@ -448,17 +476,40 @@ class WorkflowResourceTest {
 	}
 
 	private static Stream<Arguments> _invalidParameters() {
+		WorkflowValidationErrorDto both = new WorkflowValidationErrorDto(
+			"STEP_PARAMETER_VALUE_AND_FROM", "/steps/1/params/2",
+			"A parameter must have either value or from, not both.");
+		WorkflowValidationErrorDto blank = new WorkflowValidationErrorDto(
+			"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
+			"from must not be blank.");
+
 		return Stream.of(
 			Arguments.of(
 				new WorkflowParameterDto("description", "Literal", "input.description"),
-				new WorkflowValidationErrorDto(
-					"STEP_PARAMETER_VALUE_AND_FROM", "/steps/1/params/2",
-					"A parameter must have either value or from, not both.")),
+				List.of(both)),
 			Arguments.of(
-				new WorkflowParameterDto("description", null, "   "),
-				new WorkflowValidationErrorDto(
-					"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
-					"from must not be blank.")));
+				new WorkflowParameterDto("description", null, "   "), List.of(blank)),
+			Arguments.of(
+				new WorkflowParameterDto("description", false, "   "),
+				List.of(both, blank)),
+			Arguments.of(
+				new WorkflowParameterDto("description", null, "input[0]"),
+				List.of(
+					new WorkflowValidationErrorDto(
+						"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
+						"invalid reference segment: [0]"))),
+			Arguments.of(
+				new WorkflowParameterDto("description", null, "input.items[2147483648]"),
+				List.of(
+					new WorkflowValidationErrorDto(
+						"STEP_PARAMETER_FROM_INVALID", "/steps/1/params/2/from",
+						"reference index is too large"))));
+	}
+
+	private static Stream<Arguments> _validReferences() {
+		return Stream.of(
+			Arguments.of("input.description", "From input"),
+			Arguments.of("steps.step-1.items[0].roleId", 1L));
 	}
 
 	private static WorkflowRequestDto _request(WorkflowParameterDto parameter) {
@@ -483,11 +534,12 @@ class WorkflowResourceTest {
 	private static WorkflowResource _resource(
 		WorkflowStepResult result, RuntimeException exception) {
 
-		return _resource(result, exception, new AtomicBoolean());
+		return _resource(result, exception, new ArrayList<>());
 	}
 
 	private static WorkflowResource _resource(
-		WorkflowStepResult result, RuntimeException exception, AtomicBoolean executed) {
+		WorkflowStepResult result, RuntimeException exception,
+		List<Map<String, Object>> calls) {
 
 		WorkflowResource resource = new WorkflowResource();
 
@@ -497,7 +549,7 @@ class WorkflowResourceTest {
 			public WorkflowStepResult execute(
 				WorkflowExecutionContext context, Map<String, Object> parameters) {
 
-				executed.set(true);
+				calls.add(parameters);
 
 				assertEquals(1L, context.userId());
 				assertEquals(1L, context.companyId());
