@@ -30,6 +30,27 @@ describe('Java properties parsing', () => {
 		expect(properties.get('key')).toBe('onetwothree');
 	});
 
+	it('ends a continuation on a blank line', () => {
+		expect(parseLanguageProperties('a=x\\\n\nb=y')).toEqual(
+			new Map([
+				['a', 'x'],
+				['b', 'y'],
+			])
+		);
+	});
+
+	it('ends a continuation at the final newline', () => {
+		expect(parseLanguageProperties('last=v\\\n')).toEqual(
+			new Map([['last', 'v']])
+		);
+	});
+
+	it('keeps one literal backslash and continues after three', () => {
+		const properties = parseLanguageProperties('key=one\\\\\\\ntwo');
+
+		expect(properties.get('key')).toBe('one\\two');
+	});
+
 	it('keeps a literal backslash and ends the line after an even pair', () => {
 		const properties = parseLanguageProperties('a=one\\\\\nb=two');
 
