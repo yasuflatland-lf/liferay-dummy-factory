@@ -1,3 +1,5 @@
+// crypto.randomUUID is undefined on plain HTTP hosts.
+
 export function createProgressId(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(16));
 

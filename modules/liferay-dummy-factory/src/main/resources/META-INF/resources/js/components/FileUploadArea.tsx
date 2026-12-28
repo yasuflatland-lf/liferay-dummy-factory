@@ -25,25 +25,23 @@ function FileUploadArea({
 	const [errors, setErrors] = useState<Record<string, string>>({});
 
 	const latestGroupId = useRef<string | null>(groupId);
-	const pendingChange = useRef(onPendingChange);
 	const pending = selections.length > 0;
 
 	useLayoutEffect(() => {
 		latestGroupId.current = groupId;
-		pendingChange.current = onPendingChange;
 
 		return () => {
 			latestGroupId.current = null;
 		};
-	}, [groupId, onPendingChange]);
+	}, [groupId]);
 
 	useLayoutEffect(() => {
 		if (pending) {
-			pendingChange.current?.(true);
+			onPendingChange?.(true);
 
-			return () => pendingChange.current?.(false);
+			return () => onPendingChange?.(false);
 		}
-	}, [pending]);
+	}, [onPendingChange, pending]);
 
 	const fileNames = value ? value.split(',').filter(Boolean) : [];
 

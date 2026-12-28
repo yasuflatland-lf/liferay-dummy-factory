@@ -13,7 +13,6 @@ export function useProgress(
 	const [percent, setPercent] = useState(0);
 	const [running, setRunning] = useState(false);
 	const intervalRef = useRef<number | null>(null);
-
 	const runRef = useRef(0);
 
 	const stop = useCallback(() => {
