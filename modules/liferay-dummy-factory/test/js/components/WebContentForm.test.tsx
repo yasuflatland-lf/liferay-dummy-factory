@@ -155,6 +155,17 @@ describe('Web Content form submission', () => {
 		}
 	);
 
+	it.each(['wcm-title-words-input', 'wcm-total-paragraphs-input'])(
+		'submits after clearing %s in dummy mode',
+		async (testId) => {
+			await renderForm('1');
+			change(testId, '');
+			await run();
+
+			expectSubmitted({createContentsType: '1', groupIds: [10]});
+		}
+	);
+
 	it('submits dummy mode without an article body or DDM selections', async () => {
 		await renderForm('1');
 		expect(screen.queryByTestId('wcm-base-article-textarea')).toBeNull();

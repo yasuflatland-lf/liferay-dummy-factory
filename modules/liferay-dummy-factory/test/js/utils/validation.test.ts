@@ -119,6 +119,13 @@ describe('validateField', () => {
 			],
 		});
 
+		it.each(['', '  '])(
+			'returns null for a blank optional value %j',
+			(value) => {
+				expect(validateField(value, field)).toBeNull();
+			}
+		);
+
 		it('returns resolved i18n message when value is below minimum', () => {
 			const result = validateField('0', field);
 
