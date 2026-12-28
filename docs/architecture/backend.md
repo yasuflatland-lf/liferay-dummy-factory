@@ -152,7 +152,7 @@ This pattern is only for read-only enrichment after the Creator call. It never a
 
 Dropdown options come from `DataListProvider` implementations under `service/datalist/`, collected by `DataListResourceCommand` (`/ldf/data`) through a `MULTIPLE`/`DYNAMIC` reference. Adding a source is one new `@Component(service = DataListProvider.class)`; the command does not change.
 
-The `sites` provider loads all sites in the company in one query. It offers active sites at every level and excludes staging groups. A site appears only if the query returned all its ancestors. An inactive parent still counts and its name stays in the label. Each label joins the descriptive names from the top-level site down with ` / `, as in `Intranet / Sales`. The provider sorts options by label, ignoring case, and uses the group ID as the value.
+The `sites` provider loads all sites in the company in one query. It offers active sites at every level and excludes local staging copies (`Group.isStagingGroup()`). A site that stages to a remote live instance is still the local site and stays listed. A site appears only if the query returned all its ancestors. An inactive parent still counts and its name stays in the label. Each label joins the descriptive names from the top-level site down with ` / `, as in `Intranet / Sales`. The provider sorts options by label, ignoring case, and uses the group ID as the value.
 
 The folder dropdown always lists the root first. The message board category dropdown lists the root first only when a site is selected.
 
