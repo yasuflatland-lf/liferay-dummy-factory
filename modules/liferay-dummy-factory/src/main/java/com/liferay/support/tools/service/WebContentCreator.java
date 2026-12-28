@@ -487,11 +487,11 @@ public class WebContentCreator {
 	private String _errorMessage(Throwable throwable) {
 		String message = throwable.getMessage();
 
-		if ((message != null) && !message.isEmpty()) {
+		if ((message != null) && !message.isBlank()) {
 			return message;
 		}
 
-		return throwable.getClass().getSimpleName();
+		return throwable.getClass().getName();
 	}
 
 	private ServiceContext _newServiceContext(
