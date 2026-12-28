@@ -28,6 +28,27 @@ function createBaseNameField(label: string): FieldDefinition {
 	};
 }
 
+function createSiteField(): FieldDefinition {
+	return {
+		dataSource: '/ldf/data/sites',
+		label: 'site',
+		name: 'groupId',
+		required: true,
+		type: 'select',
+	};
+}
+
+function createDescriptionField(): FieldDefinition {
+	return {
+		advanced: true,
+		defaultValue: '',
+		label: 'description',
+		name: 'description',
+		required: false,
+		type: 'textarea',
+	};
+}
+
 function createTagsField(): FieldDefinition {
 	return {
 		advanced: true,
@@ -45,13 +66,7 @@ const DOCUMENTS_CONFIG: EntityFormConfig = {
 	fields: [
 		createCountField('number-of-documents'),
 		createBaseNameField('base-document-title'),
-		{
-			dataSource: '/ldf/data/sites',
-			label: 'site',
-			name: 'groupId',
-			required: true,
-			type: 'select',
-		},
+		createSiteField(),
 		{
 			dataSource: '/ldf/data/folders',
 			defaultValue: '0',
@@ -61,14 +76,7 @@ const DOCUMENTS_CONFIG: EntityFormConfig = {
 			required: false,
 			type: 'select',
 		},
-		{
-			advanced: true,
-			defaultValue: '',
-			label: 'description',
-			name: 'description',
-			required: false,
-			type: 'textarea',
-		},
+		createDescriptionField(),
 		createTagsField(),
 		{
 			advanced: true,
@@ -90,21 +98,8 @@ const MB_CATEGORY_CONFIG: EntityFormConfig = {
 	fields: [
 		createCountField('number-of-categories'),
 		createBaseNameField('base-category-name'),
-		{
-			dataSource: '/ldf/data/sites',
-			label: 'site',
-			name: 'groupId',
-			required: true,
-			type: 'select',
-		},
-		{
-			advanced: true,
-			defaultValue: '',
-			label: 'description',
-			name: 'description',
-			required: false,
-			type: 'textarea',
-		},
+		createSiteField(),
+		createDescriptionField(),
 	],
 	helpText: 'mb-category-help-text',
 	icon: 'folder',
@@ -117,13 +112,7 @@ const MB_THREAD_CONFIG: EntityFormConfig = {
 	fields: [
 		createCountField('number-of-threads'),
 		createBaseNameField('base-thread-subject'),
-		{
-			dataSource: '/ldf/data/sites',
-			label: 'site',
-			name: 'groupId',
-			required: true,
-			type: 'select',
-		},
+		createSiteField(),
 		{
 			dataSource: '/ldf/data/mb-categories',
 			dependsOn: {field: 'groupId', paramName: 'groupId'},
@@ -248,19 +237,8 @@ const PAGES_CONFIG: EntityFormConfig = {
 	entityType: ENTITY_TYPES.PAGES,
 	fields: [
 		createCountField('number-of-pages'),
-		{
-			label: 'base-page-name',
-			name: 'baseName',
-			required: true,
-			type: 'text',
-		},
-		{
-			dataSource: '/ldf/data/sites',
-			label: 'site',
-			name: 'groupId',
-			required: true,
-			type: 'select',
-		},
+		createBaseNameField('base-page-name'),
+		createSiteField(),
 		{
 			defaultValue: 'portlet',
 			label: 'page-type',
@@ -483,14 +461,7 @@ const ROLE_CONFIG: EntityFormConfig = {
 			required: true,
 			type: 'select',
 		},
-		{
-			advanced: true,
-			defaultValue: '',
-			label: 'description',
-			name: 'description',
-			required: false,
-			type: 'textarea',
-		},
+		createDescriptionField(),
 	],
 	helpText: 'role-help-text',
 	icon: 'roles',
@@ -582,15 +553,7 @@ const SITE_CONFIG: EntityFormConfig = {
 			required: false,
 			type: 'toggle',
 		},
-		{
-			advanced: true,
-			defaultValue: '',
-			group: 'content',
-			label: 'description',
-			name: 'description',
-			required: false,
-			type: 'textarea',
-		},
+		{...createDescriptionField(), group: 'content'},
 	],
 	helpText: 'site-help-text',
 	icon: 'sites',
@@ -603,13 +566,7 @@ const VOCABULARY_CONFIG: EntityFormConfig = {
 	fields: [
 		createCountField('number-of-vocabularies'),
 		createBaseNameField('base-vocabulary-name'),
-		{
-			dataSource: '/ldf/data/sites',
-			label: 'site',
-			name: 'groupId',
-			required: true,
-			type: 'select',
-		},
+		createSiteField(),
 	],
 	helpText: 'vocabulary-help-text',
 	icon: 'categories',
@@ -622,13 +579,7 @@ const BLOGS_CONFIG: EntityFormConfig = {
 	fields: [
 		createCountField('number-of-posts'),
 		createBaseNameField('base-blog-title'),
-		{
-			dataSource: '/ldf/data/sites',
-			label: 'site',
-			name: 'groupId',
-			required: true,
-			type: 'select',
-		},
+		createSiteField(),
 		{
 			defaultValue: '<p>Test blog content.</p>',
 			label: 'article-content',
@@ -652,14 +603,7 @@ const BLOGS_CONFIG: EntityFormConfig = {
 			required: false,
 			type: 'text',
 		},
-		{
-			advanced: true,
-			defaultValue: '',
-			label: 'description',
-			name: 'description',
-			required: false,
-			type: 'textarea',
-		},
+		createDescriptionField(),
 		{
 			advanced: true,
 			defaultValue: true,
@@ -696,13 +640,7 @@ const CATEGORY_CONFIG: EntityFormConfig = {
 	fields: [
 		createCountField('number-of-categories'),
 		createBaseNameField('base-category-name'),
-		{
-			dataSource: '/ldf/data/sites',
-			label: 'site',
-			name: 'groupId',
-			required: true,
-			type: 'select',
-		},
+		createSiteField(),
 		{
 			dataSource: '/ldf/data/vocabularies',
 			dependsOn: {field: 'groupId', paramName: 'groupId'},
@@ -757,12 +695,7 @@ const WCM_CONFIG: EntityFormConfig = {
 	entityType: ENTITY_TYPES.WCM,
 	fields: [
 		createCountField('number-of-articles'),
-		{
-			label: 'base-article-title',
-			name: 'baseName',
-			required: true,
-			type: 'text',
-		},
+		createBaseNameField('base-article-title'),
 		{
 			dataSource: '/ldf/data/sites',
 			label: 'sites',
