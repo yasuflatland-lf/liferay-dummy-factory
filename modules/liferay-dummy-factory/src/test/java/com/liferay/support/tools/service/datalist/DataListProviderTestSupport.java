@@ -39,6 +39,8 @@ abstract class DataListProviderTestSupport {
 			_properties.put(key, System.getProperty(key));
 		}
 
+		// Preset liferay.home or the PropsUtil static initializer throws a
+		// NullPointerException.
 		System.setProperty("liferay.home", System.getProperty("java.io.tmpdir"));
 
 		_jsonFactory = JSONFactoryUtil.getJSONFactory();
