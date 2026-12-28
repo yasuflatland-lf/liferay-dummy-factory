@@ -34,13 +34,15 @@ abstract class ArticleDraftFactoryTestSupport {
 		_locale.close();
 	}
 
-	JournalUtils journalUtils(String expectedBody) {
+	JournalUtils journalUtils(String expectedBody, String[] expectedLocales) {
+		String[] expected = expectedLocales.clone();
+
 		return new JournalUtils() {
 
 			@Override
 			public String buildFields(long groupId, String[] locales, String body) {
 				assertEquals(20L, groupId);
-				assertArrayEquals(new String[] {"ja_JP", "en_US"}, locales);
+				assertArrayEquals(expected, locales);
 				assertEquals(expectedBody, body);
 
 				return "body XML";
@@ -49,7 +51,6 @@ abstract class ArticleDraftFactoryTestSupport {
 		};
 	}
 
-	final String[] siteLocales = {"ja_JP", "en_US"};
 	final DDMStructure siteStructure = proxy(
 		DDMStructure.class,
 		Map.of("getStructureId", 40L, "getStructureKey", "news"));
