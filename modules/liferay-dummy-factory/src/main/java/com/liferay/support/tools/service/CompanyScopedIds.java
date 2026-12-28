@@ -2,6 +2,7 @@ package com.liferay.support.tools.service;
 
 import com.liferay.asset.kernel.service.AssetVocabularyLocalService;
 import com.liferay.document.library.kernel.service.DLFolderLocalService;
+import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
 import com.liferay.journal.service.JournalFolderLocalService;
@@ -37,10 +38,12 @@ public class CompanyScopedIds {
 		return user.getCompanyId();
 	}
 
-	public void ddmStructure(long companyId, String parameter, long id) {
-		_requireCompany(
-			companyId, parameter, id,
-			_ddmStructureLocalService.fetchDDMStructure(id));
+	public DDMStructure ddmStructure(long companyId, String parameter, long id) {
+		DDMStructure structure = _ddmStructureLocalService.fetchDDMStructure(id);
+
+		_requireCompany(companyId, parameter, id, structure);
+
+		return structure;
 	}
 
 	public void ddmTemplate(long companyId, String parameter, long id) {

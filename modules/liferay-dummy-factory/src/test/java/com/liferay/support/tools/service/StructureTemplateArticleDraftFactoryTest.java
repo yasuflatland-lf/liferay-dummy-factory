@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import com.liferay.dynamic.data.mapping.model.DDMFormField;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.support.tools.utils.JournalUtils;
 
+import java.io.Serializable;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -44,18 +47,26 @@ class StructureTemplateArticleDraftFactoryTest
 
 			@Override
 			public String buildFields(
-				long groupId, DDMStructure structure, String[] locales) {
+				long groupId, DDMStructure structure, String[] locales,
+				Map<String, Serializable> values) {
 
 				assertEquals(20L, groupId);
 				assertArrayEquals(expectedLocales, locales);
 				assertSame(siteStructure, structure);
+				assertEquals(Map.of("Heading", "Display 2"), values);
 
 				return "structure XML";
 			}
 
 		};
+		DDMFormField heading = new DDMFormField("Heading", "text");
+
+		heading.setDataType("string");
+		heading.setRequired(true);
+
 		ArticleDraftFactory factory = new StructureTemplateArticleDraftFactory(
-			journalUtils, 20L, siteLocales, siteStructure, "summary", spec);
+			journalUtils, 20L, siteLocales, siteStructure, "summary", spec,
+			new StructureFieldValues(40L, List.of(heading)));
 
 		assertEquals(
 			new ArticleDraft(

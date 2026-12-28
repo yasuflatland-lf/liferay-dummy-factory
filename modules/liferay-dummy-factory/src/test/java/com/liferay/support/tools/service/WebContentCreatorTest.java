@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.liferay.dynamic.data.mapping.model.DDMForm;
+import com.liferay.dynamic.data.mapping.model.DDMFormField;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.model.DDMTemplate;
 import com.liferay.journal.model.JournalArticle;
@@ -23,6 +25,7 @@ import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
+import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.portal.kernel.util.Portal;
@@ -31,6 +34,8 @@ import com.liferay.support.tools.constants.LDFPortletKeys;
 import com.liferay.support.tools.utils.JournalUtils;
 import com.liferay.support.tools.utils.RandomizeContentGenerator;
 
+import java.io.Serializable;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -53,6 +58,11 @@ class WebContentCreatorTest {
 
 	@BeforeEach
 	void setUp() throws ReflectiveOperationException {
+		Field field = TransactionInvokerUtil.class.getDeclaredField(
+			"_transactionInvoker");
+
+		field.setAccessible(true);
+		_previousInvoker = (TransactionInvoker)field.get(null);
 		_previousLanguage = LanguageUtil.getLanguage();
 		new LanguageUtil().setLanguage(
 			proxy(
@@ -151,11 +161,78 @@ class WebContentCreatorTest {
 
 	@AfterEach
 	void tearDown() {
-		new TransactionInvokerUtil().setTransactionInvoker(null);
+		new TransactionInvokerUtil().setTransactionInvoker(_previousInvoker);
 		new LanguageUtil().setLanguage(_previousLanguage);
 		new PortalUtil().setPortal(_previousPortal);
 		_locale.close();
 		Locale.setDefault(_previousLocale);
+	}
+
+	@Test
+	void usesOwnFormOrderForUpgradedChildStructure() throws Throwable {
+		DDMFormField heading = new DDMFormField("Heading", "text");
+
+		heading.setDataType("string");
+		heading.setRequired(true);
+
+		DDMFormField fieldset = new DDMFormField(
+			"parentStructureFieldSet", "fieldset");
+
+		fieldset.addNestedDDMFormField(heading);
+
+		DDMForm form = new DDMForm();
+		DDMForm hierarchy = new DDMForm();
+
+		form.addDDMFormField(fieldset);
+		hierarchy.addDDMFormField(heading);
+		hierarchy.addDDMFormField(fieldset);
+		hierarchy.addDDMFormField(_requiredImage());
+		_useStructure(form, hierarchy);
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			2, 1, new String[0], 20L);
+
+		assertTrue(result.success(), result.error());
+		assertEquals(
+			List.of("parentStructureFieldSet", "Heading"),
+			List.copyOf(_fieldValues.keySet()));
+		assertEquals(
+			Map.of(Locale.US, _fieldValues.get("Heading")),
+			_articleArguments.get(0).get(0));
+	}
+
+	@Test
+	void rejectsRequiredImageBeforeEitherSiteStarts() throws Exception {
+		_requireImage();
+
+		List<String> transactions = new ArrayList<>();
+
+		CreatorTestSupport.recordTransactions(transactions);
+
+		IllegalArgumentException error = assertThrows(
+			IllegalArgumentException.class,
+			() -> _create(2, 2, new String[0], 20L, 21L));
+
+		assertEquals(
+			"ddmStructureId 40 has a required field 'Photo' of type 'image' " +
+				"that cannot be generated",
+			error.getMessage());
+		assertTrue(_localeLookups.isEmpty());
+		assertTrue(transactions.isEmpty());
+		assertTrue(_groups.isEmpty());
+		assertTrue(_progress.isEmpty());
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1})
+	void ignoresRequiredImageOutsideStructureMode(int type) throws Throwable {
+		_requireImage();
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			type, 1, 40L, 0L, new String[0], 20L, 21L);
+
+		assertTrue(result.success(), result.error());
+		assertEquals(List.of(20L, 21L), _groups);
 	}
 
 	@Test
@@ -535,6 +612,45 @@ class WebContentCreatorTest {
 			(current, total) -> _progress.add(List.of(current, total)));
 	}
 
+	private void _requireImage() throws ReflectiveOperationException {
+		DDMForm form = new DDMForm();
+
+		form.addDDMFormField(_requiredImage());
+		_useStructure(form, form);
+	}
+
+	private DDMFormField _requiredImage() {
+		DDMFormField photo = new DDMFormField("Photo", "image");
+
+		photo.setDataType("image");
+		photo.setRequired(true);
+
+		return photo;
+	}
+
+	private void _useStructure(DDMForm form, DDMForm hierarchy)
+		throws ReflectiveOperationException {
+
+		inject(
+			_creator, "_companyScopedIds",
+			new AcceptingIds() {
+
+				@Override
+				public DDMStructure ddmStructure(
+					long companyId, String parameter, long id) {
+
+					assertEquals(40L, id);
+
+					return proxy(
+						DDMStructure.class,
+						Map.of(
+							"getStructureId", id, "getDDMForm", form,
+							"getFullHierarchyDDMForm", hierarchy));
+				}
+
+			});
+	}
+
 	private final JournalArticle _article = proxy(
 		JournalArticle.class, Map.of("getUserId", 30L));
 	private final List<List<Object>> _articleArguments = new ArrayList<>();
@@ -546,12 +662,14 @@ class WebContentCreatorTest {
 	private RuntimeException _fieldFailure;
 	private final List<Long> _fieldGroups = new ArrayList<>();
 	private final List<List<String>> _fieldLocales = new ArrayList<>();
+	private Map<String, Serializable> _fieldValues;
 	private final List<Long> _groups = new ArrayList<>();
 	private SafeCloseable _locale;
 	private final Set<Map.Entry<Long, String>> _localeChecks = new HashSet<>();
 	private PortalException _localeFailure;
 	private final List<Long> _localeLookups = new ArrayList<>();
 	private Long _missingStructureGroup;
+	private TransactionInvoker _previousInvoker;
 	private Language _previousLanguage;
 	private Locale _previousLocale;
 	private Portal _previousPortal;
@@ -606,7 +724,10 @@ class WebContentCreatorTest {
 
 		@Override
 		public String buildFields(
-			long groupId, DDMStructure structure, String[] locales) {
+			long groupId, DDMStructure structure, String[] locales,
+			Map<String, Serializable> values) {
+
+			_fieldValues = values;
 
 			return buildFields(groupId, locales, "");
 		}

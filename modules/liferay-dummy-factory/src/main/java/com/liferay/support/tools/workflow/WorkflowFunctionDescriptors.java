@@ -343,7 +343,10 @@ final class WorkflowFunctionDescriptors {
 						""),
 					parameter(
 						"ddmStructureId", "long", false,
-						"DDM structure ID. Must be positive in mode 2.", 0),
+						"DDM structure ID. Must be positive in mode 2. " +
+							"Required fields get generated values, and the " +
+								"request is rejected if any cannot be generated.",
+						0),
 					parameter(
 						"ddmTemplateId", "long", false,
 						"DDM template ID. Must be positive in mode 2.", 0)),

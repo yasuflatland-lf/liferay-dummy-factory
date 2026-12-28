@@ -1,13 +1,17 @@
 package com.liferay.support.tools.service;
 
+import com.liferay.dynamic.data.mapping.model.DDMForm;
+import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 
 final class CreatorTestSupport {
@@ -66,7 +70,12 @@ final class CreatorTestSupport {
 		}
 
 		@Override
-		public void ddmStructure(long companyId, String parameter, long id) {
+		public DDMStructure ddmStructure(
+			long companyId, String parameter, long id) {
+
+			return TestModelProxyUtil.proxy(
+				DDMStructure.class,
+				Map.of("getStructureId", id, "getDDMForm", new DDMForm()));
 		}
 
 		@Override
