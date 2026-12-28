@@ -84,9 +84,13 @@ public record WorkflowStepResult(
 	private static List<Map<String, Object>> _copyItems(
 		List<Map<String, Object>> items) {
 
+		if (items == null) {
+			return List.of();
+		}
+
 		List<Map<String, Object>> safeItems = new ArrayList<>();
 
-		for (Map<String, Object> item : _nullSafeList(items)) {
+		for (Map<String, Object> item : items) {
 			safeItems.add(_copyMap(item));
 		}
 
@@ -99,14 +103,6 @@ public record WorkflowStepResult(
 		}
 
 		return Collections.unmodifiableMap(new LinkedHashMap<>(values));
-	}
-
-	private static <T> List<T> _nullSafeList(List<T> values) {
-		if (values == null) {
-			return List.of();
-		}
-
-		return values;
 	}
 
 	private static String _normalizeError(String error) {

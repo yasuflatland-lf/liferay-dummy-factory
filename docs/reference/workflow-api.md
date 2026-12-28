@@ -83,9 +83,9 @@ Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`, `steps.createS
 | `execution` | `null` when validation failed, otherwise a `WorkflowExecutionResult` with one result per step |
 | `errors` | empty when validation passed, otherwise structured validation errors |
 
-Each step result follows the [batch response contract](../architecture/backend.md#batch-response-contract): `{success, count, requested, skipped, items, error?}`; over HTTP `error` is emitted as `null` on success (see below).
+Each step result follows the [batch response contract](../architecture/backend.md#batch-response-contract): `{success, count, requested, skipped, items, error?}`; over HTTP the `error` key is always present and is `null` on success.
 
-The engine's `WorkflowStepResult` enforces the same three rules. It accepts `requested == 0`. The workflow HTTP response always includes the `error` key in its JSON. Its value is `null` on success. `count` need not equal the number of `items` because `webContent.create` returns one item per site (see the `WebContentCreator` exception in the [batch response contract](../architecture/backend.md#batch-response-contract)).
+The engine's `WorkflowStepResult` enforces the three rules of that contract, but accepts `requested == 0`. `count` need not equal the number of `items` because `webContent.create` returns one item per site (see the `WebContentCreator` exception in the [batch response contract](../architecture/backend.md#batch-response-contract)).
 
 ## Operations
 

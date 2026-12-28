@@ -212,7 +212,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName + ' 1') : "guest execute created role ${roleName} 1"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"guest execute created role ${roleName}"
 	}
 
 	def 'execute rejects a non-admin user with 403 and creates nothing'() {
@@ -256,7 +257,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName + ' 1') : "non-admin request created role ${roleName} 1"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"non-admin request created role ${roleName}"
 	}
 
 	def 'createUsers creates users through MCP'() {
@@ -353,7 +355,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName + ' 1') : "guest operation created role ${roleName} 1"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"guest operation created role ${roleName}"
 	}
 
 	def 'operations endpoint rejects a non-admin user with 403 and creates nothing'() {
@@ -385,7 +388,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName + ' 1') : "non-admin request created role ${roleName} 1"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"non-admin request created role ${roleName}"
 	}
 
 	def 'operations endpoint answers 404 for an unknown operation'() {
