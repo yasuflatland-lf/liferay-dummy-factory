@@ -47,8 +47,8 @@ public class DocumentResourceCommand extends BaseMVCResourceCommand {
 
 				ResourceCommandUtil.validatePositiveId(groupId, "groupId");
 
-				long folderId = GetterUtil.getLong(
-					data.getString("folderId"), 0L);
+				long folderId = ResourceCommandUtil.parseOptionalId(
+					data, "folderId");
 				String description = GetterUtil.getString(
 					data.getString("description"), "");
 				String uploadedFilesStr = data.getString("uploadedFiles");

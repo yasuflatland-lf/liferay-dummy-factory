@@ -185,7 +185,9 @@ public final class TestJsonObjects {
 			}
 
 			if (name.equals("getJSONArray")) {
-				return (JSONArray)_values.get((String)args[0]);
+				Object value = _values.get((String)args[0]);
+
+				return (value instanceof JSONArray) ? value : null;
 			}
 
 			if (name.equals("getJSONObject")) {
@@ -211,7 +213,11 @@ public final class TestJsonObjects {
 			if (name.equals("getString")) {
 				Object value = _values.get((String)args[0]);
 
-				return (value == null) ? null : value.toString();
+				if (value == null) {
+					return (args.length == 1) ? "" : args[1];
+				}
+
+				return value.toString();
 			}
 
 			if (name.equals("has")) {

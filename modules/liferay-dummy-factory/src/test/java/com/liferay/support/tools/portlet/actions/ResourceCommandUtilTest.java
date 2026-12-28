@@ -4,6 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.support.tools.workflow.adapter.TestJsonObjects;
+
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class ResourceCommandUtilTest {
@@ -60,6 +64,34 @@ class ResourceCommandUtilTest {
 	@Test
 	void validateCountAcceptsMax() {
 		assertDoesNotThrow(() -> ResourceCommandUtil.validateCount(1000));
+	}
+
+	@Nested
+	class ParseOptionalId {
+
+		@Test
+		void parsesOptionalIdAndRejectsOverflow() {
+			JSONObject data = TestJsonObjects.object();
+
+			assertEquals(0L, ResourceCommandUtil.parseOptionalId(data, "id"));
+
+			data.put("id", "  ");
+
+			assertEquals(0L, ResourceCommandUtil.parseOptionalId(data, "id"));
+
+			data.put("id", "5");
+
+			assertEquals(5L, ResourceCommandUtil.parseOptionalId(data, "id"));
+
+			data.put("id", "9223372036854775808");
+
+			IllegalArgumentException exception = assertThrows(
+				IllegalArgumentException.class,
+				() -> ResourceCommandUtil.parseOptionalId(data, "id"));
+
+			assertEquals("id must be a long", exception.getMessage());
+		}
+
 	}
 
 }

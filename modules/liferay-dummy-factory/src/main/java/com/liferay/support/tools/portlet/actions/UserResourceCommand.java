@@ -59,10 +59,10 @@ public class UserResourceCommand extends BaseMVCResourceCommand {
 					data.getString("locale"),
 					GetterUtil.getBoolean(
 						data.getString("generatePersonalSiteLayouts"), false),
-					GetterUtil.getLong(
-						data.getString("publicLayoutSetPrototypeId"), 0L),
-					GetterUtil.getLong(
-						data.getString("privateLayoutSetPrototypeId"), 0L),
+					ResourceCommandUtil.parseOptionalId(
+						data, "publicLayoutSetPrototypeId"),
+					ResourceCommandUtil.parseOptionalId(
+						data, "privateLayoutSetPrototypeId"),
 					_toLongArray(data.getJSONArray("groupIds")));
 
 				BatchResult<UserItemResult> result = _userCreateUseCase.create(
