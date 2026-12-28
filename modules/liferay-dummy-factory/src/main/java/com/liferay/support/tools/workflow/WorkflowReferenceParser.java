@@ -9,17 +9,15 @@ public class WorkflowReferenceParser {
 
 	private static final String _PROPERTY = "\\.[A-Za-z_][A-Za-z0-9_-]*";
 
-	private static final String _SEGMENTS =
-		"(" + _PROPERTY + "(" + _PROPERTY + "|\\[[0-9]+\\])*)?";
-
-	private static final String _REFERENCE_PREFIX =
-		"^(input" + _SEGMENTS + "|steps\\.[A-Za-z0-9_-]+" + _SEGMENTS + ")";
-
+	// /schema and openapi.json publish this text as the JSON Schema pattern.
+	// Keep it valid ECMA-262 and use no Pattern flags.
 	public static final Pattern REFERENCE_PATTERN = Pattern.compile(
-		_REFERENCE_PREFIX + "$");
+		"^" + _reference("*") + "$");
 
+	// The same grammar needs a possessive repeat because java.util.regex
+	// otherwise recurses once per segment.
 	private static final Pattern _REFERENCE_PREFIX_PATTERN = Pattern.compile(
-		_REFERENCE_PREFIX);
+		"(?!input[A-Za-z0-9_-])" + _reference("*+"));
 	private static final Pattern _SEGMENT_PATTERN = Pattern.compile(
 		"\\.([^.\\[]+)|\\[([0-9]+)\\]");
 
@@ -28,15 +26,15 @@ public class WorkflowReferenceParser {
 			throw new IllegalArgumentException("reference expression is required");
 		}
 
-		if (!REFERENCE_PATTERN.matcher(expression).matches()) {
-			Matcher prefix = _REFERENCE_PREFIX_PATTERN.matcher(expression);
+		Matcher prefix = _REFERENCE_PREFIX_PATTERN.matcher(expression);
 
-			if (!prefix.lookingAt()) {
-				throw new IllegalArgumentException(
-					"reference must start with input or steps.<stepId>: " +
-						expression);
-			}
+		if (!prefix.lookingAt()) {
+			throw new IllegalArgumentException(
+				"reference must start with input or steps.<stepId>: " +
+					expression);
+		}
 
+		if (prefix.end() < expression.length()) {
 			throw new IllegalArgumentException(
 				"invalid reference segment: " + expression.substring(prefix.end()));
 		}
@@ -74,6 +72,13 @@ public class WorkflowReferenceParser {
 		catch (NumberFormatException numberFormatException) {
 			throw new IllegalArgumentException("reference index is too large");
 		}
+	}
+
+	private static String _reference(String repeat) {
+		String segments =
+			"(" + _PROPERTY + "(" + _PROPERTY + "|\\[[0-9]+\\])" + repeat + ")?";
+
+		return "(input" + segments + "|steps\\.[A-Za-z0-9_-]+" + segments + ")";
 	}
 
 }
