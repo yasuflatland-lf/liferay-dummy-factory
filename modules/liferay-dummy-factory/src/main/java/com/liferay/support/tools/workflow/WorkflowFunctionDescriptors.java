@@ -172,11 +172,14 @@ final class WorkflowFunctionDescriptors {
 						"userGroupIds", "long[]", false, "User group ids.",
 						List.of()),
 					parameter(
-						"siteRoleIds", "long[]", false, "Site role ids.",
+						"siteRoleIds", "long[]", false,
+						"Site role ids. Requires a site in groupIds or an " +
+							"organization with a site in organizationIds.",
 						List.of()),
 					parameter(
 						"orgRoleIds", "long[]", false,
-						"Organization role ids.", List.of()),
+						"Organization role ids. Requires organizationIds.",
+						List.of()),
 					parameter(
 						"groupIds", "long[]", false, "Site group ids.",
 						List.of()),
@@ -305,7 +308,14 @@ final class WorkflowFunctionDescriptors {
 					parameter("folderId", "long", false, "Target folder id.", 0),
 					parameter(
 						"locales", "string[]", false,
-						"Explicit locales. If omitted, the default locale of each target site is used.",
+						"Blank entries are ignored. Every other entry must " +
+							"be unique and available in every target site, " +
+							"otherwise the request is rejected and no " +
+							"articles are created. An empty or omitted list " +
+							"uses each site's default locale. " +
+							"The first locale is the article's default language. " +
+							"Every requested locale gets the same title and " +
+							"description as the first.",
 						List.of()),
 					parameter(
 						"neverExpire", "boolean", false,
@@ -315,26 +325,31 @@ final class WorkflowFunctionDescriptors {
 						"Whether the content never requires review.", true),
 					parameter(
 						"createContentsType", "integer", false,
-						"Content creation mode.", 0),
+						"0 = simple, 1 = dummy, 2 = structure/template.", 0),
 					parameter(
-						"baseArticle", "string", false, "Base article content.",
-						""),
+						"baseArticle", "string", false,
+						"Article body. Must be nonblank in mode 0.", ""),
 					parameter(
 						"titleWords", "integer", false,
-						"Generated title word count.", 5),
+						"Title word count. Must be at least 1 in mode 1.", 5),
 					parameter(
 						"totalParagraphs", "integer", false,
-						"Generated paragraph count.", 3),
+						"Paragraph count. Must be at least 1 in mode 1.", 3),
 					parameter(
 						"randomAmount", "integer", false,
-						"Random content amount.", 3),
+						"Random image count. Must be at least 0 in mode 1.", 3),
 					parameter(
 						"linkLists", "string", false, "Link list configuration.",
 						""),
 					parameter(
-						"ddmStructureId", "long", false, "DDM structure id.", 0),
+						"ddmStructureId", "long", false,
+						"DDM structure ID. Must be positive in mode 2. " +
+							"Required fields get generated values, and the " +
+								"request is rejected if any cannot be generated.",
+						0),
 					parameter(
-						"ddmTemplateId", "long", false, "DDM template id.", 0)),
+						"ddmTemplateId", "long", false,
+						"DDM template ID. Must be positive in mode 2.", 0)),
 				"WorkflowStepResult"));
 	}
 

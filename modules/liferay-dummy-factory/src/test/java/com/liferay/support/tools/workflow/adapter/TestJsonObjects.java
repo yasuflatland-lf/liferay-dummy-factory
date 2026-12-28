@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public final class TestJsonObjects {
 
@@ -26,6 +27,22 @@ public final class TestJsonObjects {
 		return (JSONObject)Proxy.newProxyInstance(
 			JSONObject.class.getClassLoader(), new Class<?>[] {JSONObject.class},
 			new JsonObjectInvocationHandler());
+	}
+
+	public static JSONArray stringArray() {
+		return (JSONArray)Proxy.newProxyInstance(
+			JSONArray.class.getClassLoader(), new Class<?>[] {JSONArray.class},
+			new JsonArrayInvocationHandler() {
+
+				@Override
+				protected String _toString() {
+					return _values.stream().map(
+						value -> "\"" + ((String)value).replace(
+							"\\", "\\\\").replace("\"", "\\\"") + "\""
+					).collect(Collectors.joining(",", "[", "]"));
+				}
+
+			});
 	}
 
 	private TestJsonObjects() {
@@ -166,7 +183,7 @@ public final class TestJsonObjects {
 			return _values.toString();
 		}
 
-		private final List<Object> _values = new ArrayList<>();
+		protected final List<Object> _values = new ArrayList<>();
 
 	}
 

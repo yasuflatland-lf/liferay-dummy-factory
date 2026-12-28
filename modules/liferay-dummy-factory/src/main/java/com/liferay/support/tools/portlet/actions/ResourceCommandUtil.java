@@ -168,4 +168,22 @@ class ResourceCommandUtil {
 		}
 	}
 
+	static int parseOptionalInt(
+		JSONObject data, String key, int defaultValue) {
+
+		String value = data.getString(key);
+
+		if ((value == null) || value.isBlank()) {
+			return defaultValue;
+		}
+
+		try {
+			return Integer.parseInt(value.trim());
+		}
+		catch (NumberFormatException exception) {
+			throw new IllegalArgumentException(
+				key + " must be an integer", exception);
+		}
+	}
+
 }

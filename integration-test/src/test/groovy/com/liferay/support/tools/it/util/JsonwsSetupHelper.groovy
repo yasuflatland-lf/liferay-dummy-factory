@@ -1,5 +1,6 @@
 package com.liferay.support.tools.it.util
 
+import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
 import org.slf4j.Logger
@@ -97,14 +98,14 @@ class JsonwsSetupHelper {
 			'Headless POST', 'POST', path, 'application/json', jsonBody)
 	}
 
-	Map createSite(String name, String membershipType = 'open') {
+	Map createSite(String name, String membershipType = 'open', long parentGroupId = 0L) {
 		int type = _siteTypeToConstant(membershipType)
 
 		Map response = _post(
 			'/api/jsonws/group/add-group',
 			[
 				'externalReferenceCode': '',
-				'parentGroupId': '0',
+				'parentGroupId': parentGroupId,
 				'liveGroupId': '0',
 				'nameMap': _localizedJson(name),
 				'descriptionMap': _localizedJson(''),
@@ -124,6 +125,104 @@ class JsonwsSetupHelper {
 			response.groupId as Long)
 
 		return response
+	}
+
+	long createJournalStructure(long siteId, Map fields) {
+		List rows = fields.keySet().collect { name ->
+			[dataLayoutColumns: [[columnSize: 12, fieldNames: [name]]]]
+		}
+		String body = JsonOutput.toJson([
+			availableLanguageIds: ['en_US'], defaultLanguageId: 'en_US',
+			contentType: 'journal', name: [en_US: "Required fields ${siteId}"],
+			description: [:], storageType: 'default',
+			dataDefinitionFields: _journalFields(fields),
+			defaultDataLayout: [
+				dataLayoutFields: [:], dataRules: [], paginationMode: 'single-page',
+				dataLayoutPages: [[
+					dataLayoutRows: rows, title: [en_US: 'Fields'], description: [:]
+				]]
+			]
+		])
+		Map structure = _postJson(
+			"/o/data-engine/v2.0/sites/${siteId}/data-definitions/by-content-type/journal",
+			body) as Map
+
+		assert structure?.id : "Structure creation failed: ${structure}"
+		long id = structure.id as long
+		_tracked << new Tracked(
+			'structure', '/api/jsonws/ddm.ddmstructure/delete-structure',
+			'structureId', id)
+
+		return id
+	}
+
+	long createJournalTemplate(long siteId, long structureId) {
+		Map template = _post('/api/jsonws/ddm.ddmtemplate/add-template', [
+			externalReferenceCode: '', groupId: siteId,
+			classNameId: _classNameId('com.liferay.dynamic.data.mapping.model.DDMStructure'),
+			classPK: structureId,
+			resourceClassNameId: _classNameId('com.liferay.journal.model.JournalArticle'),
+			nameMap: _localizedJson("Display ${structureId}"), descriptionMap: '{}',
+			type: 'display', mode: '', language: 'ftl',
+			script: '<div>Journal article</div>', serviceContext: '{}'
+		]) as Map
+
+		assert template?.templateId : "Template creation failed: ${template}"
+		long id = template.templateId as long
+		_tracked << new Tracked(
+			'template', '/api/jsonws/ddm.ddmtemplate/delete-template',
+			'templateId', id)
+
+		return id
+	}
+
+	private long _classNameId(String value) {
+		Map result = _post('/api/jsonws/classname/fetch-class-name', [value: value]) as Map
+
+		assert result?.value == value : "Class name lookup failed: ${result}"
+		assert (result.classNameId as long) > 0
+
+		return result.classNameId as long
+	}
+
+	private static List _journalFields(Map fields) {
+		return fields.collect { name, definition ->
+			boolean fieldset = definition instanceof Map
+			String type = fieldset ? 'fieldset' : definition
+			Map properties = [fieldReference: name, fieldNamespace: '']
+			Map field = [
+				name: name, label: [en_US: name], fieldType: type,
+				required: !fieldset, localizable: !fieldset, showLabel: true,
+				readOnly: false, repeatable: false, tip: [en_US: ''],
+				defaultValue: [:], customProperties: properties,
+				nestedDataDefinitionFields: []
+			]
+
+			if (fieldset) {
+				field.nestedDataDefinitionFields = _journalFields(definition)
+				properties.rows = definition.keySet().collect { child ->
+					[columns: [[fields: [child], size: 12]]]
+				}
+			}
+			else {
+				properties.dataType = [
+					numeric: 'integer', date: 'date', checkbox: 'boolean', image: 'image'
+				][type] ?: 'string'
+				field.indexType = type in ['rich_text', 'image'] ? 'text' : 'keyword'
+				field.indexable = true
+
+				if (type in ['select', 'radio', 'checkbox_multiple']) {
+					properties.dataSourceType = 'manual'
+					properties.options = [en_US: [
+						[label: 'First', reference: 'FirstRef', value: 'Zulu'],
+						[label: 'Second', reference: 'SecondRef', value: 'Alpha']
+					]]
+					field.defaultValue = [en_US: []]
+				}
+			}
+
+			return field
+		}
 	}
 
 	Map createLayoutSetPrototype(String name) {

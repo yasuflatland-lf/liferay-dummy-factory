@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 
 import {
 	EntityFormConfig,
@@ -8,6 +8,7 @@ import {
 } from '../types';
 import {useFormState} from '../hooks/useFormState';
 import {useProgress} from '../hooks/useProgress';
+import {useRunningEntities} from '../hooks/useRunningEntities';
 import {postResource} from '../utils/api';
 import {parseFileNames, serializeFileNames} from '../utils/fileNames';
 import {translate} from '../utils/i18n';
@@ -50,6 +51,14 @@ function EntityForm({
 		type: 'success' | 'warning' | 'danger';
 	} | null>(null);
 	const {percent, reset, running, start} = useProgress(progressResourceURL);
+
+	const {setRunning} = useRunningEntities();
+
+	useEffect(() => {
+		setRunning(config.entityType, submitting);
+
+		return () => setRunning(config.entityType, false);
+	}, [config.entityType, setRunning, submitting]);
 
 	const isFieldVisible = (field: FieldDefinition): boolean => {
 		if (!field.visibleWhen) {

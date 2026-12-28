@@ -30,6 +30,7 @@ import com.liferay.support.tools.utils.JournalUtils;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
+import java.io.Serializable;
 import java.lang.reflect.Field;
 
 import java.util.ArrayList;
@@ -303,8 +304,8 @@ class CreatorDisplayNameWiringTest {
 
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(count, "Base"), new long[] {20L}, 0L,
-			new String[0], true, true, type, "body", 0, 0, 0, "",
-			structureId, templateId, null);
+			new String[0], true, true, WebContentMode.fromCode(type), "body",
+			1, 1, 0, "", structureId, templateId, null);
 
 		_assertNames(count, creator.create(30L, spec, _progress));
 	}
@@ -361,7 +362,8 @@ class CreatorDisplayNameWiringTest {
 
 		@Override
 		public String buildFields(
-			long groupId, DDMStructure structure, String[] locales) {
+			long groupId, DDMStructure structure, String[] locales,
+			Map<String, Serializable> values) {
 
 			return "<root/>";
 		}
