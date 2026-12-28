@@ -117,6 +117,11 @@ public class WebContentCreator {
 					};
 				}
 				catch (Exception exception) {
+					_log.error(
+						"Failed to resolve the default locale of group " +
+							groupId,
+						exception);
+
 					perSiteResults.add(
 						new WebContentPerSiteResult(
 							groupId, _resolveSiteName(groupId), 0, count,
