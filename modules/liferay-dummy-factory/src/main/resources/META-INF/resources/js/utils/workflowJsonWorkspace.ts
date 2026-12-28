@@ -434,6 +434,23 @@ function getWorkflowJsonSample(sampleId: string): WorkflowJsonSample | null {
 	);
 }
 
+export function resultToneFor(
+	action: 'plan' | 'execute',
+	data: unknown
+): WorkflowJsonResultTone {
+	if (!data || typeof data !== 'object' || Array.isArray(data)) {
+		return 'success';
+	}
+
+	const {execution, errors} = data as Partial<WorkflowExecuteResponse>;
+
+	if (action === 'execute' && execution?.status === 'FAILED') {
+		return 'danger';
+	}
+
+	return Array.isArray(errors) && errors.length > 0 ? 'warning' : 'success';
+}
+
 export function getWorkflowJsonSamples(): WorkflowJsonSample[] {
 	return _sampleDefinitions.map(({request, ...sample}) => ({
 		...sample,
