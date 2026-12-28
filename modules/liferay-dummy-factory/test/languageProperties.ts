@@ -6,19 +6,22 @@ const escapes: Record<string, string> = {
 };
 
 function unescapeProperty(text: string): string {
-	return text.replace(/\\(u[0-9a-fA-F]{4}|.)/gs, (_, escape: string) => {
-		if (escape.startsWith('u')) {
-			if (escape.length !== 5) {
+	return text.replace(
+		/\\(?:u([0-9a-fA-F]{4})|(.))/gs,
+		(_, hex: string | undefined, character: string) => {
+			if (hex) {
+				return String.fromCharCode(parseInt(hex, 16));
+			}
+
+			if (character === 'u') {
 				throw new Error(
 					'Malformed Unicode escape in Language.properties'
 				);
 			}
 
-			return String.fromCharCode(parseInt(escape.slice(1), 16));
+			return escapes[character] ?? character;
 		}
-
-		return escapes[escape] ?? escape;
-	});
+	);
 }
 
 export function parseLanguageProperties(content: string): Map<string, string> {
