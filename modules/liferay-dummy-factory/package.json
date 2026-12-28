@@ -8,7 +8,8 @@
     "@liferay/prettier-plugin": "1.1.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
-    "@types/react": "19.3.4",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "5.1.2",
@@ -28,7 +29,8 @@
     "format": "prettier --write \"{src/main/resources/META-INF/resources/js,test,scripts}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,json}\" \"*.{js,mjs,cjs,ts,mts,cts,json}\"",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "version": "2.0.0"
 }

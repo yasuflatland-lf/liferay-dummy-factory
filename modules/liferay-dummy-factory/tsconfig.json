@@ -1,6 +1,7 @@
 {
 	"compilerOptions": {
 		"allowSyntheticDefaultImports": true,
+		"allowUmdGlobalAccess": true,
 		"esModuleInterop": true,
 		"jsx": "react",
 		"module": "es2022",
@@ -10,10 +11,7 @@
 		"target": "esnext",
 		"skipLibCheck": true,
 		"noEmit": true,
-		"typeRoots": [
-			"./node_modules/@types",
-			"./src/main/resources/META-INF/resources/js/types"
-		]
+		"types": ["node"]
 	},
 	"include": [
 		"src/main/resources/META-INF/resources/**/*.ts",

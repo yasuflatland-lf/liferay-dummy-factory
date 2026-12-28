@@ -301,7 +301,7 @@ describe('WorkflowJsonEditor layout', () => {
 
 		const fetchMock = global.fetch as ReturnType<typeof vi.fn>;
 		const serverCalls = fetchMock.mock.calls.filter(
-			([url]: [string]) => url !== '/o/ldf-workflow/schema'
+			([url]) => url !== '/o/ldf-workflow/schema'
 		);
 
 		expect(serverCalls).toHaveLength(0);
@@ -332,7 +332,7 @@ describe('WorkflowJsonEditor layout', () => {
 
 		const fetchMock = global.fetch as ReturnType<typeof vi.fn>;
 		const serverCalls = fetchMock.mock.calls.filter(
-			([url]: [string]) => url !== '/o/ldf-workflow/schema'
+			([url]) => url !== '/o/ldf-workflow/schema'
 		);
 
 		expect(serverCalls).toHaveLength(0);

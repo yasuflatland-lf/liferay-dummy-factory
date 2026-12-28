@@ -12,7 +12,7 @@ Also run, and report the result of:
 ```bash
 node scripts/check-docs.mjs
 ./gradlew :modules:liferay-dummy-factory:test
-(cd modules/liferay-dummy-factory && yarn test)
+(cd modules/liferay-dummy-factory && yarn test && yarn checkFormat && yarn typecheck)
 ./gradlew :integration-test:compileTestGroovy   # when specs changed
 ```
 
