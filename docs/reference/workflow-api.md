@@ -97,7 +97,7 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 | `organization.create` | organizations | Creates an organization site only when `site` is `true` |
 | `role.create` | roles | |
 | `site.create` | sites | A normal top-level site unless a parent or other site options are passed |
-| `user.create` | users | Unless `fakerEnable` is true, `baseName` (lowercased) must match `^[a-z0-9._-]+$`. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. |
+| `user.create` | users | When Faker is off, the lowercased `baseName` must match `^[a-z0-9._-]+$`. It cannot start with a dot or contain consecutive dots. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. |
 | `blogs.create` | blog entries | needs `groupId > 0` |
 | `document.create` | documents | needs `groupId > 0`; with no `uploadedFiles` it generates placeholder text files (`"Test document: <title>"`) |
 | `layout.create` | pages | needs `groupId > 0` |

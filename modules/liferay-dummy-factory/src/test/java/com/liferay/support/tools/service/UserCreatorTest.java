@@ -3,6 +3,7 @@ package com.liferay.support.tools.service;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.liferay.portal.kernel.exception.UserEmailAddressException;
@@ -204,6 +205,22 @@ class UserCreatorTest {
 		finally {
 			Locale.setDefault(original);
 		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {".a", "..", "a..b"})
+	void rejectsInvalidEmailLocalPartBeforeAddingUsers(String baseName) {
+		assertThrows(
+			IllegalArgumentException.class, () -> _create(1, baseName, false));
+
+		assertTrue(_calls.isEmpty());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"a.", "a.b"})
+	void acceptsSingleDotBeforeSuffix(String baseName) throws Throwable {
+		assertTrue(_create(1, baseName, false).success());
+		assertEquals(baseName + "-1@example.com", _calls.get(0)[7]);
 	}
 
 	@Test

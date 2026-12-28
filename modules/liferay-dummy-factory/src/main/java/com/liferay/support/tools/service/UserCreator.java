@@ -80,6 +80,12 @@ public class UserCreator {
 							"'.', '_', or '-'");
 			}
 
+			if (baseName.startsWith(".") || baseName.contains("..")) {
+				throw new IllegalArgumentException(
+					"Invalid baseName '" + baseName +
+						"': must not start with a dot or contain consecutive dots");
+			}
+
 			batchSpec = new BatchSpec(batchSpec.count(), normalizedBaseName);
 		}
 
