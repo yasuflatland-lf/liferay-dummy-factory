@@ -99,7 +99,8 @@ final class CreatorTestSupport {
 		}
 
 		@Override
-		public void role(long companyId, String parameter, long id) {
+		public void role(
+			long companyId, String parameter, long id, RoleType expected) {
 		}
 
 		@Override
