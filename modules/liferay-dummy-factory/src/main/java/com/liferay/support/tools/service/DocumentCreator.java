@@ -38,7 +38,8 @@ public class DocumentCreator {
 		_companyScopedIds.group(companyId, "groupId", groupId);
 
 		if (folderId != 0) {
-			_companyScopedIds.dlFolder(companyId, "folderId", folderId);
+			_companyScopedIds.dlFolder(
+				companyId, groupId, "folderId", folderId);
 		}
 
 		List<FileEntry> tempFileEntries = _loadTempFiles(
@@ -50,7 +51,7 @@ public class DocumentCreator {
 				BatchRunner.SkipRule.of(PortalException.class), progress,
 				(title, index) -> {
 					ServiceContext serviceContext = _newServiceContext(
-						userId, tags);
+						userId, companyId, groupId, tags);
 
 					if (tempFileEntries.isEmpty()) {
 						byte[] content = ("Test document: " + title).getBytes(
@@ -78,10 +79,12 @@ public class DocumentCreator {
 	}
 
 	private ServiceContext _newServiceContext(
-		long userId, AssetTagNames tags) {
+		long userId, long companyId, long groupId, AssetTagNames tags) {
 
 		ServiceContext serviceContext = new ServiceContext();
 
+		serviceContext.setCompanyId(companyId);
+		serviceContext.setScopeGroupId(groupId);
 		serviceContext.setUserId(userId);
 
 		if (!tags.isEmpty()) {

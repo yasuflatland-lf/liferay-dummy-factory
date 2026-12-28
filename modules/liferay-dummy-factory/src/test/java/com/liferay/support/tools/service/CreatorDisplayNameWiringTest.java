@@ -303,8 +303,8 @@ class CreatorDisplayNameWiringTest {
 
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(count, "Base"), new long[] {20L}, 0L,
-			new String[0], true, true, type, "body", 0, 0, 0, "",
-			structureId, templateId, null);
+			new String[0], true, true, WebContentMode.fromCode(type), "body",
+			0, 0, 0, "", structureId, templateId, null);
 
 		_assertNames(count, creator.create(30L, spec, _progress));
 	}

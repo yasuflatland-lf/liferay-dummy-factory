@@ -14,6 +14,7 @@ import com.liferay.support.tools.service.AssetTagNames;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
+import com.liferay.support.tools.service.WebContentMode;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
 
 import jakarta.portlet.ResourceRequest;
@@ -56,14 +57,13 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 					ResourceCommandUtil.parseBatchSpec(data),
 					groupIds,
 					ResourceCommandUtil.parseOptionalId(data, "folderId"),
-					ResourceCommandUtil.splitValues(
-						data.getString("locales"), ","),
+					ResourceCommandUtil.readStringList(data, "locales"),
 					ResourceCommandUtil.optBoolean(
 						data, "neverExpire", true),
 					ResourceCommandUtil.optBoolean(
 						data, "neverReview", true),
-					GetterUtil.getInteger(
-						data.getString("createContentsType")),
+					WebContentMode.fromCode(
+						GetterUtil.getInteger(data.getString("createContentsType"))),
 					GetterUtil.getString(data.getString("baseArticle")),
 					GetterUtil.getInteger(
 						data.getString("titleWords"), 5),
