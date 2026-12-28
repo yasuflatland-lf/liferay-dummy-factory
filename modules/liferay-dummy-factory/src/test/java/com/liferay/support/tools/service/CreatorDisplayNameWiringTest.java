@@ -30,6 +30,7 @@ import com.liferay.support.tools.utils.JournalUtils;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
+import java.io.Serializable;
 import java.lang.reflect.Field;
 
 import java.util.ArrayList;
@@ -361,7 +362,8 @@ class CreatorDisplayNameWiringTest {
 
 		@Override
 		public String buildFields(
-			long groupId, DDMStructure structure, String[] locales) {
+			long groupId, DDMStructure structure, String[] locales,
+			Map<String, Serializable> values) {
 
 			return "<root/>";
 		}

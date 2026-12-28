@@ -11,7 +11,7 @@ final class StructureTemplateArticleDraftFactory implements ArticleDraftFactory 
 	StructureTemplateArticleDraftFactory(
 		JournalUtils journalUtils, long groupId, String[] locales,
 		DDMStructure ddmStructure, String ddmTemplateKey,
-		WebContentBatchSpec spec) {
+		WebContentBatchSpec spec, StructureFieldValues fieldValues) {
 
 		_journalUtils = journalUtils;
 		_groupId = groupId;
@@ -19,6 +19,7 @@ final class StructureTemplateArticleDraftFactory implements ArticleDraftFactory 
 		_ddmStructure = ddmStructure;
 		_ddmTemplateKey = ddmTemplateKey;
 		_spec = spec;
+		_fieldValues = fieldValues;
 		_defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
 	}
 
@@ -26,7 +27,8 @@ final class StructureTemplateArticleDraftFactory implements ArticleDraftFactory 
 	public ArticleDraft draft(String title, int index) throws Exception {
 		return new ArticleDraft(
 			_defaultLocale, title, _spec.batch().baseName(),
-			_journalUtils.buildFields(_groupId, _ddmStructure, _locales),
+			_journalUtils.buildFields(
+				_groupId, _ddmStructure, _locales, _fieldValues.forTitle(title)),
 			_ddmStructure.getStructureId(),
 			_ddmStructure.getStructureKey(), _ddmTemplateKey);
 	}
@@ -34,6 +36,7 @@ final class StructureTemplateArticleDraftFactory implements ArticleDraftFactory 
 	private final DDMStructure _ddmStructure;
 	private final String _ddmTemplateKey;
 	private final Locale _defaultLocale;
+	private final StructureFieldValues _fieldValues;
 	private final long _groupId;
 	private final JournalUtils _journalUtils;
 	private final String[] _locales;

@@ -79,7 +79,8 @@ public class DDMLocalUtil {
 		if (fieldsDisplayField == null) {
 			StringBundler fieldsDisplayFieldSB = new StringBundler(fieldsMap.size() * 4 - 1);
 
-			for (String fieldName : fields.getNames()) {
+			// JournalConverter needs each fieldset before its children.
+			for (String fieldName : fieldsMap.keySet()) {
 				fieldsDisplayFieldSB.append(fieldName);
 				fieldsDisplayFieldSB.append(_INSTANCE_SEPARATOR);
 				fieldsDisplayFieldSB.append(StringUtil.randomString());

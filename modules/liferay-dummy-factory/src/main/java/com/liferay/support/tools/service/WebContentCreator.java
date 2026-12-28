@@ -58,9 +58,17 @@ public class WebContentCreator {
 			_companyScopedIds.journalFolder(companyId, "folderId", folderId);
 		}
 
+		StructureFieldValues fieldValues = null;
+
 		if (ddmStructureId != 0) {
-			_companyScopedIds.ddmStructure(
+			DDMStructure structure = _companyScopedIds.ddmStructure(
 				companyId, "ddmStructureId", ddmStructureId);
+
+			if (spec.mode() == WebContentMode.STRUCTURE_TEMPLATE) {
+				fieldValues = new StructureFieldValues(
+					structure.getStructureId(),
+					structure.getFullHierarchyDDMForm().getDDMFormFields());
+			}
 		}
 
 		if (ddmTemplateId != 0) {
@@ -148,7 +156,7 @@ public class WebContentCreator {
 				case STRUCTURE_TEMPLATE ->
 					new StructureTemplateArticleDraftFactory(
 						_journalUtils, groupId, locales, ddmStructure,
-						templateKey, spec);
+						templateKey, spec, fieldValues);
 			};
 
 			perSiteResults.add(

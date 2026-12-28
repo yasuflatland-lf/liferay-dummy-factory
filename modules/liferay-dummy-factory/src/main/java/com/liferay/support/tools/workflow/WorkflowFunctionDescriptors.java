@@ -332,7 +332,11 @@ final class WorkflowFunctionDescriptors {
 						"linkLists", "string", false, "Link list configuration.",
 						""),
 					parameter(
-						"ddmStructureId", "long", false, "DDM structure id.", 0),
+						"ddmStructureId", "long", false,
+						"Structure ID for structure/template mode. Required " +
+							"fields get generated values, and the request is " +
+								"rejected if any cannot be generated.",
+						0),
 					parameter(
 						"ddmTemplateId", "long", false, "DDM template id.", 0)),
 				"WorkflowStepResult"));

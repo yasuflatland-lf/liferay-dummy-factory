@@ -3,6 +3,12 @@ package com.liferay.support.tools.it.spec
 import com.liferay.support.tools.it.util.JsonwsSetupHelper
 import com.liferay.support.tools.it.util.LdfResourceClient
 
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.xpath.XPathConstants
+import javax.xml.xpath.XPathFactory
+
+import org.xml.sax.InputSource
+
 import spock.lang.Shared
 
 import org.slf4j.Logger
@@ -12,27 +18,6 @@ class WebContentCreationSpec extends BaseLiferaySpec {
 
 	private static final Logger log = LoggerFactory.getLogger(
 		WebContentCreationSpec)
-
-	private static final String DDM_DEFINITION = '''{
-		"availableLanguageIds": ["en_US"],
-		"defaultLanguageId": "en_US",
-		"fields": [{
-			"dataType": "string",
-			"fieldNamespace": "",
-			"indexType": "keyword",
-			"label": {"en_US": "Body"},
-			"localizable": true,
-			"name": "body",
-			"readOnly": false,
-			"repeatable": false,
-			"required": false,
-			"showLabel": true,
-			"type": "text"
-		}]
-	}'''
-
-	private static final String DDM_TEMPLATE_SCRIPT =
-		'<div>${body.getData()}</div>'
 
 	@Shared
 	LdfResourceClient ldf
@@ -188,6 +173,63 @@ class WebContentCreationSpec extends BaseLiferaySpec {
 		}
 	}
 
+	def 'stores required text, numeric, date and select values for every article'() {
+		given:
+		Map request = _structureRequest([
+			Heading: 'text', Quantity: 'numeric', Published: 'date', Topic: 'select'
+		])
+
+		when:
+		Map response = ldf.createWebContent(request)
+
+		then:
+		_assertCreated(response, request)
+		_assertArticles(request) { title ->
+			[Heading: title, Quantity: '1', Published: '1970-01-01', Topic: ['Zulu']]
+		}
+
+		cleanup:
+		_deleteArticles(request)
+	}
+
+	def 'stores rich text, checkbox, radio, multiple choice, color and nested text'() {
+		given:
+		Map request = _structureRequest([
+			Body: 'rich_text', Enabled: 'checkbox', Priority: 'radio',
+			Tags: 'checkbox_multiple', Accent: 'color', Section: [Caption: 'text']
+		])
+
+		when:
+		Map response = ldf.createWebContent(request)
+
+		then:
+		_assertCreated(response, request)
+		_assertArticles(request) { title ->
+			[Body: "<p>${title}</p>".toString(), Enabled: 'false', Priority: 'Zulu',
+				Tags: '["Zulu"]', Accent: '#000000', 'Section/Caption': title]
+		}
+
+		cleanup:
+		_deleteArticles(request)
+	}
+
+	def 'rejects a required image without creating any articles'() {
+		given:
+		Map request = _structureRequest([Photo: 'image'])
+
+		when:
+		Map response = ldf.createWebContent(request)
+
+		then:
+		assert response.success == false : "${response}"
+		response.error == "ddmStructureId ${request.ddmStructureId} has a required field " +
+			"'Photo' of type 'image' that cannot be generated"
+		_articles(request) == []
+
+		cleanup:
+		_deleteArticles(request)
+	}
+
 	def 'rejects a missing structure id before creating in any site'() {
 		// CompanyScopedIds validates ddmStructureId before the first site's
 		// transaction, so the whole batch is rejected as invalid input.
@@ -279,6 +321,92 @@ class WebContentCreationSpec extends BaseLiferaySpec {
 		entryB != null
 		(entryB.failed as int) == 3
 		(entryB.error as String)?.trim()
+	}
+
+	private Map _structureRequest(Map fields) {
+		long siteId = jsonws.createSite("WcmFields-${System.nanoTime()}").groupId as long
+		long structureId = jsonws.createJournalStructure(siteId, fields)
+
+		return [
+			count: 2, baseName: 'Structured', groupIds: [siteId], folderId: 0,
+			locales: 'en_US', createContentsType: '2', ddmStructureId: structureId,
+			ddmTemplateId: jsonws.createJournalTemplate(siteId, structureId)
+		]
+	}
+
+	private static void _assertCreated(Map response, Map request) {
+		assert response.error == null : "creator failed: ${response}"
+		assert response.ok == true
+		assert response.totalRequested == request.count
+		assert response.totalCreated == request.count
+		assert response.perSite.size() == 1
+		assert (response.perSite[0].groupId as long) == request.groupIds[0]
+		assert response.perSite[0].created == request.count
+		assert response.perSite[0].failed == 0
+	}
+
+	private List _articles(Map request) {
+		return jsonwsGet(
+			"journal.journalarticle/get-articles" +
+			"/group-id/${request.groupIds[0]}/folder-id/0/locale/en_US") as List
+	}
+
+	private void _assertArticles(Map request, Closure expectedValues) {
+		List articles = _articles(request)
+
+		assert articles.size() == request.count
+		assert articles.every { (it.groupId as long) == request.groupIds[0] }
+		assert articles*.title.sort() == ['Structured 1', 'Structured 2']
+
+		def factory = DocumentBuilderFactory.newInstance()
+		factory.setFeature('http://apache.org/xml/features/disallow-doctype-decl', true)
+		factory.setCoalescing(true)
+		def builder = factory.newDocumentBuilder()
+		def xpath = XPathFactory.newInstance().newXPath()
+
+		articles.each { article ->
+			def xml = builder.parse(new InputSource(new StringReader(article.content)))
+			Map expected = expectedValues(article.title)
+
+			assert xpath.evaluate(
+				'count(//dynamic-content)', xml, XPathConstants.NUMBER) == expected.size()
+
+			expected.each { path, value ->
+				String elements = path.split('/').collect { name ->
+					"dynamic-element[@name='${name}']"
+				}.join('/')
+				String content = "/root/${elements}/dynamic-content[@language-id='en_US']"
+
+				// Select stores options as elements. Radio and checkbox_multiple
+				// have direct text alongside a separate option-reference element.
+				if (value instanceof List) {
+					def options = xpath.evaluate(
+						"${content}/option", xml, XPathConstants.NODESET)
+
+					assert (0..<options.length).collect { options.item(it).textContent } == value
+				}
+				else {
+					def text = xpath.evaluate(
+						"${content}/text()[normalize-space()]", xml, XPathConstants.NODESET)
+
+					assert text.length == 1 : "${path} in ${article.content}"
+					assert text.item(0).textContent.trim() == value : "${path} in ${article.title}"
+				}
+			}
+		}
+	}
+
+	private void _deleteArticles(Map request) {
+		if (request) {
+			_articles(request).each { article ->
+				assert (article.groupId as long) == request.groupIds[0]
+				assert article.articleId
+				assert jsonwsPost('journal.journalarticle/delete-article', [
+					groupId: request.groupIds[0], articleId: article.articleId,
+					articleURL: '', serviceContext: '{}'
+				]) == null
+			}
+		}
 	}
 
 	private static int _countParagraphLines(String content) {

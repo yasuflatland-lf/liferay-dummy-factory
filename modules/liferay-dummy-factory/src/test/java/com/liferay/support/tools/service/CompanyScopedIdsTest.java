@@ -3,6 +3,7 @@ package com.liferay.support.tools.service;
 import static com.liferay.support.tools.service.CreatorTestSupport.inject;
 import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
 
+import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
@@ -21,6 +22,24 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class CompanyScopedIdsTest {
+
+	@Test
+	public void returnsValidatedStructure() throws Exception {
+		CompanyScopedIds ids = new CompanyScopedIds();
+		DDMStructure structure = TestModelProxyUtil.proxy(
+			DDMStructure.class, Map.of("getCompanyId", 10L));
+
+		injectProxy(
+			ids, "_ddmStructureLocalService",
+			(service, method, args) -> {
+				assertEquals("fetchDDMStructure", method.getName());
+				assertEquals(40L, args[0]);
+
+				return structure;
+			});
+
+		assertSame(structure, ids.ddmStructure(10L, "ddmStructureId", 40L));
+	}
 
 	@Test
 	public void matchingCompanyIsAccepted() {

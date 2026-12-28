@@ -11,7 +11,6 @@ import com.liferay.support.tools.constants.LDFPortletKeys;
 
 import java.io.Serializable;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.osgi.service.component.annotations.Component;
@@ -54,29 +53,24 @@ public class JournalUtils {
 	}
 
 	/**
-	 * Build content field
+	 * Build article content XML from the supplied structure field values.
 	 *
-	 * @param groupId Company group ID
+	 * @param groupId site ID
 	 * @param ddmStructure DDM structure
 	 * @param locales language IDs. The array must not be empty. The first
 	 *        language ID sets the content's default language, so the article's
 	 *        title map must contain a title in that language.
-	 * @return DDMStructure applied content XML strings
-	 * @throws Exception
+	 * @param values field values by name, with parents before children
+	 * @return article content XML
+	 * @throws Exception if the conversion fails
 	 */
 	public String buildFields(
-			long groupId, DDMStructure ddmStructure, String[] locales)
+			long groupId, DDMStructure ddmStructure, String[] locales,
+			Map<String, Serializable> values)
 		throws Exception {
 
-		Map<String, Serializable> fieldsMap = new ConcurrentHashMap<>();
-		Set<String> fieldNames = ddmStructure.getFieldNames();
-
-		for (String fieldName : fieldNames) {
-			fieldsMap.put(fieldName, "");
-		}
-
 		Fields fields = _ddmLocalUtil.toFields(
-			ddmStructure.getStructureId(), fieldsMap, locales,
+			ddmStructure.getStructureId(), values, locales,
 			LocaleUtil.fromLanguageId(locales[0]));
 
 		return _journalConverter.getContent(ddmStructure, fields, groupId);
