@@ -15,7 +15,7 @@ Explanations live in [`docs/architecture/backend.md`](../../../../../docs/archit
 - **`parseBatchSpec`** requires a `baseName` field in the matching frontend form.
 - **Constants** shared between layers live in `constants/LDFPortletKeys`; the service layer never references a resource command class (e.g. use `LDFPortletKeys.DOCUMENT_TEMP_FOLDER_NAME`).
 - **UseCase** only for read-only, non-fatal enrichment after the Creator (catch `Exception`, WARN with the exception, sentinel values). Never inside a Creator loop; not for mere field projection.
-- **`DataListProvider`** needing request parameters overrides the 3-argument `getOptions`.
+- **`DataListProvider`** needing request parameters overrides the 3-argument `getOptions`. Validate every entity ID with `CompanyScopedIds` before querying. See [Data list providers](../../../../../docs/architecture/backend.md#data-list-providers).
 
 ## Liferay APIs
 
