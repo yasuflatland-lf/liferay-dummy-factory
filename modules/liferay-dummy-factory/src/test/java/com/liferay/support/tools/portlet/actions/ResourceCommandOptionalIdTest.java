@@ -38,7 +38,7 @@ class ResourceCommandOptionalIdTest extends ResourceCommandTestSupport {
 	@ParameterizedTest(name = "{0}.{1} = [{2}]")
 	@MethodSource("_cases")
 	void parsesOptionalId(
-			String command, String field, String value, Long expected)
+			String command, String field, Object value, Long expected)
 		throws Exception {
 
 		JSONObject data = TestJsonObjects.object();
@@ -108,7 +108,11 @@ class ResourceCommandOptionalIdTest extends ResourceCommandTestSupport {
 			_ids("MBThread", "categoryId"),
 			_ids("Wcm", "folderId"),
 			_ids("Wcm", "ddmStructureId"),
-			_ids("Wcm", "ddmTemplateId")
+			_ids("Wcm", "ddmTemplateId"),
+			Stream.of(
+				Arguments.of("Wcm", "folderId", "-1", -1L),
+				Arguments.of("Wcm", "ddmStructureId", "-1", -1L),
+				Arguments.of("Wcm", "ddmTemplateId", "-1", -1L))
 		).flatMap(stream -> stream);
 	}
 
@@ -133,6 +137,9 @@ class ResourceCommandOptionalIdTest extends ResourceCommandTestSupport {
 			Arguments.of(command, field, "", 0L),
 			Arguments.of(command, field, "  ", 0L),
 			Arguments.of(command, field, null, 0L),
+			Arguments.of(command, field, "0", 0L),
+			Arguments.of(command, field, "4294967301", 4294967301L),
+			Arguments.of(command, field, 4294967301L, 4294967301L),
 			Arguments.of(command, field, " 5 ", 5L),
 			Arguments.of(command, field, "5", 5L));
 	}

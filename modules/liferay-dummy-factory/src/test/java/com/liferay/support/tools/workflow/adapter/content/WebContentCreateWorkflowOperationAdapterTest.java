@@ -44,6 +44,8 @@ class WebContentCreateWorkflowOperationAdapterTest {
 
 			adapter.execute(new WorkflowExecutionContext(41L), parameters);
 
+			assertArrayEquals(
+				new long[] {201L, 202L}, creator._spec.groupIds());
 			assertArrayEquals(new String[0], creator._spec.locales());
 		}
 	}
