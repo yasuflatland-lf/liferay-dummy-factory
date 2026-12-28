@@ -7,6 +7,8 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.BatchSpec;
 
+import java.math.BigInteger;
+
 import java.util.Arrays;
 import java.util.function.Function;
 
@@ -30,9 +32,22 @@ class ResourceCommandUtil {
 	}
 
 	static BatchSpec parseBatchSpec(JSONObject data) {
-		return new BatchSpec(
-			GetterUtil.getInteger(data.getString("count")),
-			data.getString("baseName"));
+		return new BatchSpec(parseCount(data), data.getString("baseName"));
+	}
+
+	static int parseCount(JSONObject data) {
+		try {
+			BigInteger count = new BigInteger(data.getString("count").trim());
+
+			return count.max(
+				BigInteger.valueOf(Integer.MIN_VALUE)
+			).min(
+				BigInteger.valueOf(Integer.MAX_VALUE)
+			).intValue();
+		}
+		catch (NumberFormatException numberFormatException) {
+			return 0;
+		}
 	}
 
 	static void setErrorResponse(JSONObject responseJson, Throwable throwable) {
