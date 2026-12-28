@@ -75,6 +75,13 @@ yarn checkFormat     # verify
 
 Java follows Liferay conventions (tabs, `_` prefix for private members); see [`src/main/java/AGENTS.md`](../../modules/liferay-dummy-factory/src/main/java/AGENTS.md#java-conventions).
 
+## Check TypeScript
+
+```bash
+cd modules/liferay-dummy-factory
+yarn typecheck
+```
+
 ## Where to go next
 
 - How the code is organized: [architecture overview](../architecture/overview.md)

@@ -45,6 +45,7 @@ Yarn only. Use Yarn classic to install dependencies and run package scripts, eve
 
 | Pair | Why |
 |---|---|
+| `@types/node` ↔ Node in `mise.toml` | Match the major so TypeScript checks against the Node APIs available to the tests |
 | `vitest` ↔ `@vitest/coverage-v8` | Exact peer dependency; a lone `vitest` bump installs with only a warning and then `vitest run --coverage` fails in CI |
 | module `vite` ↔ root `package.json` `resolutions.vite` | The resolution collapses every transitive `vite` request onto one copy. A nested second copy once pulled in a third `esbuild` line whose post-install check failed (`Expected "0.27.7" but got "0.28.1"`) |
 | `@types/react` ↔ `@types/react-dom` | Use the highest patch published for **both**; skew silently corrupts types such as `ReactNode` |
@@ -53,6 +54,12 @@ Yarn only. Use Yarn classic to install dependencies and run package scripts, eve
 | Playwright Java (`test.playwright.version`) ↔ Maven Central | Confirm the POM exists before bumping ([how](playwright.md#basics)) |
 
 ### TypeScript
+
+`yarn typecheck` checks the sources and tests without emitting files. esbuild and Vitest only strip types.
+
+The esbuild banner in `modules/liferay-dummy-factory/scripts/build.mjs` imports React from Liferay for the whole bundle. `allowUmdGlobalAccess` lets JSX use React without a separate import in each module. `"types": ["node"]` loads Node globals for the tests and excludes unrelated ambient types.
+
+`tsconfig.json` leaves `typeRoots` unset because Yarn hoists `@types` to the repository root.
 
 TypeScript 6 rejects `moduleResolution: "node"` and `baseUrl`; `tsconfig.json` uses `moduleResolution: "bundler"` without `baseUrl`.
 

@@ -45,6 +45,10 @@ jobs:
         working-directory: modules/liferay-dummy-factory
         run: yarn checkFormat
 
+      - name: Check types
+        working-directory: modules/liferay-dummy-factory
+        run: yarn typecheck
+
       - name: Upload coverage to Codecov
         if: always()
         uses: codecov/codecov-action@v7
