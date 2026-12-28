@@ -83,7 +83,7 @@ Examples: `input.pageTitle`, `steps.createSite.items[0].groupId`, `steps.createS
 | `execution` | `null` when validation failed, otherwise a `WorkflowExecutionResult` with one result per step |
 | `errors` | empty when validation passed, otherwise structured validation errors |
 
-Each step result follows the [batch response contract](../architecture/backend.md#batch-response-contract): `{success, count, requested, skipped, items, error?}`; over HTTP the `error` key is always present and is `null` on success.
+A step's `result` follows the [batch response contract](../architecture/backend.md#batch-response-contract) only when the adapter returns a result, including a reported failure. If parameter resolution or the adapter throws, the step has `error.code` set to `STEP_EXECUTION_FAILED` and `result` is `null`. Steps with status `NOT_EXECUTED` have both `result` and `error` set to `null`.
 
 The engine's `WorkflowStepResult` enforces the three rules of that contract, but accepts `requested == 0`. `count` need not equal the number of `items` because `webContent.create` returns one item per site (see the `WebContentCreator` exception in the [batch response contract](../architecture/backend.md#batch-response-contract)).
 
@@ -93,20 +93,20 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 
 | Operation | Creates | Notes |
 |---|---|---|
-| `company.create` | virtual instances | See [generated names](../architecture/backend.md#generated-names) for `webId`, `virtualHostname` and `mx`. |
+| `company.create` | virtual instances | Rejects surrounding whitespace in `webId`, `virtualHostname` and `mx`. See [generated names](../architecture/backend.md#generated-names). |
 | `organization.create` | organizations | Creates an organization site only when `site` is `true` |
 | `role.create` | roles | |
 | `site.create` | sites | A normal top-level site unless a parent or other site options are passed |
 | `user.create` | users | When Faker is off, the lowercased `baseName` must match `^[a-z0-9._-]+$`. It cannot start with a dot or contain consecutive dots. See [generated names](../architecture/backend.md#generated-names) for screen names and email addresses. |
-| `blogs.create` | blog entries | needs `groupId > 0` |
+| `blogs.create` | blog entries | Requires `groupId > 0` and non-blank `content`. Trackback URLs are stored on the entry only when `allowTrackbacks` is `true`. No requests are sent to those URLs. |
 | `document.create` | documents | Requires `groupId > 0`. `uploadedFiles` names files the calling user uploaded to the portlet's temporary folder for the same `groupId`. If any file cannot be loaded, the request fails without creating documents or deleting files. Loaded files are deleted after the batch succeeds or fails, so upload them again before reuse in another step or run. Blank entries are ignored. An empty list generates placeholder text files (`"Test document: <title>"`). |
 | `layout.create` | pages | needs `groupId > 0` |
 | `webContent.create` | web content articles | takes `groupIds`; a scalar `from` reference is accepted and wrapped in a one-element list; the input `count` is per site; returns one item per target site (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites, with `requested = count × groupIds.length` and `count` = total articles |
 | `vocabulary.create` | vocabularies | needs `groupId > 0` |
 | `category.create` | categories | needs `groupId > 0` and a vocabulary |
 | `mbCategory.create` | message-board categories | needs `groupId > 0` |
-| `mbThread.create` | message-board threads | needs `groupId > 0` |
-| `mbReply.create` | replies | requires `count`, `threadId`, `body`; has **no** `baseName` |
+| `mbThread.create` | message-board threads | Requires `groupId > 0`. A non-zero `categoryId` must belong to `groupId` (see [input boundary policy](../architecture/backend.md#input-boundary-policy)). |
+| `mbReply.create` | replies | requires `count`, `threadId`, `body`; has **no** `baseName`. Subjects are `RE: reply <n>`. |
 
 - **`count` is capped per step** and larger values are rejected, never truncated; for `webContent.create` the cap applies to `count × groupIds.length` — see the [count cap](../architecture/backend.md#parameters-batchspec-and-batchspec).
 - Referenced entity IDs follow the shared [input boundary policy](../architecture/backend.md#input-boundary-policy).
@@ -116,7 +116,7 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 
 ## RC ↔ workflow adapter field parity
 
-A resource command's `toJson` lambda and the matching adapter's item mapper expose **the same fields in the same order**, so a `from` reference resolves identically whichever path created the entity. Add a field to both in the same change.
+A resource command's `toJson` lambda and the matching adapter's item mapper expose **the same fields in the same order**, so a `from` reference resolves identically whichever path created the entity. Add a field to both in the same change. A `?` marks a field present only when set.
 
 | Entity | Item fields |
 |---|---|
@@ -125,9 +125,13 @@ A resource command's `toJson` lambda and the matching adapter's item mapper expo
 | MBCategory | `categoryId`, `groupId`, `name` |
 | MBThread | `categoryId`, `groupId`, `messageId`, `subject`, `threadId` |
 | MBReply | `body`, `messageId`, `subject` |
+| Company | `companyId`, `webId` |
 | Organization | `name`, `organizationId` |
 | Role | `name`, `roleId`, `type` |
+| Site | `groupId`, `name`, `inheritContent`, `parentGroupId`, `publicLayoutSetPrototypeUuid?`, `privateLayoutSetPrototypeUuid?` |
+| User | `emailAddress`, `screenName`, `userId`, `groupId?`, `publicLayoutSetPrototypeUuid?`, `privateLayoutSetPrototypeUuid?` |
 | Blogs | `entryId`, `title` |
+| Document | `fileEntryId`, `title` |
 | Layout | `friendlyURL`, `layoutId`, `name`, `plid` |
 
 ## Bundled samples

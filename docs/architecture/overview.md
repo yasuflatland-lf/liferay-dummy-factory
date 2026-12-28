@@ -59,7 +59,7 @@ There are two entry points that create data, and both converge on the same `*Cre
 
 | Entry point | Used by | Request shape | Response shape |
 |---|---|---|---|
-| `MVCResourceCommand` `/ldf/<entity>` | the per-entity forms in the portlet | form POST with a JSON `data` parameter | `{success, count, requested, skipped, items, error?}` |
+| `MVCResourceCommand` `/ldf/<entity>` | the per-entity forms in the portlet | form POST with a JSON `data` parameter | `{success, count, requested, skipped, items, error?}` except for [`/ldf/wcm` per-site results](backend.md#resource-commands) |
 | JAX-RS `/o/ldf-workflow/{plan,execute,schema,functions}` | the Workflow JSON tab, scripts, tests | workflow JSON ([contract](../reference/workflow-api.md)) | plan / execution result with one step result per step |
 
 Because both paths call the same Creator and return the same item fields, a workflow step and a form submission are interchangeable. Keeping them that way is a rule: see [RC ↔ adapter field parity](../reference/workflow-api.md#rc--workflow-adapter-field-parity).
