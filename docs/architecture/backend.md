@@ -83,6 +83,8 @@ Both `/ldf/wcm` and `webContent.create` pass `locales` to `WebContentBatchSpec` 
 
 An empty array uses each target site's default locale without an availability check. Missing or blank input also produces an empty array. If the default locale lookup throws an exception, that site reports a failure and the other sites continue. For a missing group or an invalid configured language, Liferay returns the portal default.
 
+The first resolved locale sets the article's default language. In all three modes, every requested locale gets the same title and description as the first. Dummy mode generates the title once, passing the first locale's language code to Datafaker. The factories reuse generated text without translating it.
+
 ## Creators
 
 `BatchRunner` owns the entire batch loop for `VocabularyCreator`, `CategoryCreator`, `MBCategoryCreator`, `MBThreadCreator`, `MBReplyCreator`, `RoleCreator`, `OrganizationCreator`, `SiteCreator`, `LayoutCreator`, `BlogsCreator`, `CompanyCreator`, `UserCreator` and `DocumentCreator`. New Creators delegate to `BatchRunner.run`. Only `WebContentCreator` keeps its own loop because it [returns one result per site](#batch-response-contract).

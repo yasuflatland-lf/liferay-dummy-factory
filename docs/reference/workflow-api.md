@@ -149,6 +149,7 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 | `mbReply.create` | replies | requires `count`, `threadId`, `body`; has **no** `baseName`. Subjects are `RE: reply <n>`. |
 
 - **`count` is capped per step** and larger values are rejected, never truncated; for `webContent.create` the cap applies to `count × groupIds.length` — see the [count cap](../architecture/backend.md#parameters-batchspec-and-batchspec).
+- For `webContent.create`, see [how the article factories use `locales`](../architecture/backend.md#web-content-locales).
 - Referenced entity IDs follow the shared [input boundary policy](../architecture/backend.md#input-boundary-policy).
 - **`groupId: 0` is not "the default site".** Site-scoped operations reject it. Chain a `site.create` step and reference `steps.<id>.items[0].groupId`.
 - **Optional parameters** use `WorkflowParameterValues.optional*` helpers, which return the default for missing or null values. Optional numeric, boolean, and enum readers also use the default for blank strings. `optionalString` returns blank strings as given. Boolean readers accept `true` and `false` in any letter case but reject surrounding whitespace. Numeric readers trim strings before parsing. Required parameters use `require*` helpers that reject missing values. Adapters read parameters through these `optional*` and `require*` helpers and do not re-implement their rules. For integer parameters, readers reject fractional or out-of-range JSON numbers and never truncate them.

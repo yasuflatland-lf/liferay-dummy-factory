@@ -312,7 +312,10 @@ final class WorkflowFunctionDescriptors {
 							"be unique and available in every target site, " +
 							"otherwise the request is rejected and no " +
 							"articles are created. An empty or omitted list " +
-							"uses each site's default locale.",
+							"uses each site's default locale. " +
+							"The first locale is the article's default language. " +
+							"Every requested locale gets the same title and " +
+							"description as the first.",
 						List.of()),
 					parameter(
 						"neverExpire", "boolean", false,

@@ -3,10 +3,15 @@ package com.liferay.support.tools.it.spec
 import com.liferay.support.tools.it.util.JsonwsSetupHelper
 import com.liferay.support.tools.it.util.LdfResourceClient
 
+import javax.xml.parsers.DocumentBuilderFactory
+
 import spock.lang.Shared
 
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.w3c.dom.Element
+import org.w3c.dom.NodeList
+import org.xml.sax.InputSource
 
 class WebContentCreationSpec extends BaseLiferaySpec {
 
@@ -84,6 +89,59 @@ class WebContentCreationSpec extends BaseLiferaySpec {
 			"/group-id/${siteId}/folder-id/0") as int
 
 		articleCount == 3
+	}
+
+	def 'stores the same title and description for both requested locales'() {
+		given:
+		Map site = jsonws.createSite("WcmLocalized-${System.nanoTime()}")
+		Long siteId = site.groupId as Long
+		String baseName = 'Localized'
+		String expectedTitle = "${baseName} 1"
+
+		when:
+		Map response = ldf.createWebContent([
+			count: 1,
+			baseName: baseName,
+			groupIds: [siteId],
+			createContentsType: '0',
+			baseArticle: 'Sample body text',
+			folderId: 0,
+			locales: 'ja_JP,en_US'
+		])
+
+		then:
+		assert response.error == null : "${response}"
+		assert response.ok == true : "${response}"
+		response.totalRequested == 1
+		response.totalCreated == 1
+		response.perSite.size() == 1
+		(response.perSite[0].groupId as Long) == siteId
+		response.perSite[0].created == 1
+		response.perSite[0].failed == 0
+
+		when:
+		List articles = jsonwsGet(
+			"journal.journalarticle/get-articles" +
+			"/group-id/${siteId}/folder-id/0/locale/en_US") as List
+
+		then:
+		assert articles?.size() == 1 : "${articles}"
+		Map article = articles.first() as Map
+		Element titleRoot = _parseRoot(article.titleMapAsXML as String)
+		Map<String, String> titles = _localizedValues(titleRoot, 'Title')
+		assert titles['ja_JP'] == expectedTitle : "${article}"
+		(article.groupId as Long) == siteId
+		(article.folderId as Long) == 0L
+
+		and:
+		Element descriptionRoot = _parseRoot(
+			article.descriptionMapAsXML as String)
+
+		titleRoot.getAttribute('default-locale') == 'ja_JP'
+		descriptionRoot.getAttribute('default-locale') == 'ja_JP'
+		titles == [ja_JP: expectedTitle, en_US: expectedTitle]
+		_localizedValues(descriptionRoot, 'Description') == [
+			ja_JP: baseName, en_US: baseName]
 	}
 
 	def 'creates articles in multiple sites and reports per-site success'() {
@@ -295,6 +353,30 @@ class WebContentCreationSpec extends BaseLiferaySpec {
 		}
 
 		return count
+	}
+
+	private static Map<String, String> _localizedValues(
+		Element root, String tagName) {
+
+		NodeList elements = root.getElementsByTagName(tagName)
+		Map<String, String> values = [:]
+
+		for (int i = 0; i < elements.getLength(); i++) {
+			Element element = elements.item(i) as Element
+
+			values[element.getAttribute('language-id')] = element.getTextContent()
+		}
+
+		return values
+	}
+
+	private static Element _parseRoot(String xml) {
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance()
+		factory.setFeature(
+			'http://apache.org/xml/features/disallow-doctype-decl', true)
+
+		return factory.newDocumentBuilder().parse(
+			new InputSource(new StringReader(xml))).getDocumentElement()
 	}
 
 }

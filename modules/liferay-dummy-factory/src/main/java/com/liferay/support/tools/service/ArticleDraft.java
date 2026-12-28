@@ -1,5 +1,7 @@
 package com.liferay.support.tools.service;
 
+import com.liferay.portal.kernel.util.LocaleUtil;
+
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -9,19 +11,12 @@ record ArticleDraft(
 	String content, long ddmStructureId, String ddmStructureKey,
 	String ddmTemplateKey) {
 
-	ArticleDraft(
-		Locale locale, String title, String description, String content,
-		long ddmStructureId, String ddmStructureKey, String ddmTemplateKey) {
-
-		this(
-			_localized(locale, title), _localized(locale, description), content,
-			ddmStructureId, ddmStructureKey, ddmTemplateKey);
-	}
-
-	private static Map<Locale, String> _localized(Locale locale, String value) {
+	static Map<Locale, String> localized(String[] locales, String value) {
 		Map<Locale, String> map = new HashMap<>();
 
-		map.put(locale, value);
+		for (String languageId : locales) {
+			map.put(LocaleUtil.fromLanguageId(languageId, false), value);
+		}
 
 		return map;
 	}
