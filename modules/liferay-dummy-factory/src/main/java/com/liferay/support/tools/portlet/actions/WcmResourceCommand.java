@@ -64,14 +64,12 @@ public class WcmResourceCommand extends BaseMVCResourceCommand {
 					ResourceCommandUtil.optBoolean(
 						data, "neverReview", true),
 					WebContentMode.fromCode(
-						GetterUtil.getInteger(data.getString("createContentsType"))),
+						ResourceCommandUtil.parseOptionalInt(
+							data, "createContentsType", 0)),
 					GetterUtil.getString(data.getString("baseArticle")),
-					GetterUtil.getInteger(
-						data.getString("titleWords"), 5),
-					GetterUtil.getInteger(
-						data.getString("totalParagraphs"), 3),
-					GetterUtil.getInteger(
-						data.getString("randomAmount"), 3),
+					ResourceCommandUtil.parseOptionalInt(data, "titleWords", 5),
+					ResourceCommandUtil.parseOptionalInt(data, "totalParagraphs", 3),
+					ResourceCommandUtil.parseOptionalInt(data, "randomAmount", 3),
 					GetterUtil.getString(data.getString("linkLists")),
 					ResourceCommandUtil.parseOptionalId(data, "ddmStructureId"),
 					ResourceCommandUtil.parseOptionalId(data, "ddmTemplateId"),

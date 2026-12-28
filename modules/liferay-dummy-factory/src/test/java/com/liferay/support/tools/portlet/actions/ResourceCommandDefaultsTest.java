@@ -335,6 +335,8 @@ class ResourceCommandDefaultsTest {
 			boolean expectedNeverReview)
 		throws Exception {
 
+		data.put("baseArticle", "body");
+
 		WebContentCreator creator = new WebContentCreator() {
 
 			@Override

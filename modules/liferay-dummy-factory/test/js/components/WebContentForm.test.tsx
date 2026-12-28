@@ -54,8 +54,7 @@ async function run() {
 	});
 }
 
-function expectRequiredError(testId: string) {
-	const key = 'this-field-is-required';
+function expectFieldError(testId: string, key = 'this-field-is-required') {
 	const text = Liferay.Language.get(key);
 	const field = screen.getByTestId(testId).closest('.form-group');
 
@@ -97,7 +96,7 @@ describe('Web Content form submission', () => {
 		await selectStructure();
 		await run();
 
-		expectRequiredError('wcm-ddm-template-id-select');
+		expectFieldError('wcm-ddm-template-id-select');
 		expect(postResource).not.toHaveBeenCalled();
 	});
 
@@ -106,7 +105,7 @@ describe('Web Content form submission', () => {
 		await screen.findByTestId('wcm-ddm-structure-id-select');
 		await run();
 
-		expectRequiredError('wcm-ddm-structure-id-select');
+		expectFieldError('wcm-ddm-structure-id-select');
 		expect(postResource).not.toHaveBeenCalled();
 	});
 
@@ -124,16 +123,43 @@ describe('Web Content form submission', () => {
 		});
 	});
 
-	it.each(['0', '1'])(
-		'submits mode %s without DDM selections',
-		async (mode) => {
-			await renderForm(mode);
+	it('requires an article body in simple mode', async () => {
+		await renderForm('0');
+		await run();
+
+		expectFieldError('wcm-base-article-textarea');
+		expect(postResource).not.toHaveBeenCalled();
+	});
+
+	it('submits the simple article body without DDM selections', async () => {
+		await renderForm('0');
+		change('wcm-base-article-textarea', 'Article body');
+		await run();
+
+		expectSubmitted({
+			baseArticle: 'Article body',
+			createContentsType: '0',
+			groupIds: [10],
+		});
+	});
+
+	it.each(['wcm-title-words-input', 'wcm-total-paragraphs-input'])(
+		'rejects zero in %s in dummy mode',
+		async (testId) => {
+			await renderForm('1');
+			change(testId, '0');
 			await run();
 
-			expectSubmitted({
-				createContentsType: mode,
-				groupIds: [10],
-			});
+			expectFieldError(testId, 'value-must-be-greater-than-0');
+			expect(postResource).not.toHaveBeenCalled();
 		}
 	);
+
+	it('submits dummy mode without an article body or DDM selections', async () => {
+		await renderForm('1');
+		expect(screen.queryByTestId('wcm-base-article-textarea')).toBeNull();
+		await run();
+
+		expectSubmitted({createContentsType: '1', groupIds: [10]});
+	});
 });

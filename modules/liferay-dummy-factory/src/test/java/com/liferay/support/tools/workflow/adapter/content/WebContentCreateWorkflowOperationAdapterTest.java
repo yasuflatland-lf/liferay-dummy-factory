@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class WebContentCreateWorkflowOperationAdapterTest {
 
@@ -35,6 +37,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 				new WebContentCreateWorkflowOperationAdapter(creator);
 			Map<String, Object> parameters = new HashMap<>();
 
+			parameters.put("baseArticle", "body");
 			parameters.put("baseName", "Article");
 			parameters.put("count", 3);
 			parameters.put("groupIds", List.of(201L, 202L));
@@ -62,10 +65,41 @@ class WebContentCreateWorkflowOperationAdapterTest {
 				new WorkflowExecutionContext(41L),
 				Map.of(
 					"count", 3, "baseName", "Article", "groupIds", List.of(201L),
-					"locales", List.of("en_US"), "neverExpire", flag));
+					"baseArticle", "body", "locales", List.of("en_US"),
+					"neverExpire", flag));
 
 			assertEquals("TRUE".equals(flag), creator._spec.neverExpire());
 		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		", baseArticle is required when createContentsType is 0",
+		"1, titleWords must be greater than 0"
+	})
+	void executeRejectsInvalidModeInputBeforeCreation(
+		Integer mode, String message) {
+
+		_StubWebContentCreator creator = new _StubWebContentCreator();
+		WebContentCreateWorkflowOperationAdapter adapter =
+			new WebContentCreateWorkflowOperationAdapter(creator);
+		Map<String, Object> parameters = new HashMap<>();
+
+		parameters.put("baseName", "Article");
+		parameters.put("count", 3);
+		parameters.put("groupIds", List.of(201L));
+
+		if (mode != null) {
+			parameters.put("createContentsType", mode);
+			parameters.put("titleWords", 0);
+		}
+
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> adapter.execute(new WorkflowExecutionContext(41L), parameters));
+
+		assertEquals(message, exception.getMessage());
+		assertNull(creator._spec);
 	}
 
 	@Test
@@ -98,7 +132,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 				new WorkflowExecutionContext(41L),
 				Map.of(
 					"count", 3, "baseName", "Article", "groupIds", List.of(20123.9),
-					"locales", List.of("en_US"))));
+					"baseArticle", "body", "locales", List.of("en_US"))));
 
 		assertEquals("groupIds must be an integer", exception.getMessage());
 		assertNull(creator._spec);

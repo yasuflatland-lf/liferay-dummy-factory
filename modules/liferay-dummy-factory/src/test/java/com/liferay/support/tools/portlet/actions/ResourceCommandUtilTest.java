@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ResourceCommandUtilTest {
 
@@ -38,6 +39,34 @@ class ResourceCommandUtilTest {
 		assertEquals(
 			expected,
 			ResourceCommandUtil.optBoolean(_data(value), "key", defaultValue));
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		", 7", "'', 7", "'  ', 7", "5, 5", "' 4 ', 4", "-1, -1"
+	})
+	void parseOptionalIntDefaultsOnlyMissingOrBlankValues(
+		String value, int expected) {
+
+		assertEquals(
+			expected, ResourceCommandUtil.parseOptionalInt(_data(value), "key", 7));
+	}
+
+	@Test
+	void parseOptionalIntAcceptsJsonNumber() {
+		JSONObject data = TestJsonObjects.object().put("key", 4);
+
+		assertEquals(4, ResourceCommandUtil.parseOptionalInt(data, "key", 7));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"abc", "1.5", "2147483648"})
+	void parseOptionalIntRejectsInvalidValues(String value) {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> ResourceCommandUtil.parseOptionalInt(_data(value), "key", 7));
+
+		assertEquals("key must be an integer", exception.getMessage());
 	}
 
 	@ParameterizedTest

@@ -122,6 +122,7 @@ async function reply(body: string) {
 
 async function webContent() {
 	const form = renderForm(ENTITY_TYPES.WCM);
+	change('wcm-base-article-textarea', 'Article body');
 	await select('wcm-group-ids-select', '11', '12');
 	return form;
 }

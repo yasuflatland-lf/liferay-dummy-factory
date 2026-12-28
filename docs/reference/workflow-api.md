@@ -109,7 +109,7 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 | `blogs.create` | blog entries | Requires `groupId > 0` and non-blank `content`. Trackback URLs are stored on the entry only when `allowTrackbacks` is `true`. No requests are sent to those URLs. |
 | `document.create` | documents | Requires `groupId > 0`. `uploadedFiles` names files the calling user uploaded to the portlet's temporary folder for the same `groupId`. If any file cannot be loaded, the request fails without creating documents or deleting files. Loaded files are deleted after the batch succeeds or fails, so upload them again before reuse in another step or run. Blank entries are ignored. An empty list generates placeholder text files (`"Test document: <title>"`). |
 | `layout.create` | pages | needs `groupId > 0` |
-| `webContent.create` | web content articles | takes `groupIds`; a scalar `from` reference is accepted and wrapped in a one-element list; the input `count` is per site; returns one item per target site (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites, with `requested = count × groupIds.length` and `count` = total articles |
+| `webContent.create` | web content articles | See [web content modes](#web-content-modes). `groupIds` accepts a scalar `from` reference as a one-element list. Input `count` is per site. Each site returns one item (`{groupId, siteName, created, failed, error?}`), so `steps.<id>.items[0].groupId` indexes sites. The result reports `requested = count × groupIds.length` and the total articles created as `count`. |
 | `vocabulary.create` | vocabularies | needs `groupId > 0` |
 | `category.create` | categories | needs `groupId > 0` and a vocabulary |
 | `mbCategory.create` | message-board categories | needs `groupId > 0` |
@@ -122,6 +122,16 @@ The engine's `WorkflowStepResult` enforces the three rules of that contract, but
 - **Optional parameters** use `WorkflowParameterValues.optional*` helpers, which return the default for missing or null values. Optional numeric, boolean, and enum readers also use the default for blank strings. `optionalString` returns blank strings as given. Boolean readers accept `true` and `false` in any letter case but reject surrounding whitespace. Numeric readers trim strings before parsing. Required parameters use `require*` helpers that reject missing values. Adapters read parameters through these `optional*` and `require*` helpers and do not re-implement their rules. For integer parameters, readers reject fractional or out-of-range JSON numbers and never truncate them.
 - **Array parameters.** A scalar string is split on commas. Blank tokens are skipped. A scalar string with only blank tokens, such as `","`, counts as no value. Each element of a JSON array is one value, commas included. String arrays skip null and blank elements. ID arrays reject null, blank and non-positive elements. Optional ID arrays can be empty. Required ID arrays must have at least one ID.
 - **Taxonomy startup fallback.** If the OSGi registration of the `vocabulary.create` / `category.create` adapters is momentarily missing, `WorkflowResource` registers those two operations directly from the Creator services so `/functions` and `/plan` keep working. The fallback is limited to these two operations.
+
+### Web content modes
+
+For `webContent.create`, `createContentsType` selects the mode. The API rejects malformed integers in any mode. It checks only the selected mode's requirements.
+
+| `createContentsType` | Requirements |
+|---|---|
+| `0` (simple, default) | `baseArticle` must contain non-whitespace text. |
+| `1` (dummy) | `titleWords` and `totalParagraphs` must each be at least 1. `randomAmount` must be at least 0. |
+| `2` (structure/template) | `ddmStructureId` and `ddmTemplateId` must both be positive. |
 
 ## RC ↔ workflow adapter field parity
 

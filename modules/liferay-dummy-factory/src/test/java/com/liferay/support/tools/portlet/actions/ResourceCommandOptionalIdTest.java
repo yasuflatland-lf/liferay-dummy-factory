@@ -84,6 +84,7 @@ class ResourceCommandOptionalIdTest extends ResourceCommandTestSupport {
 				new MBThreadResourceCommand(), "_mbThreadCreator",
 				new StubThreadCreator(), data);
 			case "Wcm" -> {
+				data.put("baseArticle", "body");
 				data.put("groupIds", "20");
 				data.put("locales", "en_US");
 
