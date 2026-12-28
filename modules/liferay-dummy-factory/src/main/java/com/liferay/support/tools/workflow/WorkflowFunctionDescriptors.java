@@ -305,7 +305,7 @@ final class WorkflowFunctionDescriptors {
 					parameter("folderId", "long", false, "Target folder id.", 0),
 					parameter(
 						"locales", "string[]", false,
-						"Explicit locales. If omitted, site default locale is used.",
+						"Explicit locales. If omitted, the default locale of each target site is used.",
 						List.of()),
 					parameter(
 						"neverExpire", "boolean", false,

@@ -120,7 +120,7 @@ class ResourceCommandInputTest {
 	@ParameterizedTest
 	@NullAndEmptySource
 	@ValueSource(strings = {"  ", " , "})
-	void wcmUsesFirstSiteDefaultForMissingOrBlankLocales(String locales)
+	void wcmPassesEmptyLocalesForMissingOrBlankLocales(String locales)
 		throws Exception {
 
 		JSONObject data = _data().put("groupIds", "20,21");
@@ -131,9 +131,7 @@ class ResourceCommandInputTest {
 
 		_support.serve(
 			new WcmResourceCommand(), "_webContentCreator",
-			_creator(
-				spec -> assertArrayEquals(
-					new String[] {"ja_JP"}, spec.locales())),
+			_creator(spec -> assertArrayEquals(new String[0], spec.locales())),
 			data);
 	}
 
