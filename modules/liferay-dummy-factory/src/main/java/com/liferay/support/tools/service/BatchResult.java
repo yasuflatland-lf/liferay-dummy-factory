@@ -19,6 +19,16 @@ public record BatchResult<T>(
 			throw new IllegalArgumentException("skipped must be >= 0");
 		}
 
+		if (((long)count + skipped) > requested) {
+			throw new IllegalArgumentException(
+				"count + skipped must be <= requested");
+		}
+
+		if (success && (error != null) && !error.isBlank()) {
+			throw new IllegalArgumentException(
+				"error must be blank when success is true");
+		}
+
 		if (!success && ((error == null) || error.isBlank())) {
 			throw new IllegalArgumentException(
 				"error must be set when success is false");
@@ -27,6 +37,12 @@ public record BatchResult<T>(
 		if (success && (count != requested)) {
 			throw new IllegalArgumentException(
 				"success=true requires count == requested; count=" + count +
+					" requested=" + requested);
+		}
+
+		if (!success && (count == requested)) {
+			throw new IllegalArgumentException(
+				"success=false requires count != requested; count=" + count +
 					" requested=" + requested);
 		}
 
