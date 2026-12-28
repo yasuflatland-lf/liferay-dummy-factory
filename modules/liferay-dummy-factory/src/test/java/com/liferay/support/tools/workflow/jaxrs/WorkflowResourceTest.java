@@ -166,6 +166,31 @@ class WorkflowResourceTest {
 	}
 
 	@Test
+	void planAcceptsStepWithoutParameters() {
+		WorkflowResource resource = new WorkflowResource();
+
+		resource.bindSpiWorkflowOperationAdapter(new RoleAdapter(resource) {
+
+			@Override
+			public String operationName() {
+				return "custom.op";
+			}
+
+		});
+
+		WorkflowPlanResponseDto response = resource.plan(
+			new WorkflowRequestDto(
+				"1.0", "wf-1", Map.of(),
+				List.of(
+					new WorkflowStepDto(
+						"step-1", "custom.op", "idem-1", null, null))));
+
+		assertEquals(List.of(), response.errors());
+		assertNotNull(response.plan());
+		assertEquals(List.of(), response.plan().orderedSteps().get(0).parameters());
+	}
+
+	@Test
 	void planAcceptsExplicitNullParameterValues() {
 		WorkflowResource resource = _resource(_success(), null);
 		WorkflowPlanResponseDto response = resource.plan(
@@ -234,6 +259,21 @@ class WorkflowResourceTest {
 		).toList();
 
 		assertTrue(errorCodes.contains("STEP_ID_INVALID"));
+	}
+
+	@ParameterizedTest
+	@MethodSource("_incompleteSteps")
+	void planRejectsIncompleteSteps(
+		WorkflowStepDto step, WorkflowValidationErrorDto expectedError) {
+
+		WorkflowResource resource = _resource(_success(), null);
+		WorkflowStepDto first = _roleRequest("step-1", Map.of(), 1).steps().get(0);
+		WorkflowPlanResponseDto response = resource.plan(
+			new WorkflowRequestDto(
+				"1.0", "wf-1", Map.of(), Arrays.asList(first, step)));
+
+		assertEquals(List.of(expectedError), response.errors());
+		assertNull(response.plan());
 	}
 
 	@ParameterizedTest
@@ -319,6 +359,11 @@ class WorkflowResourceTest {
 		for (Map<?, ?> branch : branches) {
 			assertEquals("\\S", _pattern(branch, "name"));
 		}
+
+		assertEquals(
+			"^(input(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?" +
+				"|steps\\.[A-Za-z0-9_-]+(\\.[A-Za-z_][A-Za-z0-9_-]*(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])*)?)$",
+			_pattern(branches.get(1), "from"));
 	}
 
 	@Test
@@ -415,6 +460,11 @@ class WorkflowResourceTest {
 		assertEquals(200, _executeRole(resource).status());
 		assertEquals(0, first._calls);
 		assertEquals(2, second._calls);
+
+		resource.unbindSpiWorkflowOperationAdapter(second);
+
+		_assertUnknownRole(resource);
+		assertEquals(0, first._calls);
 	}
 
 	@Test
@@ -637,6 +687,41 @@ class WorkflowResourceTest {
 
 		return (List<WorkflowValidationErrorDto>)((Map<?, ?>)outcome.body()).get(
 			"errors");
+	}
+
+	private static Stream<Arguments> _incompleteSteps() {
+		WorkflowValidationErrorDto missingId = new WorkflowValidationErrorDto(
+			"STEP_ID_REQUIRED", "/steps/1/id", "Step id is required.");
+		WorkflowValidationErrorDto missingOperation = new WorkflowValidationErrorDto(
+			"STEP_OPERATION_REQUIRED", "/steps/1/operation",
+			"Step operation is required.");
+		WorkflowValidationErrorDto missingKey = new WorkflowValidationErrorDto(
+			"STEP_IDEMPOTENCY_KEY_REQUIRED", "/steps/1/idempotencyKey",
+			"Step idempotencyKey is required.");
+
+		return Stream.of(
+			Arguments.of(
+				null,
+				new WorkflowValidationErrorDto(
+					"STEP_REQUIRED", "/steps/1", "A workflow step is required.")),
+			Arguments.of(
+				new WorkflowStepDto(null, "role.create", "idem-2", List.of(), null),
+				missingId),
+			Arguments.of(
+				new WorkflowStepDto("  ", "role.create", "idem-2", List.of(), null),
+				missingId),
+			Arguments.of(
+				new WorkflowStepDto("step-2", null, "idem-2", List.of(), null),
+				missingOperation),
+			Arguments.of(
+				new WorkflowStepDto("step-2", "  ", "idem-2", List.of(), null),
+				missingOperation),
+			Arguments.of(
+				new WorkflowStepDto("step-2", "role.create", null, List.of(), null),
+				missingKey),
+			Arguments.of(
+				new WorkflowStepDto("step-2", "role.create", "  ", List.of(), null),
+				missingKey));
 	}
 
 	private static Stream<Arguments> _invalidParameters() {

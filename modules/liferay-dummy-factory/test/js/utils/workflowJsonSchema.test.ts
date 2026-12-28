@@ -6,7 +6,7 @@ import {
 } from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonSchema';
 import {getWorkflowJsonSamples} from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonWorkspace';
 
-// WorkflowResourceTest locks the served id, idempotencyKey and name patterns.
+// WorkflowResourceTest locks the served id, idempotencyKey, name and from patterns.
 
 const VALID_SCHEMA = {
 	$schema: 'https://json-schema.org/draft/2020-12/schema',
