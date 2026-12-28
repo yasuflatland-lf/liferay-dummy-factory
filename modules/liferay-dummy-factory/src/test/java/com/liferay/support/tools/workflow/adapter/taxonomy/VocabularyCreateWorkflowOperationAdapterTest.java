@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.taxonomy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,9 +27,12 @@ class VocabularyCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeMapsCreatedVocabulariesIntoStepResult() throws Throwable {
 		StubVocabularyCreator vocabularyCreator = new StubVocabularyCreator(
-			List.of(
-				_assetVocabulary(501L, 601L, "Vocabulary 1"),
-				_assetVocabulary(502L, 601L, "Vocabulary 2")));
+			BatchResult.success(
+				2,
+				List.of(
+					_assetVocabulary(501L, 601L, "Vocabulary 1"),
+					_assetVocabulary(502L, 601L, "Vocabulary 2")),
+				0));
 
 		VocabularyCreateWorkflowOperationAdapter adapter =
 			new VocabularyCreateWorkflowOperationAdapter(vocabularyCreator);
@@ -63,7 +67,11 @@ class VocabularyCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeIgnoresUserIdParameter() throws Throwable {
 		StubVocabularyCreator vocabularyCreator = new StubVocabularyCreator(
-			List.of(_assetVocabulary(501L, 601L, "Vocabulary 1")));
+			BatchResult.success(
+				1,
+				List.of(
+					_assetVocabulary(501L, 601L, "Vocabulary 1")),
+				0));
 
 		VocabularyCreateWorkflowOperationAdapter adapter =
 			new VocabularyCreateWorkflowOperationAdapter(vocabularyCreator);
@@ -80,20 +88,24 @@ class VocabularyCreateWorkflowOperationAdapterTest {
 	}
 
 	@Test
-	void executeNormalizesPartialResults() throws Throwable {
+	void executePreservesStoppedBatch() throws Throwable {
+		String error = "Created 1 of 2 vocabularies; 'Vocabulary 2' failed: boom";
+		BatchResult<AssetVocabulary> batch = BatchResult.failure(
+			2, List.of(_assetVocabulary(501L, 601L, "Vocabulary 1")),
+			0, error);
 		VocabularyCreateWorkflowOperationAdapter adapter =
 			new VocabularyCreateWorkflowOperationAdapter(
-				new StubVocabularyCreator(
-					List.of(_assetVocabulary(501L, 601L, "Vocabulary 1"))));
+				new StubVocabularyCreator(batch));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(41L),
 			Map.of("count", 2, "baseName", "Vocabulary", "groupId", 601L));
 
+		assertFalse(result.success());
+		assertEquals(2, result.requested());
 		assertEquals(1, result.count());
-		assertEquals(1, result.skipped());
-		assertEquals(
-			"Only 1 of 2 vocabularies were created.", result.error());
+		assertEquals(0, result.skipped());
+		assertEquals(error, result.error());
 	}
 
 	@Test
@@ -127,25 +139,14 @@ class VocabularyCreateWorkflowOperationAdapterTest {
 			this.progressCallback = progress;
 			this.userId = userId;
 
-			int requested = batchSpec.count();
-
-			if (_vocabularies.size() == requested) {
-				return BatchResult.success(requested, _vocabularies, 0);
-			}
-
-			int skipped = requested - _vocabularies.size();
-
-			return BatchResult.failure(
-				requested, _vocabularies, skipped,
-				"Only " + _vocabularies.size() + " of " + requested +
-					" vocabularies were created.");
+			return _result;
 		}
 
-		private StubVocabularyCreator(List<AssetVocabulary> vocabularies) {
-			_vocabularies = vocabularies;
+		private StubVocabularyCreator(BatchResult<AssetVocabulary> result) {
+			_result = result;
 		}
 
-		private final List<AssetVocabulary> _vocabularies;
+		private final BatchResult<AssetVocabulary> _result;
 		private BatchSpec batchSpec;
 		private long groupId;
 		private ProgressCallback progressCallback;

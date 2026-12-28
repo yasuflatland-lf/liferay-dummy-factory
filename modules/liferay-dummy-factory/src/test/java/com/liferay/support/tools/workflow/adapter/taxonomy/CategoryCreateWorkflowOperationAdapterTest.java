@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow.adapter.taxonomy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,9 +27,12 @@ class CategoryCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeMapsCreatedCategoriesIntoStepResult() throws Throwable {
 		StubCategoryCreator categoryCreator = new StubCategoryCreator(
-			List.of(
-				_assetCategory(101L, 201L, 301L, "Category 1"),
-				_assetCategory(102L, 201L, 301L, "Category 2")));
+			BatchResult.success(
+				2,
+				List.of(
+					_assetCategory(101L, 201L, 301L, "Category 1"),
+					_assetCategory(102L, 201L, 301L, "Category 2")),
+				0));
 
 		CategoryCreateWorkflowOperationAdapter adapter =
 			new CategoryCreateWorkflowOperationAdapter(categoryCreator);
@@ -69,7 +73,11 @@ class CategoryCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeIgnoresUserIdParameter() throws Throwable {
 		StubCategoryCreator categoryCreator = new StubCategoryCreator(
-			List.of(_assetCategory(101L, 201L, 301L, "Category 1")));
+			BatchResult.success(
+				1,
+				List.of(
+					_assetCategory(101L, 201L, 301L, "Category 1")),
+				0));
 
 		CategoryCreateWorkflowOperationAdapter adapter =
 			new CategoryCreateWorkflowOperationAdapter(categoryCreator);
@@ -86,11 +94,14 @@ class CategoryCreateWorkflowOperationAdapterTest {
 	}
 
 	@Test
-	void executeNormalizesPartialResults() throws Throwable {
+	void executePreservesStoppedBatch() throws Throwable {
+		String error = "Created 1 of 2 categories; 'Category 2' failed: boom";
+		BatchResult<AssetCategory> batch = BatchResult.failure(
+			2, List.of(_assetCategory(101L, 201L, 301L, "Category 1")),
+			0, error);
 		CategoryCreateWorkflowOperationAdapter adapter =
 			new CategoryCreateWorkflowOperationAdapter(
-				new StubCategoryCreator(
-					List.of(_assetCategory(101L, 201L, 301L, "Category 1"))));
+				new StubCategoryCreator(batch));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(11L),
@@ -100,10 +111,11 @@ class CategoryCreateWorkflowOperationAdapterTest {
 				"groupId", 201L,
 				"vocabularyId", 301L));
 
+		assertFalse(result.success());
+		assertEquals(2, result.requested());
 		assertEquals(1, result.count());
-		assertEquals(1, result.skipped());
-		assertEquals(
-			"Only 1 of 2 categories were created.", result.error());
+		assertEquals(0, result.skipped());
+		assertEquals(error, result.error());
 	}
 
 	@Test
@@ -139,25 +151,14 @@ class CategoryCreateWorkflowOperationAdapterTest {
 			this.userId = userId;
 			this.vocabularyId = vocabularyId;
 
-			int requested = batchSpec.count();
-
-			if (_categories.size() == requested) {
-				return BatchResult.success(requested, _categories, 0);
-			}
-
-			int skipped = requested - _categories.size();
-
-			return BatchResult.failure(
-				requested, _categories, skipped,
-				"Only " + _categories.size() + " of " + requested +
-					" categories were created.");
+			return _result;
 		}
 
-		private StubCategoryCreator(List<AssetCategory> categories) {
-			_categories = categories;
+		private StubCategoryCreator(BatchResult<AssetCategory> result) {
+			_result = result;
 		}
 
-		private final List<AssetCategory> _categories;
+		private final BatchResult<AssetCategory> _result;
 		private BatchSpec batchSpec;
 		private long groupId;
 		private ProgressCallback progressCallback;
