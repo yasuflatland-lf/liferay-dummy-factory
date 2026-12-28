@@ -2,6 +2,7 @@ import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import WorkflowJsonEditor from '../../../src/main/resources/META-INF/resources/js/components/WorkflowJsonEditor';
+import type {WorkflowValidationError} from '../../../src/main/resources/META-INF/resources/js/types/workflow';
 import {_resetSchemaForTest} from '../../../src/main/resources/META-INF/resources/js/utils/workflowJsonSchema';
 
 function i18n(key: string): string {
@@ -113,9 +114,9 @@ function succeededExecutionResponse() {
 	});
 }
 
-function succeededPlanResponse() {
+function planResponse(errors: WorkflowValidationError[] = []) {
 	return Response.json({
-		errors: [],
+		errors,
 		plan: {
 			definition: {
 				input: {},
@@ -205,7 +206,7 @@ beforeEach(() => {
 
 		expect(url).toBe(defaultProps.planResourceURL);
 
-		return succeededPlanResponse();
+		return planResponse();
 	});
 });
 
@@ -564,16 +565,13 @@ describe('WorkflowJsonEditor layout', () => {
 
 	it('reports warning tone when Plan returns validation errors on HTTP 200', async () => {
 		stubFetch(() =>
-			Response.json({
-				errors: [
-					{
-						code: 'UNKNOWN_OPERATION',
-						message: 'Unknown workflow operation: noop',
-						path: '/steps/0/operation',
-					},
-				],
-				plan: null,
-			})
+			planResponse([
+				{
+					code: 'UNKNOWN_OPERATION',
+					message: 'Unknown workflow operation: noop',
+					path: '/steps/0/operation',
+				},
+			])
 		);
 
 		render(
@@ -635,7 +633,12 @@ describe('WorkflowJsonEditor layout', () => {
 
 		fireEvent.click(await renderForExecute());
 
+		const load = screen.getByTestId<HTMLButtonElement>(
+			'workflow-json-load-sample'
+		);
+
 		await waitFor(() => {
+			expect(load.disabled).toBe(true);
 			expect(
 				(
 					screen.getByTestId(
@@ -667,6 +670,7 @@ describe('WorkflowJsonEditor layout', () => {
 
 		await waitForEnabled('workflow-json-execute');
 
+		expect(load.disabled).toBe(false);
 		expect(screen.queryByTestId('workflow-json-progress')).toBeNull();
 
 		const textareaAfter = screen.getByTestId(
@@ -843,6 +847,41 @@ describe('WorkflowJsonEditor schema loading', () => {
 });
 
 describe('WorkflowJsonEditor actions', () => {
+	it.each([
+		['invalid JSON', '{', 1],
+		['empty text', '', 1],
+		['a rejected fetch', MINIMAL_WORKFLOW_JSON + ' ', 2],
+	] as const)(
+		'allows another Execute after %s',
+		async (failure, value, posts) => {
+			const execute = await renderForExecute(value);
+			if (failure === 'a rejected fetch') {
+				vi.mocked(fetch).mockRejectedValueOnce(
+					new Error('Network error')
+				);
+			}
+
+			fireEvent.click(execute);
+			expect(
+				(await screen.findByTestId('workflow-json-result-panel'))
+					.classList
+			).toContain('alert-danger');
+			fireEvent.change(screen.getByTestId('workflow-json-textarea'), {
+				target: {value: MINIMAL_WORKFLOW_JSON},
+			});
+			await act(async () => {
+				execute.click();
+			});
+
+			expect(postUrls()).toEqual(
+				Array(posts).fill(defaultProps.executeResourceURL)
+			);
+			expect(
+				screen.getByTestId('workflow-json-result-panel').classList
+			).toContain('alert-success');
+		}
+	);
+
 	it('sends one POST for two Execute clicks in one act', async () => {
 		const execute = await renderForExecute();
 		await act(async () => {
@@ -863,10 +902,10 @@ describe('WorkflowJsonEditor actions', () => {
 	});
 
 	it('keeps the failed Execute result and ignores a same-act Plan click', async () => {
-		const planResponse = Promise.withResolvers<Response>();
+		const pendingPlan = Promise.withResolvers<Response>();
 		stubFetch((url) =>
 			url === defaultProps.planResourceURL
-				? planResponse.promise
+				? pendingPlan.promise
 				: failedExecutionResponse()
 		);
 		const execute = await renderForExecute();
@@ -879,7 +918,7 @@ describe('WorkflowJsonEditor actions', () => {
 			screen.getByTestId('workflow-json-result-panel').classList
 		).toContain('alert-danger');
 		await act(async () => {
-			planResponse.resolve(succeededPlanResponse());
+			pendingPlan.resolve(planResponse());
 		});
 		expect.soft(postUrls()).toEqual([defaultProps.executeResourceURL]);
 		expect(
