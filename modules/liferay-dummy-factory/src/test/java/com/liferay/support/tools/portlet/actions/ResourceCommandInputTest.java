@@ -2,6 +2,7 @@ package com.liferay.support.tools.portlet.actions;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.Company;
@@ -10,6 +11,7 @@ import com.liferay.support.tools.service.CompanyCreator;
 import com.liferay.support.tools.service.UserBatchSpec;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
+import com.liferay.support.tools.service.WebContentMode;
 import com.liferay.support.tools.service.WebContentPerSiteResult;
 import com.liferay.support.tools.service.usecase.UserCreateUseCase;
 import com.liferay.support.tools.service.usecase.UserItemResult;
@@ -94,6 +96,26 @@ class ResourceCommandInputTest {
 
 		_support.serve(
 			new UserResourceCommand(), "_userCreateUseCase", useCase, data);
+	}
+
+	@Test
+	void wcmRejectsUnknownMode() throws Exception {
+		_assertWcmRejected(
+			_data().put("createContentsType", 3), "Unknown createContentsType: 3");
+	}
+
+	@Test
+	void wcmPassesStructureTemplateMode() throws Exception {
+		JSONObject data = _data().put("createContentsType", 2);
+
+		data.put("ddmStructureId", 40L);
+		data.put("ddmTemplateId", 50L);
+
+		_support.serve(
+			new WcmResourceCommand(), "_webContentCreator",
+			_creator(
+				spec -> assertEquals(WebContentMode.STRUCTURE_TEMPLATE, spec.mode())),
+			data);
 	}
 
 	@Test
