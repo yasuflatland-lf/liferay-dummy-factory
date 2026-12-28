@@ -31,7 +31,10 @@ public class CompanyCreator {
 		List<Company> companies = new ArrayList<>(count);
 
 		for (int i = 0; i < count; i++) {
-			String prefix = (count > 1) ? String.valueOf(i + 1) : "";
+			String numberedWebId = NamingPolicy.HOST_PREFIX.resolve(webId, i);
+			String numberedHostname = NamingPolicy.HOST_PREFIX.resolve(
+				virtualHostname, i);
+			String numberedMx = NamingPolicy.HOST_PREFIX.resolve(mx, i);
 
 			// Layout indexing during addCompany renders pages with the thread's
 			// ServiceContext response, which a CMS fragment redirects. An empty
@@ -42,8 +45,8 @@ public class CompanyCreator {
 				companies.add(
 					BatchTransaction.run(
 						() -> _companyLocalService.addCompany(
-							null, prefix + webId, prefix + virtualHostname,
-							prefix + mx, maxUsers, active, false, null, null,
+							null, numberedWebId, numberedHostname,
+							numberedMx, maxUsers, active, false, null, null,
 							null, null, null, null)));
 			}
 			finally {

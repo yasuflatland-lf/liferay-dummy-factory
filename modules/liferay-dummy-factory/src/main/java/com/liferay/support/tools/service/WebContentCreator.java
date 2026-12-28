@@ -247,7 +247,7 @@ public class WebContentCreator {
 		descriptionMap.put(defaultLocale, baseName);
 
 		for (int i = 0; i < count; i++) {
-			final String title = BatchNaming.resolve(baseName, count, i);
+			final String title = NamingPolicy.DISPLAY.resolve(baseName, i);
 			final Map<Locale, String> titleMap = new HashMap<>();
 			titleMap.put(defaultLocale, title);
 
@@ -433,7 +433,7 @@ public class WebContentCreator {
 		descriptionMap.put(defaultLocale, baseName);
 
 		for (int i = 0; i < count; i++) {
-			final String title = BatchNaming.resolve(baseName, count, i);
+			final String title = NamingPolicy.DISPLAY.resolve(baseName, i);
 			final Map<Locale, String> titleMap = new HashMap<>();
 			titleMap.put(defaultLocale, title);
 

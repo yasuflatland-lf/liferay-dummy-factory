@@ -35,7 +35,7 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 			try {
 				def role = jsonwsGet(
 					"role/get-role/company-id/${companyId}" +
-					"/name/${URLEncoder.encode(BASE_ROLE_NAME + i, 'UTF-8')}") as Map
+					"/name/${BASE_ROLE_NAME}%20${i}") as Map
 
 				if (role?.roleId != null) {
 					jsonwsPost(
@@ -44,7 +44,7 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 				}
 			}
 			catch (Exception e) {
-				log.warn('Failed to clean up role {}: {}', BASE_ROLE_NAME + i, e.message)
+				log.warn('Failed to clean up role {}: {}', "${BASE_ROLE_NAME} ${i}", e.message)
 			}
 		}
 
@@ -94,7 +94,7 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 		def roles = (1..ROLE_COUNT).collect { i ->
 			jsonwsGet(
 				"role/get-role/company-id/${companyId}" +
-				"/name/${URLEncoder.encode(BASE_ROLE_NAME + i, 'UTF-8')}") as Map
+				"/name/${BASE_ROLE_NAME}%20${i}") as Map
 		}
 
 		createdRoleIds.addAll(roles.collect { it.roleId as Long })
@@ -102,7 +102,7 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 		then: 'all created roles exist with expected names'
 		roles.every { it?.roleId != null }
 		roles.collect { it.name as String } ==
-			(1..ROLE_COUNT).collect { "${BASE_ROLE_NAME}${it}" as String }
+			(1..ROLE_COUNT).collect { "${BASE_ROLE_NAME} ${it}" as String }
 	}
 
 	def 'Test roles are cleaned up via JSONWS RoleService'() {
@@ -116,7 +116,7 @@ class RoleFunctionalSpec extends BaseLiferaySpec {
 			try {
 				def r = jsonwsGet(
 					"role/get-role/company-id/${companyId}" +
-					"/name/${URLEncoder.encode(BASE_ROLE_NAME + i, 'UTF-8')}") as Map
+					"/name/${BASE_ROLE_NAME}%20${i}") as Map
 
 				return r?.roleId != null
 			}

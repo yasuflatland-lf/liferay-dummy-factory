@@ -27,7 +27,7 @@ class SiteCreateWorkflowOperationAdapterTest {
 				new _StubSiteCreateUseCase(
 					List.of(
 						new SiteItemResult(
-							201L, "Child Site", true, 100L, null, null))));
+							201L, "childsite 1", true, 100L, null, null))));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),
@@ -43,7 +43,7 @@ class SiteCreateWorkflowOperationAdapterTest {
 			List.of(
 				Map.of(
 					"groupId", 201L,
-					"name", "Child Site",
+					"name", "childsite 1",
 					"inheritContent", true,
 					"parentGroupId", 100L)),
 			result.items());
@@ -57,7 +57,7 @@ class SiteCreateWorkflowOperationAdapterTest {
 				new _StubSiteCreateUseCase(
 					List.of(
 						new SiteItemResult(
-							201L, "Proto Site", false, 0L,
+							201L, "protosite 1", false, 0L,
 							"pub-uuid-1", "priv-uuid-1"))));
 
 		WorkflowStepResult result = adapter.execute(
@@ -73,7 +73,7 @@ class SiteCreateWorkflowOperationAdapterTest {
 			List.of(
 				Map.of(
 					"groupId", 201L,
-					"name", "Proto Site",
+					"name", "protosite 1",
 					"inheritContent", false,
 					"parentGroupId", 0L,
 					"publicLayoutSetPrototypeUuid", "pub-uuid-1",
@@ -88,7 +88,7 @@ class SiteCreateWorkflowOperationAdapterTest {
 				new _StubSiteCreateUseCase(
 					List.of(
 						new SiteItemResult(
-							201L, "Site 1", false, 0L, null, null))));
+							201L, "testsite 1", false, 0L, null, null))));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(1L),

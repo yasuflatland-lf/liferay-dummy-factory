@@ -103,7 +103,7 @@ class UserCreationSpec extends BaseLiferaySpec {
 		String prefix = BASIC_BASE_NAME.toLowerCase()
 
 		(1..count).each { i ->
-			String screenName = "${prefix}${i}"
+			String screenName = "${prefix}-${i}"
 
 			Map user = jsonwsGet(
 				"user/get-user-by-screen-name" +
@@ -152,7 +152,7 @@ class UserCreationSpec extends BaseLiferaySpec {
 			return user
 		}
 
-		then: 'screenName is Datafaker-derived, not the baseName+index fallback'
+		then: 'screenName is Datafaker-derived, not the baseName-index fallback'
 		String fallbackPrefix = FAKER_BASE_NAME.toLowerCase()
 
 		dbUsers.every { Map u ->

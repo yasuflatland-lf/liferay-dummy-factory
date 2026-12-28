@@ -201,7 +201,7 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		Map createdSite = jsonwsGet(
 			"group/get-group/group-id/${createdSiteGroupId}") as Map
 		(createdSite.groupId as Long) == createdSiteGroupId
-		(createdSite.nameCurrentValue as String).startsWith('sample-site')
+		(createdSite.nameCurrentValue as String) == "sample-site-${RUN_SUFFIX} 1"
 	}
 
 	def 'sample vocabulary-and-category template executes end-to-end'() {
@@ -331,7 +331,7 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		_hasBatchResponseShape(roleResult)
 		(roleResult.count as Number) == 1
 		createdRoleId > 0
-		(roleItem.name as String).startsWith("sample-workflow-role-${RUN_SUFFIX}")
+		(roleItem.name as String) == "sample-workflow-role-${RUN_SUFFIX} 1"
 
 		and: 'role type maps to REGULAR (1)'
 		(roleItem.type as Integer) == 1
@@ -339,7 +339,7 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		and: 'role exists via JSONWS'
 		Map createdRole = jsonwsGet(
 			"role/get-role/company-id/${companyId}" +
-			"/name/${URLEncoder.encode(roleItem.name as String, 'UTF-8')}") as Map
+			"/name/${URLEncoder.encode(roleItem.name as String, 'UTF-8').replace('+', '%20')}") as Map
 		(createdRole.roleId as Long) == createdRoleId
 	}
 
@@ -397,7 +397,8 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		_hasBatchResponseShape(documentResult)
 		(documentResult.count as Number) == 2
 		(documentItem.fileEntryId as Long) > 0
-		(documentItem.title as String).startsWith('sample-workflow-document')
+		documentResult.items*.title == [
+			'sample-workflow-document 1', 'sample-workflow-document 2']
 
 		and: 'documents exist via JSONWS'
 		List fileEntries = jsonwsGet(
@@ -637,7 +638,7 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		_hasBatchResponseShape(companyResult)
 		(companyResult.count as Number) == 1
 		(companyItem.companyId as Long) > 0
-		(companyItem.webId as String) == "sample-workflow-company${RUN_SUFFIX}"
+		(companyItem.webId as String) == "1-sample-workflow-company${RUN_SUFFIX}"
 
 		and:
 		_hasBatchResponseShape(userResult)
@@ -648,7 +649,7 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		_hasBatchResponseShape(organizationResult)
 		(organizationResult.count as Number) == 1
 		createdOrganizationId > 0
-		(organizationItem.name as String).startsWith('sample-workflow-organization')
+		(organizationItem.name as String) == 'sample-workflow-organization 1'
 
 		// CompanyService is blacklisted from JSON-WS in DXP 2026
 		// (json.service.invalid.class.names); verify via step result only.
@@ -657,14 +658,14 @@ class WorkflowSampleTemplateSpec extends BaseLiferaySpec {
 		Map createdUser = jsonwsGet(
 			"user/get-user-by-id/user-id/${createdUserId}") as Map
 		(createdUser.userId as Long) == createdUserId
-		(createdUser.screenName as String).startsWith('sample-workflow-user')
+		(createdUser.screenName as String) == 'sample-workflow-user-1'
 
 		and: 'organization exists via JSONWS'
 		Map createdOrganization = jsonwsGet(
 			"organization/get-organization" +
 			"/organization-id/${createdOrganizationId}") as Map
 		(createdOrganization.organizationId as Long) == createdOrganizationId
-		(createdOrganization.name as String).startsWith('sample-workflow-organization')
+		(createdOrganization.name as String) == 'sample-workflow-organization 1'
 	}
 
 	private void _safeCleanup(String label, Long id, Closure action) {

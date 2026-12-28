@@ -27,8 +27,8 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 	void executeMapsCreatedRepliesIntoStepResult() throws Throwable {
 		StubMBReplyCreator mbReplyCreator = new StubMBReplyCreator(
 			List.of(
-				_mbReply(1301L, 1401L, 1501L, 1601L, "Reply 1", "Body 1"),
-				_mbReply(1302L, 1401L, 1501L, 1601L, "Reply 2", "Body 2")));
+				_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1"),
+				_mbReply(1302L, 1401L, 1501L, 1601L, "RE: reply 2", "Body 2")));
 
 		MBReplyCreateWorkflowOperationAdapter adapter =
 			new MBReplyCreateWorkflowOperationAdapter(mbReplyCreator);
@@ -46,10 +46,10 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 			List.of(
 				Map.of(
 					"body", "Body 1", "messageId", 1301L, "subject",
-					"Reply 1"),
+					"RE: reply 1"),
 				Map.of(
 					"body", "Body 2", "messageId", 1302L, "subject",
-					"Reply 2")),
+					"RE: reply 2")),
 			result.items());
 		assertEquals(71L, mbReplyCreator.userId);
 		assertEquals(1601L, mbReplyCreator.spec.threadId());
@@ -62,7 +62,7 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeIgnoresUserIdParameter() throws Throwable {
 		StubMBReplyCreator mbReplyCreator = new StubMBReplyCreator(
-			List.of(_mbReply(1301L, 1401L, 1501L, 1601L, "Reply 1", "Body 1")));
+			List.of(_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1")));
 
 		MBReplyCreateWorkflowOperationAdapter adapter =
 			new MBReplyCreateWorkflowOperationAdapter(mbReplyCreator);
@@ -99,7 +99,7 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 				new StubMBReplyCreator(
 					List.of(
 						_mbReply(
-							1301L, 1401L, 1501L, 1601L, "Reply 1", "Body 1"))));
+							1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1"))));
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(71L),
@@ -116,7 +116,7 @@ class MBReplyCreateWorkflowOperationAdapterTest {
 	@Test
 	void executeHonorsFakerEnableAndLocale() throws Throwable {
 		StubMBReplyCreator mbReplyCreator = new StubMBReplyCreator(
-			List.of(_mbReply(1301L, 1401L, 1501L, 1601L, "Reply 1", "Body 1")));
+			List.of(_mbReply(1301L, 1401L, 1501L, 1601L, "RE: reply 1", "Body 1")));
 
 		MBReplyCreateWorkflowOperationAdapter adapter =
 			new MBReplyCreateWorkflowOperationAdapter(mbReplyCreator);

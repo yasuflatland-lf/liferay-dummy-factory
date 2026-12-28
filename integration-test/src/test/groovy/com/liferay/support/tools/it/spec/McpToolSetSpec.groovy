@@ -42,7 +42,7 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		String email = step.result.items[0].emailAddress as String
 		Map user = jsonwsGet(
 			"user/get-user-by-email-address?companyId=${companyId}&emailAddress=${email}") as Map
-		assert (user.emailAddress as String)?.equalsIgnoreCase("${baseName}1@liferay.com") :
+		assert (user.emailAddress as String)?.equalsIgnoreCase("${baseName}-1@liferay.com") :
 			"JSONWS returned a different setup user: ${user}"
 		assert (user.userId as Long) == nonAdminUserId
 
@@ -212,7 +212,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName) : "guest execute created role ${roleName}"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"guest execute created role ${roleName}"
 	}
 
 	def 'execute rejects a non-admin user with 403 and creates nothing'() {
@@ -256,7 +257,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName) : "non-admin request created role ${roleName}"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"non-admin request created role ${roleName}"
 	}
 
 	def 'createUsers creates users through MCP'() {
@@ -282,13 +284,13 @@ class McpToolSetSpec extends BaseLiferaySpec {
 
 		when:
 		List users = (1..3).collect { i ->
-			jsonwsGet("user/get-user-by-email-address?companyId=${companyId}&emailAddress=mcpuser${i}@liferay.com")
+			jsonwsGet("user/get-user-by-email-address?companyId=${companyId}&emailAddress=mcpuser-${i}@liferay.com")
 		}
 
 		then:
 		(1..3).each { i ->
 			Map user = users[i - 1] as Map
-			assert (user.emailAddress as String)?.equalsIgnoreCase("mcpuser${i}@liferay.com") :
+			assert (user.emailAddress as String)?.equalsIgnoreCase("mcpuser-${i}@liferay.com") :
 				"JSONWS returned a different user: ${user}"
 		}
 	}
@@ -321,7 +323,7 @@ class McpToolSetSpec extends BaseLiferaySpec {
 			"count cap missing from failure: ${result}"
 
 		when:
-		jsonwsGet("user/get-user-by-email-address?companyId=${companyId}&emailAddress=mcpcap1@liferay.com")
+		jsonwsGet("user/get-user-by-email-address?companyId=${companyId}&emailAddress=mcpcap-1@liferay.com")
 
 		then:
 		IllegalStateException exception = thrown()
@@ -353,7 +355,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName) : "guest operation created role ${roleName}"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"guest operation created role ${roleName}"
 	}
 
 	def 'operations endpoint rejects a non-admin user with 403 and creates nothing'() {
@@ -385,7 +388,8 @@ class McpToolSetSpec extends BaseLiferaySpec {
 		then:
 		assert roleNames.contains('Administrator') :
 			"role listing did not return regular roles: ${roleNames}"
-		assert !roleNames.contains(roleName) : "non-admin request created role ${roleName}"
+		assert !roleNames.any { (it as String).startsWith(roleName) } :
+			"non-admin request created role ${roleName}"
 	}
 
 	def 'operations endpoint answers 404 for an unknown operation'() {

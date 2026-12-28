@@ -53,8 +53,8 @@ public class DocumentCreator {
 
 		try {
 			for (int i = 0; i < count; i++) {
-				final String title = BatchNaming.resolve(
-					baseName, count, i, " ");
+				final String title = NamingPolicy.DISPLAY.resolve(
+					baseName, i);
 
 				try {
 					FileEntry fileEntry;

@@ -51,8 +51,8 @@ public class MBThreadCreator {
 		List<MBMessage> messages = new ArrayList<>(count);
 
 		for (int i = 0; i < count; i++) {
-			String subject = BatchNaming.resolve(
-				batchSpec.baseName(), count, i, " ");
+			String subject = NamingPolicy.DISPLAY.resolve(
+				batchSpec.baseName(), i);
 
 			messages.add(
 				BatchTransaction.run(

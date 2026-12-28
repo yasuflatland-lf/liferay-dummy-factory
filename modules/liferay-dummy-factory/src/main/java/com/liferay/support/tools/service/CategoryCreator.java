@@ -38,8 +38,8 @@ public class CategoryCreator {
 		List<AssetCategory> categories = new ArrayList<>(count);
 
 		for (int i = 0; i < count; i++) {
-			String name = BatchNaming.resolve(
-				batchSpec.baseName(), count, i, " ");
+			String name = NamingPolicy.DISPLAY.resolve(
+				batchSpec.baseName(), i);
 
 			Map<Locale, String> titleMap = Collections.singletonMap(
 				LocaleUtil.getDefault(), name);

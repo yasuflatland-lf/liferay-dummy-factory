@@ -42,7 +42,7 @@ class BlogsCreateWorkflowOperationAdapterTest {
 			return BatchResult.success(
 				spec.batch().count(),
 				List.of(TestModelProxyUtil.proxy(
-					BlogsEntry.class, Map.of("getEntryId", 701L, "getTitle", "Blog"))),
+					BlogsEntry.class, Map.of("getEntryId", 701L, "getTitle", "Blog 1"))),
 				0);
 		}
 

@@ -40,7 +40,7 @@ class WorkflowCompanyScopeSpec extends BaseLiferaySpec {
 		assert companyResponse.status == 200 : "${companyResponse}"
 		assert companyResponse.payload.result?.error == null : "${companyResponse}"
 		assert companyResponse.payload.result?.success == true : "${companyResponse}"
-		assert companyResponse.payload.result.items[0].webId == suffix : "${companyResponse}"
+		assert companyResponse.payload.result.items[0].webId == "1-${suffix}" : "${companyResponse}"
 
 		when:
 		long companyId = companyResponse.payload.result.items[0].companyId as long

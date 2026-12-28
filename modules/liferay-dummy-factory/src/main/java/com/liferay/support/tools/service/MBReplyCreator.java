@@ -50,10 +50,8 @@ public class MBReplyCreator {
 		List<MBMessage> replies = new ArrayList<>(count);
 
 		for (int i = 0; i < count; i++) {
-			final int idx = i;
-
 			String subject =
-				"RE: " + BatchNaming.resolve(batchSpec.baseName(), count, idx);
+				"RE: " + NamingPolicy.DISPLAY.resolve(batchSpec.baseName(), i);
 
 			final String actualBody = spec.fakerEnable()
 				? _randomizeContentGenerator.generateRandomContents(
@@ -68,7 +66,7 @@ public class MBReplyCreator {
 						spec.format(), Collections.emptyList(), false, 0.0,
 						false, serviceContext)));
 
-			progress.onProgress(idx + 1, count);
+			progress.onProgress(i + 1, count);
 		}
 
 		return BatchResult.success(count, replies, 0);

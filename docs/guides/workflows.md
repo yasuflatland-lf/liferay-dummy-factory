@@ -51,6 +51,7 @@ What it says:
 
 - Two **steps** run top to bottom. Each has a unique `id`, an `operation`, and an `idempotencyKey`.
 - Each parameter has either a literal **`value`** or a **`from`** reference — never both.
+- `baseName` supplies the base for the [generated site and page names](../architecture/backend.md#generated-names).
 - `"from": "steps.createSite.items[0].groupId"` reads the `groupId` of the first site created by step `createSite`.
 
 Click **Plan** to validate it, then **Execute** to run it. The result pane shows a summary per step; expand the details to see the full response, including the created ids.

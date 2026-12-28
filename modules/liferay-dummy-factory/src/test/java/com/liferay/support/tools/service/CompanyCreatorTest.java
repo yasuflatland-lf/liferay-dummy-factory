@@ -13,8 +13,6 @@ import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.ServiceContextThreadLocal;
-import com.liferay.portal.kernel.transaction.TransactionConfig;
-import com.liferay.portal.kernel.transaction.TransactionInvoker;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
@@ -25,28 +23,19 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CompanyCreatorTest {
 
 	@BeforeEach
 	void setUp() {
 		new TransactionInvokerUtil().setTransactionInvoker(
-			new TransactionInvoker() {
-
-				@Override
-				public <T> T invoke(
-						TransactionConfig transactionConfig, Callable<T> callable)
-					throws Throwable {
-
-					return callable.call();
-				}
-
-			});
+			new DirectTransactionInvoker());
 	}
 
 	@AfterEach
@@ -55,8 +44,9 @@ class CompanyCreatorTest {
 		ServiceContextThreadLocal.remove();
 	}
 
-	@Test
-	void addCompanyRunsWithServiceContextWithoutRequestOrResponse()
+	@ParameterizedTest
+	@ValueSource(ints = {1, 2})
+	void addCompanyUsesNumberedHostsAndIsolatedServiceContext(int count)
 		throws Throwable {
 
 		ServiceContext original = new ServiceContext();
@@ -68,6 +58,12 @@ class CompanyCreatorTest {
 			_companyLocalService(
 				(proxy, method, args) -> {
 					if (method.getName().equals("addCompany")) {
+						int number = contexts.size() + 1;
+
+						assertEquals(number + "-webid", args[1]);
+						assertEquals(number + "-vhost.example.com", args[2]);
+						assertEquals(number + "-mx.example.com", args[3]);
+
 						contexts.add(ServiceContextThreadLocal.getServiceContext());
 
 						return TestModelProxyUtil.proxy(
@@ -80,12 +76,12 @@ class CompanyCreatorTest {
 		ProgressCallback progress = (current, total) -> {};
 
 		BatchResult<Company> result = creator.create(
-			2, "webid", "vhost.example.com", "mx.example.com", 0, true,
+			count, "webid", "vhost.example.com", "mx.example.com", 0, true,
 			progress);
 
 		assertTrue(result.success());
-		assertEquals(2, result.count());
-		assertEquals(2, contexts.size());
+		assertEquals(count, result.count());
+		assertEquals(count, contexts.size());
 
 		for (ServiceContext context : contexts) {
 			assertNotNull(context);
