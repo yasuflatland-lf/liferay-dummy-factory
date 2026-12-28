@@ -84,8 +84,13 @@ class ResourceCommandTestSupport {
 
 		_assertions = null;
 
-		HttpServletRequest servletRequest = TestModelProxyUtil.proxy(
-			HttpServletRequest.class, Map.of("getParameter", data.toString()));
+		HttpServletRequest servletRequest = _proxy(
+			HttpServletRequest.class,
+			(proxy, method, args) -> switch (method.getName()) {
+				case "getParameter" ->
+					"data".equals(args[0]) ? data.toString() : null;
+				default -> null;
+			});
 
 		Portal portal = _proxy(
 			Portal.class,
