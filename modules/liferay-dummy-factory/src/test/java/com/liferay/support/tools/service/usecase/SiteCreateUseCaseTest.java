@@ -134,7 +134,9 @@ class SiteCreateUseCaseTest {
 
 	@Test
 	void createPreservesSkippedSites() throws Throwable {
-		String error = "Created 1 of 2 sites; 1 skipped (last: duplicate).";
+		String error =
+			"Created 1 of 2 sites; 1 skipped " +
+			"(last: 'testsite 2' DuplicateGroupException: duplicate).";
 		Group group = _group(201L, "testsite 1", false, 0L);
 		SiteCreateUseCase useCase = new SiteCreateUseCase(
 			_layoutSetLocalService(null, null),

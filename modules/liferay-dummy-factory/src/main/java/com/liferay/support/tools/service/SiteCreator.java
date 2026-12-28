@@ -8,7 +8,6 @@ import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.util.LocaleUtil;
-import com.liferay.sites.kernel.util.Sites;
 import com.liferay.support.tools.utils.ProgressCallback;
 
 import java.util.Collections;
@@ -65,9 +64,6 @@ public class SiteCreator {
 			(publicLayoutSetPrototypeId > 0) ? publicLayoutSetPrototypeId :
 				siteTemplateId;
 
-		boolean publicEnabled = resolvedPublicLayoutSetPrototypeId != 0;
-		boolean privateEnabled = privateLayoutSetPrototypeId != 0;
-
 		return BatchRunner.run(
 			batchSpec, NamingPolicy.DISPLAY, "sites",
 			BatchRunner.SkipRule.of(
@@ -87,12 +83,9 @@ public class SiteCreator {
 					StringPool.BLANK, true, inheritContent, active,
 					serviceContext);
 
-				if (publicEnabled || privateEnabled) {
-					_sites.updateLayoutSetPrototypesLinks(
-						group, resolvedPublicLayoutSetPrototypeId,
-						privateLayoutSetPrototypeId, publicEnabled,
-						privateEnabled);
-				}
+				_layoutSetPrototypeLinker.linkSite(
+					group, resolvedPublicLayoutSetPrototypeId,
+					privateLayoutSetPrototypeId);
 
 				return group;
 			});
@@ -105,6 +98,6 @@ public class SiteCreator {
 	private GroupLocalService _groupLocalService;
 
 	@Reference
-	private Sites _sites;
+	private LayoutSetPrototypeLinker _layoutSetPrototypeLinker;
 
 }

@@ -4,7 +4,7 @@ configurations {
 	// Unit tests stub the bundled Faker.
 	testImplementation.extendsFrom compileInclude
 
-	// DocumentCreatorTest compiles against log4j-core.
+	// CapturedLog compiles against log4j-core.
 	testCompileClasspath.extendsFrom testRuntimeOnly
 }
 

@@ -43,8 +43,8 @@ public class MBThreadResourceCommand extends BaseMVCResourceCommand {
 				BatchSpec batchSpec = ResourceCommandUtil.parseBatchSpec(data);
 
 				long groupId = GetterUtil.getLong(data.getString("groupId"));
-				long categoryId = GetterUtil.getLong(
-					data.getString("categoryId"));
+				long categoryId = ResourceCommandUtil.parseOptionalId(
+					data, "categoryId");
 
 				String body = ResourceCommandUtil.optString(
 					data, "body", "This is a test message.");

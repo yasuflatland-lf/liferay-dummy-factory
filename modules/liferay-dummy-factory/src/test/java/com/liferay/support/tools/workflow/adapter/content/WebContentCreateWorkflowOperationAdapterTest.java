@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.service.BatchResult;
 import com.liferay.support.tools.service.WebContentBatchSpec;
 import com.liferay.support.tools.service.WebContentCreator;
@@ -17,9 +16,8 @@ import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.spi.WorkflowExecutionContext;
 import com.liferay.support.tools.workflow.spi.WorkflowStepResult;
 
-import java.lang.reflect.Proxy;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -27,35 +25,36 @@ import org.junit.jupiter.api.Test;
 class WebContentCreateWorkflowOperationAdapterTest {
 
 	@Test
-	void executeUsesFirstSiteDefaultLocaleWhenLocalesAreOmitted()
+	void executePassesEmptyLocalesWhenLocalesAreMissingOrBlank()
 		throws Throwable {
 
-		Portal portal = (Portal)Proxy.newProxyInstance(
-			Portal.class.getClassLoader(), new Class<?>[] {Portal.class},
-			(proxy, method, args) -> {
-				assertEquals("getSiteDefaultLocale", method.getName());
-				assertEquals(201L, args[0]);
+		for (Object locales : new Object[] {null, "", List.of()}) {
+			_StubWebContentCreator creator = new _StubWebContentCreator();
+			WebContentCreateWorkflowOperationAdapter adapter =
+				new WebContentCreateWorkflowOperationAdapter(creator);
+			Map<String, Object> parameters = new HashMap<>();
 
-				return Locale.JAPAN;
-			});
-		_StubWebContentCreator creator = new _StubWebContentCreator();
-		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(portal, creator);
+			parameters.put("baseName", "Article");
+			parameters.put("count", 3);
+			parameters.put("groupIds", List.of(201L, 202L));
 
-		adapter.execute(
-			new WorkflowExecutionContext(41L),
-			Map.of(
-				"count", 3, "baseName", "Article", "groupIds",
-				List.of(201L, 202L)));
+			if (locales != null) {
+				parameters.put("locales", locales);
+			}
 
-		assertArrayEquals(new String[] {"ja_JP"}, creator._spec.locales());
+			adapter.execute(new WorkflowExecutionContext(41L), parameters);
+
+			assertArrayEquals(
+				new long[] {201L, 202L}, creator._spec.groupIds());
+			assertArrayEquals(new String[0], creator._spec.locales());
+		}
 	}
 
 	@Test
 	void executePassesUppercaseNeverExpireToSpec() throws Throwable {
 		_StubWebContentCreator creator = new _StubWebContentCreator();
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		for (String flag : List.of("FALSE", "TRUE")) {
 			adapter.execute(
@@ -72,7 +71,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 	void executeRejectsFractionalGroupIdBeforeCreation() {
 		_StubWebContentCreator creator = new _StubWebContentCreator();
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		IllegalArgumentException exception = assertThrows(
 			IllegalArgumentException.class,
@@ -90,7 +89,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 	void executePreservesPerSiteItemsWithTotalArticleCount() throws Throwable {
 		_StubWebContentCreator creator = new _StubWebContentCreator();
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(41L),
@@ -131,7 +130,7 @@ class WebContentCreateWorkflowOperationAdapterTest {
 						201L, "Site", 0, 2, "No DDMStructure exists")),
 				"No DDMStructure exists"));
 		WebContentCreateWorkflowOperationAdapter adapter =
-			new WebContentCreateWorkflowOperationAdapter(null, creator);
+			new WebContentCreateWorkflowOperationAdapter(creator);
 
 		WorkflowStepResult result = adapter.execute(
 			new WorkflowExecutionContext(41L),

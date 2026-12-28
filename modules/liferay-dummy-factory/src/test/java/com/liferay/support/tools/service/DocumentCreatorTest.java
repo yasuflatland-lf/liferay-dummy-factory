@@ -1,5 +1,9 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -7,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.liferay.document.library.kernel.service.DLAppLocalService;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Repository;
 import com.liferay.portal.kernel.module.service.Snapshot;
@@ -37,11 +40,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import org.apache.logging.log4j.Level;
-import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
-import org.apache.logging.log4j.core.Logger;
-import org.apache.logging.log4j.core.appender.AbstractAppender;
-import org.apache.logging.log4j.core.config.Property;
 
 import org.junit.jupiter.api.Test;
 
@@ -74,42 +73,23 @@ class DocumentCreatorTest {
 
 	@Test
 	void missingUploadLogsFileNameAndCauseAtWarn() {
-		List<LogEvent> events = new ArrayList<>();
-		AbstractAppender appender = new AbstractAppender(
-			"missingUpload", null, null, false, Property.EMPTY_ARRAY) {
-
-			@Override
-			public void append(LogEvent event) {
-				events.add(event.toImmutable());
-			}
-
-		};
-		Logger logger = (Logger)LogManager.getLogger(
-			DocumentCreator.class.getName());
-		Level original = logger.getLevel();
-
-		appender.start();
-
-		try {
-			logger.addAppender(appender);
-			logger.setLevel(Level.WARN);
+		try (CapturedLog log = new CapturedLog(
+				DocumentCreator.class, Level.WARN)) {
 
 			assertThrows(
 				IllegalArgumentException.class, () -> _create(1, "missing.pdf"));
+
+			List<LogEvent> events = log.events();
+
+			assertEquals(1, events.size());
+
+			LogEvent event = events.get(0);
+
+			assertEquals(Level.WARN, event.getLevel());
+			assertTrue(
+				event.getMessage().getFormattedMessage().contains("missing.pdf"));
+			assertSame(_missing, event.getThrown());
 		}
-		finally {
-			logger.removeAppender(appender);
-			logger.setLevel(original);
-			appender.stop();
-		}
-
-		assertEquals(1, events.size());
-
-		LogEvent event = events.get(0);
-
-		assertEquals(Level.WARN, event.getLevel());
-		assertTrue(event.getMessage().getFormattedMessage().contains("missing.pdf"));
-		assertSame(_missing, event.getThrown());
 	}
 
 	@Test
@@ -146,7 +126,8 @@ class DocumentCreatorTest {
 		assertEquals(1, result.skipped());
 		assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
 		assertEquals(
-			"Created 2 of 3 documents; 1 skipped (last: quota exceeded).",
+			"Created 2 of 3 documents; 1 skipped " +
+				"(last: 'Report 2' PortalException: quota exceeded).",
 			result.error());
 	}
 
@@ -193,24 +174,21 @@ class DocumentCreatorTest {
 
 		DocumentCreator creator = new DocumentCreator();
 
-		_field(DocumentCreator.class, "_companyScopedIds").set(
-			creator, new LocalIds());
-		_field(DocumentCreator.class, "_dlAppLocalService").set(
-			creator,
-			_proxy(
-				DLAppLocalService.class,
-				(proxy, method, args) -> {
-					assertEquals("addFileEntry", method.getName());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
+		injectProxy(
+			creator, "_dlAppLocalService",
+			(proxy, method, args) -> {
+				assertEquals("addFileEntry", method.getName());
 
-					_calls.add(args);
+				_calls.add(args);
 
-					if ((_calls.size() == 2) && (_failure != null)) {
-						throw _failure;
-					}
+				if ((_calls.size() == 2) && (_failure != null)) {
+					throw _failure;
+				}
 
-					return (_calls.size() == 1) ? _first :
-						TestModelProxyUtil.proxy(FileEntry.class, Map.of());
-				}));
+				return (_calls.size() == 1) ? _first :
+					TestModelProxyUtil.proxy(FileEntry.class, Map.of());
+			});
 
 		TransactionInvoker invoker = (TransactionInvoker)_field(
 			TransactionInvokerUtil.class, "_transactionInvoker").get(null);
@@ -332,18 +310,5 @@ class DocumentCreatorTest {
 	private final PortalException _missing = new PortalException("expired");
 	private final List<String> _progress = new ArrayList<>();
 	private final InputStream _stream = InputStream.nullInputStream();
-
-	private static class LocalIds extends CompanyScopedIds {
-
-		@Override
-		public long companyId(long userId) {
-			return 10L;
-		}
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-	}
 
 }

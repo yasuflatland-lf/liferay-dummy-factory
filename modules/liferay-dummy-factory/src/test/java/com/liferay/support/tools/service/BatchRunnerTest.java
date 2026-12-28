@@ -1,5 +1,6 @@
 package com.liferay.support.tools.service;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.core.LogEvent;
 import org.junit.jupiter.api.Test;
 
 class BatchRunnerTest {
@@ -57,7 +60,8 @@ class BatchRunnerTest {
 		assertEquals(1, result.skipped());
 		assertEquals(List.of("Foo 1", "Foo 3"), result.items());
 		assertEquals(
-			"Created 2 of 3 vocabularies; 1 skipped (last: duplicate).",
+			"Created 2 of 3 vocabularies; 1 skipped " +
+				"(last: 'Foo 2' Signal: duplicate).",
 			result.error());
 	}
 
@@ -128,9 +132,49 @@ class BatchRunnerTest {
 		assertEquals(1, result.skipped());
 		assertEquals(List.of("Foo 1", "Foo 3"), result.items());
 		assertEquals(
-			"Created 2 of 3 vocabularies; 1 skipped (last: duplicate).",
+			"Created 2 of 3 vocabularies; 1 skipped " +
+				"(last: 'Foo 2' IllegalArgumentException: duplicate).",
 			result.error());
 		assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
+	}
+
+	@Test
+	void logsOriginalSkippedThrowableAndDescription() throws Throwable {
+		Signal signal = new Signal("duplicate");
+
+		try (CapturedLog log = new CapturedLog(BatchRunner.class, Level.WARN)) {
+			_run(2, SkipRule.of(Signal.class), Map.of(1, signal));
+
+			assertEquals(1, log.events().size());
+
+			LogEvent event = log.events().get(0);
+
+			assertEquals(Level.WARN, event.getLevel());
+			assertAll(
+				() -> assertSame(signal, event.getThrown()),
+				() -> assertEquals(
+					"vocabularies skipped: 'Foo 2' Signal: duplicate",
+					event.getMessage().getFormattedMessage()));
+		}
+	}
+
+	@Test
+	void skipsWithNullMessage() throws Throwable {
+		_assertSkip(new Signal(null), "'Foo 1' Signal");
+	}
+
+	@Test
+	void skipsWithBlankMessage() throws Throwable {
+		_assertSkip(new Signal("  "), "'Foo 1' Signal");
+	}
+
+	@Test
+	void skipsWithAnonymousException() throws Throwable {
+		Exception failure = new Exception("duplicate") {
+		};
+
+		_assertSkip(
+			failure, "'Foo 1' " + failure.getClass().getName() + ": duplicate");
 	}
 
 	@Test
@@ -143,7 +187,8 @@ class BatchRunnerTest {
 		assertEquals(2, result.skipped());
 		assertEquals(List.of("Foo 2"), result.items());
 		assertEquals(
-			"Created 1 of 3 vocabularies; 2 skipped (last: last).",
+			"Created 1 of 3 vocabularies; 2 skipped " +
+				"(last: 'Foo 3' Exception: last).",
 			result.error());
 	}
 
@@ -244,6 +289,28 @@ class BatchRunnerTest {
 						throw failure;
 					},
 					(name, index) -> name, _boundary)));
+	}
+
+	private void _assertSkip(Throwable failure, String description)
+		throws Throwable {
+
+		try (CapturedLog log = new CapturedLog(BatchRunner.class, Level.WARN)) {
+			BatchResult<String> result = _run(
+				1, SkipRule.of(Throwable.class), Map.of(0, failure));
+
+			assertEquals(
+				"Created 0 of 1 vocabularies; 1 skipped (last: " + description +
+					").",
+				result.error());
+			assertEquals(1, log.events().size());
+
+			LogEvent event = log.events().get(0);
+
+			assertEquals(
+				"vocabularies skipped: " + description,
+				event.getMessage().getFormattedMessage());
+			assertSame(failure, event.getThrown());
+		}
 	}
 
 	private void _assertSuccess(NamingPolicy policy, List<String> names)

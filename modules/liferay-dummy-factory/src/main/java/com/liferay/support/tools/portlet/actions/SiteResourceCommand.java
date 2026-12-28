@@ -46,10 +46,10 @@ public class SiteResourceCommand extends BaseMVCResourceCommand {
 						ResourceCommandUtil.optString(
 							data, "membershipType", "open"));
 
-				long parentGroupId = GetterUtil.getLong(
-					data.getString("parentGroupId"));
-				long siteTemplateId = GetterUtil.getLong(
-					data.getString("siteTemplateId"));
+				long parentGroupId = ResourceCommandUtil.parseOptionalId(
+					data, "parentGroupId");
+				long siteTemplateId = ResourceCommandUtil.parseOptionalId(
+					data, "siteTemplateId");
 				boolean manualMembership = ResourceCommandUtil.optBoolean(
 					data, "manualMembership", true);
 				boolean inheritContent = GetterUtil.getBoolean(
@@ -57,10 +57,12 @@ public class SiteResourceCommand extends BaseMVCResourceCommand {
 				boolean active = ResourceCommandUtil.optBoolean(
 					data, "active", true);
 				String description = data.getString("description");
-				long publicLayoutSetPrototypeId = GetterUtil.getLong(
-					data.getString("publicLayoutSetPrototypeId"));
-				long privateLayoutSetPrototypeId = GetterUtil.getLong(
-					data.getString("privateLayoutSetPrototypeId"));
+				long publicLayoutSetPrototypeId =
+					ResourceCommandUtil.parseOptionalId(
+						data, "publicLayoutSetPrototypeId");
+				long privateLayoutSetPrototypeId =
+					ResourceCommandUtil.parseOptionalId(
+						data, "privateLayoutSetPrototypeId");
 
 				BatchResult<SiteItemResult> result = _siteCreateUseCase.create(
 					context.getUserId(), context.getCompanyId(), batchSpec,

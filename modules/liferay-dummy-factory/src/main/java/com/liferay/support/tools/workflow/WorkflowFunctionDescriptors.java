@@ -209,7 +209,7 @@ final class WorkflowFunctionDescriptors {
 					parameter(
 						"groupId", "long", true, "Target site group id.",
 						null),
-					parameter("content", "string", false, "Body content.", ""),
+					parameter("content", "string", true, "Body content.", null),
 					parameter("subtitle", "string", false, "Blog subtitle.", ""),
 					parameter(
 						"description", "string", false,
@@ -222,7 +222,10 @@ final class WorkflowFunctionDescriptors {
 						"Whether trackbacks are enabled.", false),
 					parameter(
 						"trackbackURLs", "string[]", false,
-						"Trackback target URLs.", List.of())),
+						"Trackback URLs stored on the entry when " +
+							"allowTrackbacks is true. No request is sent " +
+								"to them.",
+						List.of())),
 				"WorkflowStepResult"));
 	}
 
@@ -302,7 +305,7 @@ final class WorkflowFunctionDescriptors {
 					parameter("folderId", "long", false, "Target folder id.", 0),
 					parameter(
 						"locales", "string[]", false,
-						"Explicit locales. If omitted, site default locale is used.",
+						"Explicit locales. If omitted, the default locale of each target site is used.",
 						List.of()),
 					parameter(
 						"neverExpire", "boolean", false,

@@ -1,6 +1,7 @@
 package com.liferay.support.tools.service;
 
 import com.liferay.portal.kernel.exception.DuplicateOrganizationException;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Organization;
 import com.liferay.portal.kernel.service.OrganizationLocalService;
 import com.liferay.support.tools.utils.ProgressCallback;
@@ -27,8 +28,20 @@ public class OrganizationCreator {
 			batchSpec, NamingPolicy.DISPLAY, "organizations",
 			BatchRunner.SkipRule.of(DuplicateOrganizationException.class),
 			progress,
-			(name, index) -> _organizationLocalService.addOrganization(
-				userId, parentOrganizationId, name, site));
+			(name, index) -> {
+				Organization organization =
+					_organizationLocalService.addOrganization(
+						userId, parentOrganizationId, name, site);
+
+				// Liferay substitutes the root when the parent was deleted.
+				if (organization.getParentOrganizationId() != parentOrganizationId) {
+					throw new PortalException(
+						"parentOrganizationId " + parentOrganizationId +
+							" no longer exists");
+				}
+
+				return organization;
+			});
 	}
 
 	@Reference

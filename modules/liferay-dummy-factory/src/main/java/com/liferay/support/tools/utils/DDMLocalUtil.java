@@ -66,6 +66,9 @@ public class DDMLocalUtil {
 				}
 			}
 
+			// Liferay takes the content's default language from this field
+			// and rejects the article if the title map has no title in that
+			// language.
 			field.setDefaultLocale(defaultLocale);
 
 			fields.put(field);

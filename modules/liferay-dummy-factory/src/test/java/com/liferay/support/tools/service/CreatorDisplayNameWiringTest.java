@@ -1,5 +1,9 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,6 +15,8 @@ import com.liferay.journal.model.JournalArticle;
 import com.liferay.message.boards.model.MBThread;
 import com.liferay.message.boards.service.MBThreadLocalService;
 import com.liferay.petra.lang.SafeCloseable;
+import com.liferay.portal.kernel.language.Language;
+import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
@@ -25,7 +31,6 @@ import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,9 +39,11 @@ import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@ExtendWith(ModelHintsExtension.class)
 class CreatorDisplayNameWiringTest {
 
 	@BeforeEach
@@ -46,6 +53,10 @@ class CreatorDisplayNameWiringTest {
 
 		field.setAccessible(true);
 		_previousInvoker = (TransactionInvoker)field.get(null);
+		_previousLanguage = LanguageUtil.getLanguage();
+		new LanguageUtil().setLanguage(
+			TestModelProxyUtil.proxy(
+				Language.class, Map.of("isAvailableLocale", true)));
 		_previousPortal = PortalUtil.getPortal();
 		_locale = LocaleThreadLocal.setDefaultLocaleWithSafeCloseable(
 			Locale.US);
@@ -57,6 +68,7 @@ class CreatorDisplayNameWiringTest {
 	@AfterEach
 	void tearDown() {
 		new TransactionInvokerUtil().setTransactionInvoker(_previousInvoker);
+		new LanguageUtil().setLanguage(_previousLanguage);
 		new PortalUtil().setPortal(_previousPortal);
 		_locale.close();
 	}
@@ -65,6 +77,10 @@ class CreatorDisplayNameWiringTest {
 	@ValueSource(ints = {1, 2})
 	void site(int count) throws Throwable {
 		SiteCreator creator = new SiteCreator();
+
+		inject(
+			creator, "_layoutSetPrototypeLinker",
+			new LayoutSetPrototypeLinker());
 
 		_capture(creator, "_groupLocalService", "addGroup", 6);
 
@@ -104,7 +120,7 @@ class CreatorDisplayNameWiringTest {
 	void layout(int count) throws Throwable {
 		LayoutCreator creator = new LayoutCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_layoutLocalService", "addLayout", 5);
 
 		_assertNames(
@@ -118,7 +134,7 @@ class CreatorDisplayNameWiringTest {
 	void vocabulary(int count) throws Throwable {
 		VocabularyCreator creator = new VocabularyCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_assetVocabularyLocalService", "addVocabulary", 2);
 
 		_assertNames(
@@ -131,7 +147,12 @@ class CreatorDisplayNameWiringTest {
 	void category(int count) throws Throwable {
 		CategoryCreator creator = new CategoryCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(
+			creator, "_portal",
+			TestModelProxyUtil.proxy(
+				Portal.class, Map.of("getSiteDefaultLocale", Locale.US)));
+
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_assetCategoryLocalService", "addCategory", 4);
 
 		_assertNames(
@@ -144,7 +165,7 @@ class CreatorDisplayNameWiringTest {
 	void mbCategory(int count) throws Throwable {
 		MBCategoryCreator creator = new MBCategoryCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_mbCategoryLocalService", "addCategory", 3);
 
 		_assertNames(
@@ -157,7 +178,7 @@ class CreatorDisplayNameWiringTest {
 	void mbThread(int count) throws Throwable {
 		MBThreadCreator creator = new MBThreadCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_injectUser(creator);
 		_capture(creator, "_mbMessageLocalService", "addMessage", 7);
 
@@ -172,9 +193,9 @@ class CreatorDisplayNameWiringTest {
 	void mbReply(int count) throws Throwable {
 		MBReplyCreator creator = new MBReplyCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_injectUser(creator);
-		_inject(
+		inject(
 			creator, "_mbThreadLocalService",
 			TestModelProxyUtil.proxy(
 				MBThreadLocalService.class,
@@ -194,7 +215,7 @@ class CreatorDisplayNameWiringTest {
 	void blogs(int count) throws Throwable {
 		BlogsCreator creator = new BlogsCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_blogsEntryLocalService", "addEntry", 1);
 
 		BlogsBatchSpec spec = new BlogsBatchSpec(
@@ -209,7 +230,7 @@ class CreatorDisplayNameWiringTest {
 	void document(int count) throws Throwable {
 		DocumentCreator creator = new DocumentCreator();
 
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_capture(creator, "_dlAppLocalService", "addFileEntry", 6);
 
 		DocumentBatchSpec spec = new DocumentBatchSpec(
@@ -259,25 +280,25 @@ class CreatorDisplayNameWiringTest {
 			Group.class, Map.of("getDescriptiveName", "Site"));
 
 		new PortalUtil().setPortal(portal);
-		_inject(creator, "_portal", portal);
-		_inject(creator, "_companyScopedIds", new AcceptingIds());
+		inject(creator, "_portal", portal);
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_injectUser(creator);
-		_inject(
+		inject(
 			creator, "_groupLocalService",
 			TestModelProxyUtil.proxy(
 				GroupLocalService.class, Map.of("fetchGroup", group)));
-		_inject(
+		inject(
 			creator, "_ddmStructureLocalService",
 			TestModelProxyUtil.proxy(
 				DDMStructureLocalService.class,
 				Map.of(
 					type == 0 ? "fetchStructure" : "getStructure", structure)));
-		_inject(
+		inject(
 			creator, "_ddmTemplateLocalService",
 			TestModelProxyUtil.proxy(
 				DDMTemplateLocalService.class,
 				Map.of("getTemplate", template)));
-		_inject(creator, "_journalUtils", new StubJournalUtils());
+		inject(creator, "_journalUtils", new StubJournalUtils());
 		_capture(creator, "_journalArticleLocalService", "addArticle", 4);
 
 		WebContentBatchSpec spec = new WebContentBatchSpec(
@@ -292,50 +313,38 @@ class CreatorDisplayNameWiringTest {
 			Object creator, String fieldName, String methodName, int index)
 		throws Exception {
 
-		Field field = creator.getClass().getDeclaredField(fieldName);
-		Class<?> type = field.getType();
-
-		_inject(
+		injectProxy(
 			creator, fieldName,
-			Proxy.newProxyInstance(
-				type.getClassLoader(), new Class<?>[] {type},
-				(proxy, method, args) -> {
-					if (methodName.equals("addArticle") &&
-						method.getName().equals("updateArticle")) {
-
-						return TestModelProxyUtil.proxy(
-							JournalArticle.class, Map.of());
-					}
-
-					assertEquals(methodName, method.getName());
-
-					Object name = args[index];
-
-					if (name instanceof Map<?, ?> localized) {
-						name = localized.get(Locale.US);
-					}
-
-					_names.add((String)name);
+			(proxy, method, args) -> {
+				if (methodName.equals("addArticle") &&
+					method.getName().equals("updateArticle")) {
 
 					return TestModelProxyUtil.proxy(
-						method.getReturnType(), Map.of());
-				}));
-	}
+						JournalArticle.class, Map.of());
+				}
 
-	private void _inject(Object creator, String name, Object value)
-		throws Exception {
+				assertEquals(methodName, method.getName());
 
-		Field field = creator.getClass().getDeclaredField(name);
+				Object name = args[index];
 
-		field.setAccessible(true);
-		field.set(creator, value);
+				if (name instanceof Map<?, ?> localized) {
+					name = localized.get(Locale.US);
+				}
+
+				_names.add((String)name);
+
+				return TestModelProxyUtil.proxy(
+					method.getReturnType(),
+					(creator instanceof OrganizationCreator) ?
+						Map.of("getParentOrganizationId", args[1]) : Map.of());
+			});
 	}
 
 	private void _injectUser(Object creator) throws Exception {
 		User user = TestModelProxyUtil.proxy(
 			User.class, Map.of("getFullName", "User", "getCompanyId", 10L));
 
-		_inject(
+		inject(
 			creator, "_userLocalService",
 			TestModelProxyUtil.proxy(
 				UserLocalService.class, Map.of("getUser", user)));
@@ -344,37 +353,9 @@ class CreatorDisplayNameWiringTest {
 	private SafeCloseable _locale;
 	private final List<String> _names = new ArrayList<>();
 	private TransactionInvoker _previousInvoker;
+	private Language _previousLanguage;
 	private Portal _previousPortal;
 	private final ProgressCallback _progress = (current, total) -> {};
-
-	private static class AcceptingIds extends CompanyScopedIds {
-
-		@Override
-		public long companyId(long userId) {
-			return 10L;
-		}
-
-		@Override
-		public void ddmStructure(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void ddmTemplate(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void thread(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void vocabulary(long companyId, String parameter, long id) {
-		}
-
-	}
 
 	private static class StubJournalUtils extends JournalUtils {
 

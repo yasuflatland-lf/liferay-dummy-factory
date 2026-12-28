@@ -40,8 +40,8 @@ public class OrganizationResourceCommand extends BaseMVCResourceCommand {
 			(context, data, responseJson) -> {
 				BatchSpec batchSpec = ResourceCommandUtil.parseBatchSpec(data);
 
-				long parentOrganizationId = GetterUtil.getLong(
-					data.getString("parentOrganizationId"));
+				long parentOrganizationId = ResourceCommandUtil.parseOptionalId(
+					data, "parentOrganizationId");
 				boolean site = GetterUtil.getBoolean(data.getString("site"));
 
 				BatchResult<Organization> result =

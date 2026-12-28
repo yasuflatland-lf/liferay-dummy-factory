@@ -177,7 +177,8 @@ class UserCreateUseCaseTest {
 	@CsvSource(
 		delimiter = '|',
 		value = {
-			"2|1|Created 1 of 2 users; 1 skipped (last: duplicate screen name).",
+			"2|1|Created 1 of 2 users; 1 skipped " +
+				"(last: 'testuser-2' MustNotBeDuplicate: duplicate screen name).",
 			"3|0|Created 1 of 3 users; 'testuser-2' failed: duplicate email"
 		})
 	void createPreservesSkippedAndStoppedResults(

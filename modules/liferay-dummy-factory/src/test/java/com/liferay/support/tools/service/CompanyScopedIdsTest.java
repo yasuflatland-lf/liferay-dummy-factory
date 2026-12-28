@@ -1,5 +1,8 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.GroupLocalService;
@@ -9,7 +12,6 @@ import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -79,9 +81,8 @@ public class CompanyScopedIdsTest {
 			assertNotNull(expectedField, method.getName());
 
 			for (Field field : CompanyScopedIds.class.getDeclaredFields()) {
-				Class<?> serviceType = field.getType();
-				Object service = Proxy.newProxyInstance(
-					serviceType.getClassLoader(), new Class<?>[] {serviceType},
+				injectProxy(
+					ids, field.getName(),
 					(proxy, fetch, args) -> {
 						calls.add(field.getName());
 
@@ -95,9 +96,6 @@ public class CompanyScopedIdsTest {
 
 						return null;
 					});
-
-				field.setAccessible(true);
-				field.set(ids, service);
 			}
 
 			assertDoesNotThrow(() -> method.invoke(ids, 10L, method.getName(), 20L));
@@ -116,18 +114,13 @@ public class CompanyScopedIdsTest {
 			calls.clear();
 
 			for (Field field : CompanyScopedIds.class.getDeclaredFields()) {
-				Class<?> serviceType = field.getType();
+				injectProxy(
+					ids, field.getName(),
+					(proxy, fetch, args) -> {
+						calls.add(field.getName());
 
-				field.setAccessible(true);
-				field.set(
-					ids,
-					Proxy.newProxyInstance(
-						serviceType.getClassLoader(), new Class<?>[] {serviceType},
-						(proxy, fetch, args) -> {
-							calls.add(field.getName());
-
-							return null;
-						}));
+						return null;
+					});
 			}
 
 			var missing = assertThrows(
@@ -161,18 +154,15 @@ public class CompanyScopedIdsTest {
 		CompanyScopedIds ids = validator(null);
 
 		_setUserCompany(ids, 10L);
-		_setField(
+		injectProxy(
 			ids, "_groupLocalService",
-			Proxy.newProxyInstance(
-				GroupLocalService.class.getClassLoader(),
-				new Class<?>[] {GroupLocalService.class},
-				(proxy, method, args) -> TestModelProxyUtil.proxy(
-					Group.class,
-					Map.of("getCompanyId", (long)args[0] == 20L ? 10L : 11L))));
+			(proxy, method, args) -> TestModelProxyUtil.proxy(
+				Group.class,
+				Map.of("getCompanyId", (long)args[0] == 20L ? 10L : 11L)));
 
 		WebContentCreator creator = new WebContentCreator();
 
-		_setField(creator, "_companyScopedIds", ids);
+		inject(creator, "_companyScopedIds", ids);
 		WebContentBatchSpec spec = new WebContentBatchSpec(
 			new BatchSpec(1, "article"), new long[] {20L, 21L}, 0L,
 			new String[0], true, true, 0, "body", 0, 0, 0, "", 0L, 0L,
@@ -185,19 +175,10 @@ public class CompanyScopedIdsTest {
 		assertEquals("groupIds 21 does not belong to the caller's company", error.getMessage());
 	}
 
-	private static void _setField(Object target, String name, Object value)
-		throws ReflectiveOperationException {
-
-		Field field = target.getClass().getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(target, value);
-	}
-
 	private static void _setUserCompany(CompanyScopedIds ids, long companyId)
 		throws ReflectiveOperationException {
 
-		_setField(
+		inject(
 			ids, "_userLocalService",
 			TestModelProxyUtil.proxy(
 				UserLocalService.class,
@@ -211,12 +192,12 @@ public class CompanyScopedIdsTest {
 		try {
 			CompanyScopedIds ids = new CompanyScopedIds();
 
-			_setField(
+			inject(
 				ids, "_groupLocalService",
 				TestModelProxyUtil.proxy(
 					GroupLocalService.class,
 					(group == null) ? Map.of() : Map.of("fetchGroup", group)));
-			_setField(
+			inject(
 				ids, "_userLocalService",
 				TestModelProxyUtil.proxy(UserLocalService.class, Map.of()));
 

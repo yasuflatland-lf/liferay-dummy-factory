@@ -83,7 +83,9 @@ class SiteCreateWorkflowOperationAdapterTest {
 
 	@Test
 	void executePreservesSkippedSites() throws Throwable {
-		String error = "Created 1 of 2 sites; 1 skipped (last: duplicate).";
+		String error =
+			"Created 1 of 2 sites; 1 skipped " +
+			"(last: 'testsite 2' DuplicateGroupException: duplicate).";
 		SiteItemResult item = new SiteItemResult(
 			201L, "testsite 1", false, 0L, null, null);
 		SiteCreateWorkflowOperationAdapter adapter =

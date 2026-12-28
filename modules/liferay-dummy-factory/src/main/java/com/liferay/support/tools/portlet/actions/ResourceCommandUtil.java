@@ -129,4 +129,20 @@ class ResourceCommandUtil {
 		}
 	}
 
+	static long parseOptionalId(JSONObject data, String key) {
+		String value = data.getString(key);
+
+		if ((value == null) || value.isBlank()) {
+			return 0;
+		}
+
+		try {
+			return Long.parseLong(value.trim());
+		}
+		catch (NumberFormatException exception) {
+			throw new IllegalArgumentException(
+				key + " must be a long", exception);
+		}
+	}
+
 }

@@ -49,7 +49,6 @@ public class WebContentCreator {
 		BatchSpec batch = spec.batch();
 		long[] groupIds = spec.groupIds();
 		long folderId = spec.folderId();
-		String[] locales = spec.locales();
 		boolean neverExpire = spec.neverExpire();
 		boolean neverReview = spec.neverReview();
 		int createContentsType = spec.createContentsType();
@@ -82,36 +81,12 @@ public class WebContentCreator {
 				companyId, "ddmTemplateId", ddmTemplateId);
 		}
 
-		int count = batch.count();
-		String baseName = batch.baseName();
-
-		int totalEntities = count * groupIds.length;
-		AtomicInteger globalIndex = new AtomicInteger(0);
-
-		List<WebContentPerSiteResult> perSiteResults = new ArrayList<>();
-
-		if (createContentsType == 0) {
-			for (long groupId : groupIds) {
-				WebContentPerSiteResult siteResult = _createSimpleForSite(
-					userId, groupId, count, baseName, baseArticle, folderId,
-					locales, neverExpire, neverReview, tags, progress,
-					totalEntities, globalIndex);
-
-				perSiteResults.add(siteResult);
-			}
+		if ((createContentsType < 0) || (createContentsType > 2)) {
+			throw new IllegalArgumentException(
+				"Unknown createContentsType: " + createContentsType);
 		}
-		else if (createContentsType == 1) {
-			for (long groupId : groupIds) {
-				WebContentPerSiteResult siteResult = _createDummyForSite(
-					userId, groupId, count, baseName, folderId, locales,
-					titleWords, totalParagraphs, randomAmount, linkLists,
-					neverExpire, neverReview, tags, progress, totalEntities,
-					globalIndex);
 
-				perSiteResults.add(siteResult);
-			}
-		}
-		else if (createContentsType == 2) {
+		if (createContentsType == 2) {
 			if (ddmStructureId <= 0) {
 				throw new IllegalArgumentException(
 					"ddmStructureId must be a positive number");
@@ -121,20 +96,64 @@ public class WebContentCreator {
 				throw new IllegalArgumentException(
 					"ddmTemplateId must be a positive number");
 			}
-
-			for (long groupId : groupIds) {
-				WebContentPerSiteResult siteResult =
-					_createWithStructureTemplateForSite(
-						userId, groupId, count, baseName, folderId, locales,
-						ddmStructureId, ddmTemplateId, neverExpire,
-						neverReview, tags, progress, totalEntities, globalIndex);
-
-				perSiteResults.add(siteResult);
-			}
 		}
-		else {
-			throw new IllegalArgumentException(
-				"Unknown createContentsType: " + createContentsType);
+
+		int count = batch.count();
+		String baseName = batch.baseName();
+
+		int totalEntities = count * groupIds.length;
+		AtomicInteger globalIndex = new AtomicInteger(0);
+
+		List<WebContentPerSiteResult> perSiteResults = new ArrayList<>();
+
+		for (long groupId : groupIds) {
+			String[] locales = spec.locales();
+
+			if (locales.length == 0) {
+				try {
+					locales = new String[] {
+						LocaleUtil.toLanguageId(
+							_portal.getSiteDefaultLocale(groupId))
+					};
+				}
+				catch (Exception exception) {
+					_log.error(
+						"Failed to resolve the default locale of group " +
+							groupId,
+						exception);
+
+					perSiteResults.add(
+						new WebContentPerSiteResult(
+							groupId, _resolveSiteName(groupId), 0, count,
+							_errorMessage(exception)));
+
+					continue;
+				}
+			}
+
+			WebContentPerSiteResult siteResult;
+
+			if (createContentsType == 0) {
+				siteResult = _createSimpleForSite(
+					userId, groupId, count, baseName, baseArticle, folderId,
+					locales, neverExpire, neverReview, tags, progress,
+					totalEntities, globalIndex);
+			}
+			else if (createContentsType == 1) {
+				siteResult = _createDummyForSite(
+					userId, groupId, count, baseName, folderId, locales,
+					titleWords, totalParagraphs, randomAmount, linkLists,
+					neverExpire, neverReview, tags, progress, totalEntities,
+					globalIndex);
+			}
+			else {
+				siteResult = _createWithStructureTemplateForSite(
+					userId, groupId, count, baseName, folderId, locales,
+					ddmStructureId, ddmTemplateId, neverExpire, neverReview,
+					tags, progress, totalEntities, globalIndex);
+			}
+
+			perSiteResults.add(siteResult);
 		}
 
 		return _buildBatchResult(count, groupIds.length, perSiteResults);
@@ -226,7 +245,7 @@ public class WebContentCreator {
 		String siteName = _resolveSiteName(groupId);
 		int created = 0;
 
-		Locale defaultLocale = _resolveDefaultLocale(locales);
+		Locale defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
 
 		DDMStructure ddmStructure =
 			_ddmStructureLocalService.fetchStructure(
@@ -309,7 +328,7 @@ public class WebContentCreator {
 		String siteName = _resolveSiteName(groupId);
 		int created = 0;
 
-		Locale defaultLocale = _resolveDefaultLocale(locales);
+		Locale defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
 		String language = defaultLocale.getLanguage();
 
 		DDMStructure ddmStructure =
@@ -410,7 +429,7 @@ public class WebContentCreator {
 		String siteName = _resolveSiteName(groupId);
 		int created = 0;
 
-		Locale defaultLocale = _resolveDefaultLocale(locales);
+		Locale defaultLocale = LocaleUtil.fromLanguageId(locales[0]);
 
 		final DDMStructure ddmStructure;
 		final String templateKey;
@@ -487,11 +506,11 @@ public class WebContentCreator {
 	private String _errorMessage(Throwable throwable) {
 		String message = throwable.getMessage();
 
-		if ((message != null) && !message.isEmpty()) {
+		if ((message != null) && !message.isBlank()) {
 			return message;
 		}
 
-		return throwable.getClass().getSimpleName();
+		return throwable.getClass().getName();
 	}
 
 	private ServiceContext _newServiceContext(
@@ -516,16 +535,6 @@ public class WebContentCreator {
 		}
 
 		return serviceContext;
-	}
-
-	private Locale _resolveDefaultLocale(String[] locales) {
-		if ((locales != null) && (locales.length > 0) &&
-			(locales[0] != null) && !locales[0].isEmpty()) {
-
-			return LocaleUtil.fromLanguageId(locales[0]);
-		}
-
-		return LocaleUtil.getDefault();
 	}
 
 	private String _resolveSiteName(long groupId) {

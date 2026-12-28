@@ -1,5 +1,9 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -16,10 +20,6 @@ import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.support.tools.utils.CommonUtil;
 import com.liferay.support.tools.utils.LifecycleTransactionInvoker;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Proxy;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -166,8 +166,9 @@ class UserCreatorTest {
 		assertEquals(1, result.skipped());
 		assertEquals(List.of(1L, 3L), _userIds(result));
 		assertEquals(
-			"Created 2 of 3 users; 1 skipped (last: " + _failure.getMessage() +
-				").",
+			"Created 2 of 3 users; 1 skipped (last: '" +
+				(faker ? "Foo-2" : "foo-2") + "' MustNotBeDuplicate: " +
+					_failure.getMessage() + ").",
 			result.error());
 		assertEquals(List.of("1/3", "2/3", "3/3"), _progress);
 	}
@@ -313,7 +314,7 @@ class UserCreatorTest {
 	private UserCreator _creator() throws Exception {
 		UserCreator creator = new UserCreator();
 
-		_service(
+		injectProxy(
 			creator, "_userLocalService",
 			(proxy, method, args) -> {
 				assertEquals("addUserWithWorkflow", method.getName());
@@ -328,7 +329,7 @@ class UserCreatorTest {
 					User.class, Map.of("getUserId", (long)_calls.size()));
 			});
 
-		_set(
+		inject(
 			creator, "_commonUtil",
 			new CommonUtil() {
 
@@ -339,7 +340,7 @@ class UserCreatorTest {
 
 			});
 
-		_set(creator, "_companyScopedIds", new _LocalIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 		_membershipServices(creator);
 		_layoutServices(creator);
 
@@ -347,7 +348,7 @@ class UserCreatorTest {
 	}
 
 	private void _layoutServices(UserCreator creator) throws Exception {
-		_set(
+		inject(
 			creator, "_userLayoutInitializer",
 			new UserLayoutInitializer() {
 
@@ -357,7 +358,7 @@ class UserCreatorTest {
 				}
 
 			});
-		_set(
+		inject(
 			creator, "_layoutSetPrototypeLinker",
 			new LayoutSetPrototypeLinker() {
 
@@ -374,7 +375,7 @@ class UserCreatorTest {
 	}
 
 	private void _membershipServices(UserCreator creator) throws Exception {
-		_service(
+		injectProxy(
 			creator, "_organizationLocalService",
 			(proxy, method, args) -> {
 				assertEquals("getOrganization", method.getName());
@@ -387,7 +388,7 @@ class UserCreatorTest {
 					Organization.class,
 					Map.of("getGroup", group, "getGroupId", 100L + id));
 			});
-		_service(
+		injectProxy(
 			creator, "_userGroupRoleLocalService",
 			(proxy, method, args) -> {
 				assertEquals("addUserGroupRoles", method.getName());
@@ -395,7 +396,7 @@ class UserCreatorTest {
 
 				return List.of();
 			});
-		_service(
+		injectProxy(
 			creator, "_groupLocalService",
 			(proxy, method, args) -> {
 				if (method.getName().equals("fetchGroup")) {
@@ -414,27 +415,6 @@ class UserCreatorTest {
 			});
 	}
 
-	private void _service(
-			UserCreator creator, String name, InvocationHandler handler)
-		throws Exception {
-
-		Class<?> type = UserCreator.class.getDeclaredField(name).getType();
-
-		_set(
-			creator, name,
-			Proxy.newProxyInstance(
-				type.getClassLoader(), new Class<?>[] {type}, handler));
-	}
-
-	private void _set(UserCreator creator, String name, Object value)
-		throws Exception {
-
-		Field field = UserCreator.class.getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(creator, value);
-	}
-
 	private List<Long> _userIds(BatchResult<User> result) {
 		return result.items().stream().map(User::getUserId).toList();
 	}
@@ -445,26 +425,6 @@ class UserCreatorTest {
 	private long _failMembershipFor;
 	private Exception _failure;
 	private final List<String> _progress = new ArrayList<>();
-
-	private static class _LocalIds extends CompanyScopedIds {
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void layoutSetPrototype(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void organization(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void role(long companyId, String parameter, long id) {
-		}
-
-	}
 
 	private static class _NameFaker extends Faker {
 

@@ -1,5 +1,9 @@
 package com.liferay.support.tools.service;
 
+import static com.liferay.support.tools.service.CreatorTestSupport.AcceptingIds;
+import static com.liferay.support.tools.service.CreatorTestSupport.inject;
+import static com.liferay.support.tools.service.CreatorTestSupport.injectProxy;
+
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -17,21 +21,22 @@ import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
+import com.liferay.portal.kernel.util.Portal;
 import com.liferay.support.tools.utils.ProgressCallback;
 import com.liferay.support.tools.workflow.adapter.TestModelProxyUtil;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Proxy;
-
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+@ExtendWith(ModelHintsExtension.class)
 class CreatorPartialBatchTest {
 
 	@BeforeEach
@@ -59,6 +64,11 @@ class CreatorPartialBatchTest {
 	@Test
 	void categoryReturnsFirstEntity() throws Throwable {
 		CategoryCreator creator = new CategoryCreator();
+
+		inject(
+			creator, "_portal",
+			TestModelProxyUtil.proxy(
+				Portal.class, Map.of("getSiteDefaultLocale", Locale.US)));
 
 		_failSecondAdd(
 			creator, "_assetCategoryLocalService", "addCategory",
@@ -105,7 +115,7 @@ class CreatorPartialBatchTest {
 			MBThread.class,
 			Map.of("getGroupId", 2L, "getCategoryId", 0L, "getRootMessageId", 4L));
 
-		_inject(
+		inject(
 			creator, "_mbThreadLocalService",
 			TestModelProxyUtil.proxy(
 				MBThreadLocalService.class, Map.of("getMBThread", thread)));
@@ -145,36 +155,23 @@ class CreatorPartialBatchTest {
 			Object creator, String fieldName, String addMethod, Class<?> model)
 		throws ReflectiveOperationException {
 
-		_inject(creator, "_companyScopedIds", new LocalIds());
+		inject(creator, "_companyScopedIds", new AcceptingIds());
 
 		_first = TestModelProxyUtil.proxy(model, Map.of());
 
-		Class<?> service = creator.getClass().getDeclaredField(fieldName).getType();
-
-		_inject(
+		injectProxy(
 			creator, fieldName,
-			Proxy.newProxyInstance(
-				service.getClassLoader(), new Class<?>[] {service},
-				(proxy, method, args) -> {
-					assertEquals(addMethod, method.getName());
-					_addInvocations.add(_invoker._activeInvocation);
-					_calls.add(args);
+			(proxy, method, args) -> {
+				assertEquals(addMethod, method.getName());
+				_addInvocations.add(_invoker._activeInvocation);
+				_calls.add(args);
 
-					if (_calls.size() == 2) {
-						throw new PortalException("boom");
-					}
+				if (_calls.size() == 2) {
+					throw new PortalException("boom");
+				}
 
-					return _first;
-				}));
-	}
-
-	private static void _inject(Object creator, String name, Object value)
-		throws ReflectiveOperationException {
-
-		Field field = creator.getClass().getDeclaredField(name);
-
-		field.setAccessible(true);
-		field.set(creator, value);
+				return _first;
+			});
 	}
 
 	private void _wireMessages(Object creator) throws ReflectiveOperationException {
@@ -184,7 +181,7 @@ class CreatorPartialBatchTest {
 		User user = TestModelProxyUtil.proxy(
 			User.class, Map.of("getFullName", "Test User"));
 
-		_inject(
+		inject(
 			creator, "_userLocalService",
 			TestModelProxyUtil.proxy(UserLocalService.class, Map.of("getUser", user)));
 	}
@@ -215,27 +212,6 @@ class CreatorPartialBatchTest {
 
 		private int _activeInvocation;
 		private final List<TransactionConfig> _configs = new ArrayList<>();
-
-	}
-
-	private static class LocalIds extends CompanyScopedIds {
-
-		@Override
-		public long companyId(long userId) {
-			return 10L;
-		}
-
-		@Override
-		public void group(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void thread(long companyId, String parameter, long id) {
-		}
-
-		@Override
-		public void vocabulary(long companyId, String parameter, long id) {
-		}
 
 	}
 
