@@ -767,6 +767,67 @@ describe('WorkflowJsonEditor schema loading', () => {
 		expectActionsDisabled(false);
 	});
 
+	function expectSchemaGets(count: number) {
+		expect(
+			vi
+				.mocked(fetch)
+				.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])
+		).toEqual(Array(count).fill(['/o/ldf-workflow/schema', 'GET']));
+	}
+
+	async function renderWithFailedSchemaRetry() {
+		vi.mocked(fetch)
+			.mockResolvedValueOnce(new Response(null, {status: 503}))
+			.mockResolvedValueOnce(new Response(null, {status: 503}));
+
+		await act(async () => {
+			render(<WorkflowJsonEditor {...defaultProps} />);
+		});
+		expect(screen.getByRole('alert').textContent).toBe(
+			i18n('workflow-json-schema-unavailable')
+		);
+		expectActionsDisabled(true);
+
+		return screen.getByTestId<HTMLTextAreaElement>(
+			'workflow-json-textarea'
+		);
+	}
+
+	it('keeps the alert and actions disabled when the schema retry after typing fails', async () => {
+		const textarea = await renderWithFailedSchemaRetry();
+		fireEvent.change(textarea, {target: {value: MINIMAL_WORKFLOW_JSON}});
+		await debounce();
+
+		expectSchemaGets(2);
+		expect(screen.getByRole('alert').textContent).toBe(
+			i18n('workflow-json-schema-unavailable')
+		);
+		expectActionsDisabled(true);
+	});
+
+	it('retries the schema when loading the same sample again', async () => {
+		const textarea = await renderWithFailedSchemaRetry();
+		const load = screen.getByTestId('workflow-json-load-sample');
+		fireEvent.click(load);
+		await debounce();
+		expectSchemaGets(2);
+		expect(screen.getByRole('alert').textContent).toBe(
+			i18n('workflow-json-schema-unavailable')
+		);
+		expectActionsDisabled(true);
+		expect(textarea.classList).toContain('is-invalid');
+		const sample = textarea.value;
+		expect(sample).not.toBe('');
+
+		fireEvent.click(load);
+		await debounce();
+		expect(textarea.value).toBe(sample);
+		expectSchemaGets(3);
+		expect(screen.queryByRole('alert')).toBeNull();
+		expectActionsDisabled(false);
+		expect(textarea.classList).not.toContain('is-invalid');
+	});
+
 	it('keeps actions disabled after the empty debounce while the first schema request is pending', async () => {
 		const schema = Promise.withResolvers<Response>();
 		vi.mocked(fetch).mockReturnValueOnce(schema.promise);

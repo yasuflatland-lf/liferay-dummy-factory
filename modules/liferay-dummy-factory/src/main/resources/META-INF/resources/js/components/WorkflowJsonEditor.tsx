@@ -145,6 +145,7 @@ function WorkflowJsonEditor({
 	const [schemaStatus, setSchemaStatus] = useState<
 		'error' | 'loading' | 'ready'
 	>('loading');
+	const [validationRequest, setValidationRequest] = useState(0);
 	const _actionInProgress = useRef(false);
 	const _debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -187,7 +188,7 @@ function WorkflowJsonEditor({
 				clearTimeout(_debounceRef.current);
 			}
 		};
-	}, [draftValue]);
+	}, [draftValue, validationRequest]);
 
 	const selectedSample = useMemo<WorkflowJsonSample | null>(() => {
 		return (
@@ -246,6 +247,7 @@ function WorkflowJsonEditor({
 		}
 
 		_applyValue(json);
+		setValidationRequest((request) => request + 1);
 		_setResult(
 			'load',
 			_format(translate('workflow-json-sample-loaded-title'), title),
