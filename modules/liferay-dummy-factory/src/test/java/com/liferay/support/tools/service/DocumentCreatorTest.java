@@ -33,6 +33,16 @@ import org.junit.jupiter.api.Test;
 class DocumentCreatorTest {
 
 	@Test
+	void uploadedFileUsesDisplayTitleWithoutExtension() throws Throwable {
+		Assertions.assertTrue(_create(1, "template.pdf").success());
+
+		Object[] args = _calls.get(0);
+
+		Assertions.assertEquals("Report 1.pdf", args[4]);
+		Assertions.assertEquals("Report 1", args[6]);
+	}
+
+	@Test
 	void portalExceptionSkipsDocumentAndReportsCause() throws Throwable {
 		_failure = new PortalException("quota exceeded");
 

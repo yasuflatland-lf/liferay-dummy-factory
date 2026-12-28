@@ -67,7 +67,7 @@ public class DocumentCreator {
 
 					return _dlAppLocalService.addFileEntry(
 						null, userId, groupId, folderId, sourceFileName,
-						template.getMimeType(), sourceFileName, "", description, "",
+						template.getMimeType(), title, "", description, "",
 						template.getContentStream(), template.getSize(), null,
 						null, null, serviceContext);
 				});
