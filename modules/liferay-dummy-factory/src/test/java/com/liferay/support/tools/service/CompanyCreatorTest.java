@@ -102,7 +102,6 @@ class CompanyCreatorTest {
 		assertTrue(result.success());
 		assertEquals(count, result.count());
 		assertEquals(count, contexts.size());
-
 		assertEquals(count, _commitContexts.size());
 
 		for (int i = 0; i < count; i++) {
