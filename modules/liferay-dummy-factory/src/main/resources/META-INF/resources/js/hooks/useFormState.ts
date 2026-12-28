@@ -9,12 +9,14 @@ interface FormState {
 	values: Record<string, string>;
 }
 
+type FieldValue = string | ((current: string) => string);
+
 type FormAction =
 	| {
 			dependents: FieldDefinition[];
 			field: string;
 			type: 'SET_VALUE';
-			value: string;
+			value: FieldValue;
 	  }
 	| {errors: Record<string, string>; type: 'SET_ERRORS'}
 	| {type: 'START_SUBMIT'}
@@ -45,12 +47,18 @@ function getDependents(
 function formReducer(state: FormState, action: FormAction): FormState {
 	switch (action.type) {
 		case 'SET_VALUE': {
-			if (state.values[action.field] === action.value) {
+			const current = state.values[action.field];
+			const value =
+				typeof action.value === 'function'
+					? action.value(current ?? '')
+					: action.value;
+
+			if (current === value) {
 				return state;
 			}
 
 			const errors = {...state.errors, [action.field]: ''};
-			const values = {...state.values, [action.field]: action.value};
+			const values = {...state.values, [action.field]: value};
 
 			for (const {defaultValue, name} of action.dependents) {
 				delete errors[name];
@@ -92,7 +100,7 @@ export function useFormState(fields: FieldDefinition[]) {
 	});
 
 	const setValue = useCallback(
-		(field: string, value: string) => {
+		(field: string, value: FieldValue) => {
 			const dependents = getDependents(fields, field);
 
 			dispatch({dependents, field, type: 'SET_VALUE', value});

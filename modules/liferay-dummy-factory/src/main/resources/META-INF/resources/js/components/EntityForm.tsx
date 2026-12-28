@@ -38,6 +38,7 @@ function EntityForm({
 		validate,
 		values,
 	} = useFormState(config.fields);
+	const [uploadsPending, setUploadsPending] = useState(false);
 	const [result, setResult] = useState<{
 		message: string;
 		multiSite?: MultiSiteResult | null;
@@ -215,6 +216,8 @@ function EntityForm({
 				formValues={values}
 				key={field.name}
 				onChange={setValue}
+				onUpdate={setValue}
+				onUploadPendingChange={setUploadsPending}
 				testId={getFieldTestId(field)}
 				uploadURL={uploadURL}
 				value={values[field.name] || ''}
@@ -268,7 +271,7 @@ function EntityForm({
 				<button
 					className="btn btn-primary"
 					data-testid={`${entityKey}-submit`}
-					disabled={submitting}
+					disabled={submitting || uploadsPending}
 					onClick={handleSubmit}
 					type="button"
 				>

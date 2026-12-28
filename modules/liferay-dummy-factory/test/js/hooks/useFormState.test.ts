@@ -149,3 +149,41 @@ describe('useFormState', () => {
 		expect(result.current.values.vocabulary).toBe('0');
 	});
 });
+
+describe('setValue updaters', () => {
+	function renderUpdatableForm() {
+		const result = renderForm([site, vocabulary, category]);
+		const {setValue} = result.current;
+		return {result, setValue};
+	}
+
+	it('composes two updates in one act', () => {
+		const {result, setValue} = renderUpdatableForm();
+		act(() => {
+			setValue('vocabulary', (current) => current + '2');
+			setValue('vocabulary', (current) => current + '3');
+		});
+		expect(result.current.values.vocabulary).toBe('1023');
+	});
+
+	it('uses the empty string for an unset field', () => {
+		const {result, setValue} = renderUpdatableForm();
+		act(() => setValue('category', (current) => current + '5'));
+		expect(result.current.values.category).toBe('5');
+	});
+
+	it('clears dependents when the resolved value changes', () => {
+		const {result, setValue} = renderUpdatableForm();
+		act(() => {
+			setValue('category', '5');
+			setValue('site', (current) => current + '2');
+		});
+		expect(result.current.values).toEqual({site: '12'});
+	});
+
+	it('keeps dependents when an updater returns the same value', () => {
+		const {result, setValue} = renderUpdatableForm();
+		act(() => setValue('site', (current) => current));
+		expect(result.current.values).toEqual({site: '1', vocabulary: '10'});
+	});
+});
