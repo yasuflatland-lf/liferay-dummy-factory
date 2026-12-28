@@ -21,6 +21,7 @@ import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
 import com.liferay.portal.kernel.util.Portal;
@@ -30,10 +31,12 @@ import com.liferay.support.tools.utils.JournalUtils;
 import com.liferay.support.tools.utils.RandomizeContentGenerator;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.LogEvent;
@@ -286,7 +289,7 @@ class WebContentCreatorTest {
 		"_ddmStructureLocalService, getStructure",
 		"_ddmTemplateLocalService, getTemplate"
 	})
-	void reportsLookupFailureForSite(String serviceField, String lookup)
+	void reportsLookupFailureForEachSite(String serviceField, String lookup)
 		throws Throwable {
 
 		String message = lookup + " failed";
@@ -300,12 +303,58 @@ class WebContentCreatorTest {
 			});
 
 		BatchResult<WebContentPerSiteResult> result = _create(
-			2, 2, new String[0], 20L);
+			2, 2, new String[0], 20L, 22L);
 
 		assertEquals(
-			List.of(new WebContentPerSiteResult(20L, "Site 20", 0, 2, message)),
+			List.of(
+				new WebContentPerSiteResult(20L, "Site 20", 0, 2, message),
+				new WebContentPerSiteResult(22L, "Site 22", 0, 2, message)),
 			result.items());
 		assertTrue(_groups.isEmpty());
+	}
+
+	@Test
+	void continuesWithNextSiteWhenDummyTitleFails() throws Throwable {
+		_titleFailure = new IllegalStateException("title failed");
+
+		BatchResult<WebContentPerSiteResult> result = _create(
+			1, 3, new String[0], 20L, 22L);
+
+		assertEquals(
+			List.of(
+				new WebContentPerSiteResult(
+					20L, "Site 20", 1, 2, "title failed"),
+				new WebContentPerSiteResult(22L, "Site 22", 3, 0, null)),
+			result.items());
+		assertEquals(List.of(20L, 22L, 22L, 22L), _groups);
+	}
+
+	@ParameterizedTest
+	@ValueSource(ints = {0, 1, 2})
+	void buildsDraftInsideTransaction(int type) throws Throwable {
+		new TransactionInvokerUtil().setTransactionInvoker(
+			new DirectTransactionInvoker() {
+
+				@Override
+				public <T> T invoke(
+						TransactionConfig config, Callable<T> callable)
+					throws Throwable {
+
+					_transactionActive = true;
+
+					try {
+						return callable.call();
+					}
+					finally {
+						_transactionActive = false;
+					}
+				}
+
+			});
+
+		_assertLocales(type, new String[0], Locale.US, Locale.JAPAN);
+		assertEquals(
+			Collections.nCopies((type == 1) ? 6 : 2, true), _draftTransactions);
 	}
 
 	@ParameterizedTest
@@ -399,6 +448,7 @@ class WebContentCreatorTest {
 	private final List<String> _contentLanguages = new ArrayList<>();
 	private final WebContentCreator _creator = new WebContentCreator();
 	private final List<Set<?>> _descriptions = new ArrayList<>();
+	private final List<Boolean> _draftTransactions = new ArrayList<>();
 	private PortalException _failure;
 	private RuntimeException _fieldFailure;
 	private final List<Long> _fieldGroups = new ArrayList<>();
@@ -411,8 +461,10 @@ class WebContentCreatorTest {
 	private Language _previousLanguage;
 	private Portal _previousPortal;
 	private final List<List<Long>> _progress = new ArrayList<>();
+	private RuntimeException _titleFailure;
 	private final List<String> _titleLanguages = new ArrayList<>();
 	private final List<Set<?>> _titles = new ArrayList<>();
+	private boolean _transactionActive;
 
 	private class StubGenerator extends RandomizeContentGenerator {
 
@@ -420,6 +472,7 @@ class WebContentCreatorTest {
 		public String generateRandomContents(
 			String language, int paragraphs, int amount, String links) {
 
+			_draftTransactions.add(_transactionActive);
 			_contentLanguages.add(language);
 
 			return "body";
@@ -427,7 +480,12 @@ class WebContentCreatorTest {
 
 		@Override
 		public String generateRandomTitleString(String language, int words) {
+			_draftTransactions.add(_transactionActive);
 			_titleLanguages.add(language);
+
+			if ((_titleFailure != null) && (_titleLanguages.size() == 2)) {
+				throw _titleFailure;
+			}
 
 			return "title";
 		}
@@ -438,6 +496,7 @@ class WebContentCreatorTest {
 
 		@Override
 		public String buildFields(long groupId, String[] locales, String body) {
+			_draftTransactions.add(_transactionActive);
 			_fieldGroups.add(groupId);
 			_fieldLocales.add(List.of(locales));
 
