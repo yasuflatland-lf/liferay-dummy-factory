@@ -222,7 +222,10 @@ final class WorkflowFunctionDescriptors {
 						"Whether trackbacks are enabled.", false),
 					parameter(
 						"trackbackURLs", "string[]", false,
-						"Trackback target URLs.", List.of())),
+						"Trackback URLs stored on the entry when " +
+							"allowTrackbacks is true. No request is sent " +
+								"to them.",
+						List.of())),
 				"WorkflowStepResult"));
 	}
 
