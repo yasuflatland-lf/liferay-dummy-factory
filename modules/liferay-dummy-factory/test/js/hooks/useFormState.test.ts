@@ -47,14 +47,22 @@ describe('useFormState', () => {
 		expect(result.current.values).toEqual({site: '2'});
 	});
 
-	it('clears both levels of a dependency chain and keeps unrelated values', () => {
+	it('removes the dependent value when the parent selection is cleared', () => {
+		const result = renderForm();
+
+		act(() => result.current.setValue('site', ''));
+
+		expect(result.current.values).toEqual({site: ''});
+	});
+
+	it('clears both levels of a dependency chain and keeps unrelated values regardless of declaration order', () => {
 		const title: FieldDefinition = {
 			label: 'Title',
 			name: 'title',
 			required: false,
 			type: 'text',
 		};
-		const result = renderForm([site, vocabulary, category, title]);
+		const result = renderForm([category, vocabulary, site, title]);
 
 		act(() => {
 			result.current.setValue('category', '100');
