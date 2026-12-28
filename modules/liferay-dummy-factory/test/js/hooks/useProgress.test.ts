@@ -35,6 +35,27 @@ async function tick() {
 }
 
 describe('useProgress', () => {
+	it('stops polling when the current run reaches 100 percent', async () => {
+		const {first, poll, result} = startRun();
+		await tick();
+		await act(async () => first.resolve(Response.json({percent: 100})));
+		expect(result.current.percent).toBe(100);
+		expect(result.current.running).toBe(false);
+		await tick();
+		expect(poll).toHaveBeenCalledOnce();
+	});
+
+	it('warns once and stops when the current poll rejects', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const {first, poll, result} = startRun();
+		await tick();
+		await act(async () => first.reject(new Error('Poll failed')));
+		expect(result.current.running).toBe(false);
+		await tick();
+		expect(warn).toHaveBeenCalledOnce();
+		expect(poll).toHaveBeenCalledOnce();
+	});
+
 	it.each(['completion', 'rejection'])(
 		'ignores a late %s from run A while B continues polling',
 		async (outcome) => {
