@@ -54,6 +54,14 @@ Do not combine `visibleWhen` and `disabledWhen` on the same trigger: if a field 
 
 Checkbox state is a **string**: `FormField` calls `onChange(name, String(e.target.checked))`, so `formData.fakerEnable` is `'true'`/`'false'`. `isFieldDisabled` compares with `String(...)` on both sides, so configs may write `value: true`; any new comparator must survive the same round-trip.
 
+### Entity form submission and uploads
+
+`EntityForm` clears the previous result and validates only visible, enabled fields. It sends only visible fields, including disabled ones. It omits untouched fields without a default. Locale multiselects send comma-separated language IDs. Other multiselects send arrays of numeric IDs. An empty selection stays an empty string.
+
+Each submission uses a fresh [`progressId`](backend.md#resource-commands) for both the POST and its progress polls. The alert shows the per-site breakdown even on failure, with a warning for partial results.
+
+Pending uploads block submission. Each completed upload appends its name to the latest list. If the selected site has changed, the form discards the completion and stops uploading the rest of that selection. Once the batch has run (success or a failure with a numeric `requested`), the form removes only the submitted names. It keeps files added during the batch and retains the whole list on a plain error.
+
 ### `data-testid` contract
 
 Interactive elements carry mechanically derived ids so Playwright never selects by text. The full contract is in [`reference/test-ids.md`](../reference/test-ids.md).

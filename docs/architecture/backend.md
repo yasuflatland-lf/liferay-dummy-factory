@@ -103,6 +103,10 @@ PortletJsonCommandTemplate.serveJsonWithProgress(
 
 The template owns request parsing, the `ProgressManager` lifecycle, routing `IllegalArgumentException` and `Throwable` to `setErrorResponse`, and writing the JSON. `PortletJsonCommandContext` provides `getUserId()`, `getCompanyId()` and `getProgressCallback()`. Each command keeps its own `_log` and `_portal` fields because it passes them to the template.
 
+The UI sends `data` and `progressId` without a portlet namespace. Liferay filters these parameters out of the `ResourceRequest`, so `ParamUtil` cannot see them there. Resource commands read them from the original servlet request.
+
+Both the batch command and the progress poll use `ProgressManager.resolveProgressId`. A missing or empty `progressId` defaults to `LDFPortletKeys.COMMON_PROGRESS_ID`. Any other value must match `[A-Za-z0-9_-]{1,64}` in full. The resolver rejects invalid IDs and returns valid IDs unchanged.
+
 Validation helpers in `ResourceCommandUtil`: `validateCount`, `validatePositiveId(id, field)`, `validateNotEmpty(value, field)`. Use `validatePositiveId` for every "must be > 0" id; write `if (id < 0)` only where `0` is a meaningful sentinel (e.g. `categoryId = 0` is the root message-board category).
 
 `WcmResourceCommand` returns its own JSON (`ok`, `totalRequested`, `totalCreated`, `perSite`) instead of `toJson`, and still writes `error` whenever `result.success()` is false.
