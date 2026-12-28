@@ -1,6 +1,7 @@
 package com.liferay.support.tools.workflow;
 
-import java.util.ArrayList;
+import com.liferay.support.tools.workflow.spi.WorkflowStepResultUtil;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,9 +32,9 @@ public record WorkflowStepResult(
 				"skipped must be greater than or equal to 0");
 		}
 
-		error = _normalizeError(error);
-		items = _copyItems(items);
-		data = _copyMap(data);
+		error = WorkflowStepResultUtil.normalizeError(error);
+		items = WorkflowStepResultUtil.copyItems(items);
+		data = WorkflowStepResultUtil.copyMap(data);
 
 		if (((long)count + skipped) > requested) {
 			throw new IllegalStateException(
@@ -79,38 +80,6 @@ public record WorkflowStepResult(
 		}
 
 		return Collections.unmodifiableMap(values);
-	}
-
-	private static List<Map<String, Object>> _copyItems(
-		List<Map<String, Object>> items) {
-
-		if (items == null) {
-			return List.of();
-		}
-
-		List<Map<String, Object>> safeItems = new ArrayList<>();
-
-		for (Map<String, Object> item : items) {
-			safeItems.add(_copyMap(item));
-		}
-
-		return List.copyOf(safeItems);
-	}
-
-	private static Map<String, Object> _copyMap(Map<String, Object> values) {
-		if (values == null) {
-			return Map.of();
-		}
-
-		return Collections.unmodifiableMap(new LinkedHashMap<>(values));
-	}
-
-	private static String _normalizeError(String error) {
-		if ((error == null) || error.isBlank()) {
-			return null;
-		}
-
-		return error;
 	}
 
 }

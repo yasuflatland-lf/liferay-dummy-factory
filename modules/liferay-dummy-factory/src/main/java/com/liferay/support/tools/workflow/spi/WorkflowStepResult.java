@@ -1,8 +1,5 @@
 package com.liferay.support.tools.workflow.spi;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -38,40 +35,9 @@ public record WorkflowStepResult(
 			throw new IllegalStateException("skipped must be >= 0");
 		}
 
-		error = ((error == null) || error.isBlank()) ? null : error;
-		items = _copyItems(items);
-		data = _copyData(data);
-	}
-
-	private static Map<String, Object> _copyData(Map<String, Object> data) {
-		if ((data == null) || data.isEmpty()) {
-			return Map.of();
-		}
-
-		return Collections.unmodifiableMap(new LinkedHashMap<>(data));
-	}
-
-	private static List<Map<String, Object>> _copyItems(
-		List<Map<String, Object>> items) {
-
-		if ((items == null) || items.isEmpty()) {
-			return List.of();
-		}
-
-		List<Map<String, Object>> copiedItems = new ArrayList<>(items.size());
-
-		for (Map<String, Object> item : items) {
-			if (item == null) {
-				copiedItems.add(Collections.emptyMap());
-
-				continue;
-			}
-
-			copiedItems.add(
-				Collections.unmodifiableMap(new LinkedHashMap<>(item)));
-		}
-
-		return Collections.unmodifiableList(copiedItems);
+		error = WorkflowStepResultUtil.normalizeError(error);
+		items = WorkflowStepResultUtil.copyItems(items);
+		data = WorkflowStepResultUtil.copyMap(data);
 	}
 
 }
