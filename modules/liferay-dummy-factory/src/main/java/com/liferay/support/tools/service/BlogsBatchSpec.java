@@ -1,10 +1,8 @@
 package com.liferay.support.tools.service;
 
 /**
- * Typed value object that collapses the multi-argument
- * {@code BlogsCreator.create} signature into a single per-batch
- * specification.  Nullable/empty inputs are normalised to safe defaults
- * in the compact constructor so callers never need defensive blocks.
+ * Liferay rejects blog entries without content. The compact constructor
+ * normalises null subtitle, description and trackbackURLs to empty values.
  */
 public record BlogsBatchSpec(
 	BatchSpec batch,
@@ -17,7 +15,10 @@ public record BlogsBatchSpec(
 	String[] trackbackURLs) {
 
 	public BlogsBatchSpec {
-		content = (content == null) ? "" : content;
+		if ((content == null) || content.isBlank()) {
+			throw new IllegalArgumentException("content is required");
+		}
+
 		subtitle = (subtitle == null) ? "" : subtitle;
 		description = (description == null) ? "" : description;
 		trackbackURLs = _nullToEmpty(trackbackURLs);

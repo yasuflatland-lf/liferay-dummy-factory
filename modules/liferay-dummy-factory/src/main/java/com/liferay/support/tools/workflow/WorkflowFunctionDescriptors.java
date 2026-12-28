@@ -209,7 +209,7 @@ final class WorkflowFunctionDescriptors {
 					parameter(
 						"groupId", "long", true, "Target site group id.",
 						null),
-					parameter("content", "string", false, "Body content.", ""),
+					parameter("content", "string", true, "Body content.", null),
 					parameter("subtitle", "string", false, "Blog subtitle.", ""),
 					parameter(
 						"description", "string", false,

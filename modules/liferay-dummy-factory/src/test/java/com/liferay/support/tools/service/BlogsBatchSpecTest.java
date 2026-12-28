@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class BlogsBatchSpecTest {
 
@@ -36,11 +39,15 @@ class BlogsBatchSpecTest {
 		assertArrayEquals(trackbackURLs, spec.trackbackURLs());
 	}
 
-	@Test
-	void nullContentDefaultsToEmptyString() {
-		BlogsBatchSpec spec = _builder().content(null).build();
+	@ParameterizedTest
+	@NullAndEmptySource
+	@ValueSource(strings = "  ")
+	void rejectsMissingContent(String content) {
+		IllegalArgumentException exception = assertThrows(
+			IllegalArgumentException.class,
+			() -> _builder().content(content).build());
 
-		assertEquals("", spec.content());
+		assertEquals("content is required", exception.getMessage());
 	}
 
 	@Test
